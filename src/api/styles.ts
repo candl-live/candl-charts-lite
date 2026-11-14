@@ -1,4 +1,4 @@
-import { DEFAULT_CHART_SETTINGS, sanitizeChartSettings, type ChartSettings } from '../chart/themes'
+import { DEFAULT_CHART_SETTINGS, sanitizeChartSettings, THEMES, type ChartSettings } from '../chart/themes'
 
 /** How the bars are drawn. */
 export type ChartType =
@@ -342,4 +342,42 @@ export function applyStyles(current: ChartSettings, currentType: ChartType, inpu
     console.warn(`[candl-charts] setStyles: ${key} can't be ${JSON.stringify(next[key])}; it stays ${JSON.stringify(settings[key])}`)
   }
   return { settings: settings as unknown as ChartSettings, type, unsupported }
+}
+
+/** `#rrggbb` at an opacity, as rgba(). */
+function faded(color: string, alpha: number): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color)?.[1]
+  if (!hex) return color
+  return `rgba(${parseInt(hex.slice(0, 2), 16)}, ${parseInt(hex.slice(2, 4), 16)}, ${parseInt(hex.slice(4, 6), 16)}, ${alpha})`
+}
+
+/**
+ * Every style a new chart starts with in a theme, with the theme's colours
+ * written out (where setStyles and getStyles use null for "the theme's own").
+ * The last price's line stays null: it takes the last bar's colour.
+ */
+export function defaultStyles(theme: 'light' | 'dark'): ChartStyles {
+  const colors = THEMES[theme]
+  const styles = stylesOf(initialSettings(), 'candles')
+  const bar = styles.candle.bar
+  bar.upColor = colors.up
+  bar.downColor = colors.down
+  bar.upBorderColor = colors.up
+  bar.downBorderColor = colors.down
+  bar.upWickColor = colors.up
+  bar.downWickColor = colors.down
+  styles.candle.area.lineColor = colors.accent
+  styles.candle.area.backgroundColor = [{ offset: 0, color: faded(colors.accent, 0.02) }, { offset: 1, color: faded(colors.accent, 0.38) }]
+  styles.grid.horizontal.color = colors.grid
+  styles.grid.vertical.color = colors.gridVertical ?? colors.grid
+  for (const axis of [styles.xAxis, styles.yAxis]) {
+    axis.tickText.color = colors.mutedText
+    axis.axisLine.color = colors.axisLine
+  }
+  styles.separator.color = colors.separator
+  styles.crosshair.horizontal.line.color = colors.crosshair
+  styles.crosshair.vertical.line.color = colors.crosshair
+  styles.background.color = colors.bg
+  styles.watermark.color = colors.text
+  return styles
 }

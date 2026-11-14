@@ -36,7 +36,7 @@ describe('watermark lines', () => {
 
 describe('saved watermark settings', () => {
   it('keep what’s valid and fall back on the rest', () => {
-    expect(sanitizeWatermark({ watermark: true, watermarkSize: 'huge', watermarkPosition: 'top-left', watermarkColor: 'red', watermarkOpacity: 7, watermarkText: 'x'.repeat(60) })).toMatchObject({
+    expect(sanitizeWatermark({ watermark: true, watermarkSize: 'huge', watermarkPosition: 'top-left', watermarkColor: 'not a colour', watermarkOpacity: 7, watermarkText: 'x'.repeat(60) })).toMatchObject({
       watermark: true,
       watermarkSize: 'medium',
       watermarkPosition: 'top-left',

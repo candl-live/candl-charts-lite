@@ -153,6 +153,90 @@ chart.setStyles({
 - Line styles are `solid`, `dashed` or `dotted`. The crosshair's horizontal and vertical lines share one style; so do the two axes' text and lines.
 - A value that can't be used (a colour that isn't one, a size out of range) keeps the current value, with a console warning. A style the chart doesn't have yet (tooltips, fonts, paddings, dash patterns, drawing-tool styles) is named in a console warning and the rest still applies.
 
+### Light and dark defaults
+
+A chart starts with the light or dark defaults, by its theme (`init('chart', { theme: 'dark' })` or `chart.setTheme('dark')`). A colour you leave as `null` follows the theme when it changes; a colour you set stays. `getDefaultStyles('light')` and `getDefaultStyles('dark')` (imported from the package) return each set with its colours written out, to start your own from:
+
+```ts
+import { getDefaultStyles } from 'candl-charts'
+
+const mine = getDefaultStyles('dark')
+mine.candle.bar.upColor = '#26a69a'
+mine.background.color = '#101418'
+chart.setStyles(mine)
+```
+
+Colours can be written as hex (`#rgb`, `#rrggbb`, `#rrggbbaa`), `rgb()`, `rgba()`, `hsl()`, `hsla()` or a CSS colour name.
+
+| Style | Light | Dark |
+|---|---|---|
+| `grid.show` | `true` | same |
+| `grid.horizontal.show` | `true` | same |
+| `grid.horizontal.color` | `"rgba(90, 100, 160, 0.08)"` | `"rgba(255, 255, 255, 0.14)"` |
+| `grid.horizontal.style` | `"dotted"` | same |
+| `grid.vertical.show` | `true` | same |
+| `grid.vertical.color` | `"rgba(90, 100, 160, 0.08)"` | `"rgba(255, 255, 255, 0.14)"` |
+| `grid.vertical.style` | `"dotted"` | same |
+| `candle.type` | `"candles"` | same |
+| `candle.bar.compareRule` | `"current_open"` | same |
+| `candle.bar.upColor` | `"#089981"` | same |
+| `candle.bar.downColor` | `"#F23645"` | same |
+| `candle.bar.upBorderColor` | `"#089981"` | same |
+| `candle.bar.downBorderColor` | `"#F23645"` | same |
+| `candle.bar.upWickColor` | `"#089981"` | same |
+| `candle.bar.downWickColor` | `"#F23645"` | same |
+| `candle.bar.showBody` | `true` | same |
+| `candle.bar.showBorder` | `true` | same |
+| `candle.bar.showWick` | `true` | same |
+| `candle.bar.thin` | `true` | same |
+| `candle.area.lineSize` | `2` | same |
+| `candle.area.lineColor` | `"#7C3AED"` | same |
+| `candle.area.backgroundColor` | `[{"offset":0,"color":"rgba(124, 58, 237, 0.02)"},{"offset":1,"color":"rgba(124, 58, 237, 0.38)"}]` | same |
+| `candle.priceMark.show` | `true` | same |
+| `candle.priceMark.high.show` | `false` | same |
+| `candle.priceMark.low.show` | `false` | same |
+| `candle.priceMark.highLowLines` | `false` | same |
+| `candle.priceMark.last.show` | `true` | same |
+| `candle.priceMark.last.line.show` | `true` | same |
+| `candle.priceMark.last.line.style` | `"dotted"` | same |
+| `candle.priceMark.last.line.size` | `1` | same |
+| `candle.priceMark.last.line.color` | `null` | same |
+| `candle.priceMark.last.text.show` | `true` | same |
+| `candle.priceMark.last.countdown` | `false` | same |
+| `indicator.lastValueMark.show` | `true` | same |
+| `xAxis.tickText.color` | `"#0F0F0F"` | `"#D2D5E0"` |
+| `xAxis.tickText.size` | `11` | same |
+| `xAxis.axisLine.color` | `"rgba(74, 84, 140, 0.3)"` | `"rgba(255, 255, 255, 0.16)"` |
+| `yAxis.tickText.color` | `"#0F0F0F"` | `"#D2D5E0"` |
+| `yAxis.tickText.size` | `11` | same |
+| `yAxis.axisLine.color` | `"rgba(74, 84, 140, 0.3)"` | `"rgba(255, 255, 255, 0.16)"` |
+| `separator.color` | `"rgba(74, 84, 140, 0.3)"` | `"rgba(255, 255, 255, 0.16)"` |
+| `crosshair.show` | `true` | same |
+| `crosshair.horizontal.line.style` | `"dashed"` | same |
+| `crosshair.horizontal.line.size` | `1` | same |
+| `crosshair.horizontal.line.color` | `"rgba(105, 109, 120, 0.9)"` | `"rgba(149, 152, 161, 0.9)"` |
+| `crosshair.vertical.line.style` | `"dashed"` | same |
+| `crosshair.vertical.line.size` | `1` | same |
+| `crosshair.vertical.line.color` | `"rgba(105, 109, 120, 0.9)"` | `"rgba(149, 152, 161, 0.9)"` |
+| `background.color` | `"#FFFFFF"` | `"#0F0F0F"` |
+| `background.gradientTo` | `null` | same |
+| `watermark.show` | `false` | same |
+| `watermark.text` | `""` | same |
+| `watermark.symbol` | `true` | same |
+| `watermark.period` | `true` | same |
+| `watermark.color` | `"#0F0F0F"` | `"#FAFBFF"` |
+| `watermark.opacity` | `0.12` | same |
+| `watermark.size` | `"medium"` | same |
+| `watermark.position` | `"center"` | same |
+| `margins.top` | `7` | same |
+| `margins.bottom` | `7` | same |
+| `margins.right` | `4` | same |
+| `timezone` | `"Etc/UTC"` | same |
+| `dateFormat` | `"dd MMM 'yy"` | same |
+| `hour12` | `false` | same |
+
+`candle.priceMark.last.line.color` is `null` in both: the last price's line takes the last bar's colour.
+
 ## Hover buttons
 
 Moving the pointer near the bottom middle of the chart shows zoom out, zoom in, scroll left, scroll right and reset. Moving it over an indicator pane shows that pane's move up, move down, remove, collapse and maximize buttons, at its top right. Both sets can be set when the chart is made, or changed later:

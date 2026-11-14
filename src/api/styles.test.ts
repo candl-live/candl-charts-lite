@@ -69,3 +69,32 @@ describe('setStyles', () => {
     expect([settings.highLowLabels, settings.highLowLines, settings.lastValueLabel, settings.lastPriceLine]).toEqual([false, false, false, false])
   })
 })
+
+describe('the light and dark defaults', () => {
+  it('write out every theme colour, and differ where the themes do', async () => {
+    const { defaultStyles } = await import('./styles')
+    const light = defaultStyles('light')
+    const dark = defaultStyles('dark')
+    expect(light.background.color).toBe('#FFFFFF')
+    expect(dark.background.color).toBe('#0F0F0F')
+    expect(light.candle.bar.upColor).toBe('#089981')
+    expect(light.candle.area.backgroundColor[1].color).toBe('rgba(124, 58, 237, 0.38)')
+    const nulls = (styles: object): string[] => Object.entries(styles).flatMap(([key, value]) =>
+      value === null ? [key] : typeof value === 'object' && !Array.isArray(value) ? nulls(value).map((inner) => `${key}.${inner}`) : [])
+    expect(nulls(light)).toEqual(['candle.priceMark.last.line.color', 'background.gradientTo'])
+    expect(nulls(dark)).toEqual(['candle.priceMark.last.line.color', 'background.gradientTo'])
+  })
+
+  it('apply cleanly through setStyles, and read back the same', async () => {
+    const { defaultStyles } = await import('./styles')
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    for (const theme of ['light', 'dark'] as const) {
+      const given = defaultStyles(theme)
+      const { settings, type, unsupported } = applyStyles(start, 'candles', given)
+      expect(unsupported).toEqual([])
+      expect(stylesOf(settings, type)).toEqual(given)
+    }
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+})

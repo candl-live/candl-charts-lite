@@ -1,4 +1,5 @@
 import type { Theme } from '../core/types'
+import { isColor } from '../core/color'
 import { DEFAULT_DATE_FORMAT, isDateFormat, type DateFormat } from './scales'
 import { DEFAULT_TIME_ZONE, isTimeZoneSetting } from './timezones'
 
@@ -380,8 +381,6 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = Object.freeze({
   sessionLineStyle: 'dotted',
 })
 
-const HEX = /^#[0-9a-fA-F]{6}$/
-const RGBA = /^rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(0|1|0?\.\d+)\s*\)$/
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -393,9 +392,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function sanitizeChartSettings(raw: unknown): ChartSettings {
   const d = DEFAULT_CHART_SETTINGS
   if (!isRecord(raw)) return { ...d }
-  const hex = (value: unknown): string | null => (typeof value === 'string' && HEX.test(value) ? value : null)
+  // Any colour (hex, rgb(), rgba(), hsl(), hsla() or a CSS name) and nothing else: core/color.ts refuses anything that isn't one.
+  const hex = (value: unknown): string | null => (isColor(value) ? value.trim() : null)
   /** Fills can be see-through. */
-  const fill = (value: unknown): string | null => (typeof value === 'string' && (HEX.test(value) || RGBA.test(value)) ? value : null)
+  const fill = hex
   const flag = (key: keyof ChartSettings): boolean => (typeof raw[key] === 'boolean' ? raw[key] as boolean : d[key] as boolean)
   const oneOf = <T extends string>(value: unknown, choices: readonly T[], fallback: T): T => (choices.includes(value as T) ? value as T : fallback)
   const whole = (value: unknown, min: number, max: number, fallback: number): number =>
@@ -511,7 +511,7 @@ export function sanitizeWatermark(raw: Record<string, unknown>): WatermarkSettin
     watermarkText: typeof raw.watermarkText === 'string' ? raw.watermarkText.slice(0, 40) : '',
     watermarkSize: WATERMARK_SIZES.includes(raw.watermarkSize as WatermarkSize) ? raw.watermarkSize as WatermarkSize : d.watermarkSize,
     watermarkPosition: WATERMARK_POSITIONS.includes(raw.watermarkPosition as WatermarkPosition) ? raw.watermarkPosition as WatermarkPosition : d.watermarkPosition,
-    watermarkColor: typeof raw.watermarkColor === 'string' && HEX.test(raw.watermarkColor) ? raw.watermarkColor : null,
+    watermarkColor: isColor(raw.watermarkColor) ? raw.watermarkColor.trim() : null,
     watermarkOpacity: typeof raw.watermarkOpacity === 'number' && Number.isFinite(raw.watermarkOpacity) ? Math.max(0.02, Math.min(1, raw.watermarkOpacity)) : d.watermarkOpacity,
   }
 }

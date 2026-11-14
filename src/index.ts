@@ -1,5 +1,7 @@
 import { Chart } from './api/chart'
 import { builtinIndicators } from './api/indicators'
+import { defaultStyles } from './api/styles'
+import type { ChartStyles } from './api/styles'
 import type { ChartOptions } from './api/types'
 
 export { Chart }
@@ -26,6 +28,11 @@ export type {
   PeriodType,
   SymbolInfo,
 } from './api/types'
+
+/** Every style a new chart starts with in the light or dark theme, colours written out. */
+export function getDefaultStyles(theme: 'light' | 'dark' = 'light'): ChartStyles {
+  return defaultStyles(theme === 'dark' ? 'dark' : 'light')
+}
 
 export const version = '0.0.0'
 

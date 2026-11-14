@@ -15,6 +15,7 @@
       import { init } from '../dist/candl-charts.js'
 
       const chart = init('chart')
+      window.chart = chart
       chart.setSymbol({ ticker: 'TestSymbol' })
       chart.setPeriod({ span: 1, type: 'day' })
       // 978 daily bars, from demo/sample-ohlcv.json.

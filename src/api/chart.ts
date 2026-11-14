@@ -2,9 +2,11 @@ import type { Candle } from '../core/types'
 import { IndicatorLayer } from '../indicators/indicator-layer'
 import { newInstance } from '../indicators/instances'
 import type { IndicatorInstance } from '../indicators/runtime'
+import { applySequence, stepInSequence } from '../panes/pane-layout'
 import { PaneDividerLayer } from '../panes/pane-divider-layer'
 import { ChartSurface } from '../surface/chart-surface'
 import { CandleLayer } from '../surface/layers/candle-layer'
+import { ChartControls, type ControlsOptions } from './controls'
 import { Feed } from './feed'
 import { defineCustomIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
 import { periodMs } from './period'
@@ -40,6 +42,7 @@ export class Chart {
   private readonly candles: CandleLayer
   private readonly indicators: IndicatorLayer
   private readonly feed: Feed
+  private readonly controls: ChartControls
   private instances: IndicatorInstance[] = []
   private readonly names = new Map<string, string>()
   private theme: ChartTheme
@@ -66,7 +69,6 @@ export class Chart {
       const layout = indicators.layout(contentHeight)
       return { top: layout.mainTop, height: layout.mainHeight }
     })
-    indicators.onPaneCountChange(() => surface.invalidateLayout())
     surface.setPaneScaleProvider((y) => indicators.paneScaleAt(y))
     // Indicators that recolor the candles.
     candles.setBarColors((index) => indicators.barColor(index))
@@ -78,6 +80,23 @@ export class Chart {
     indicators.setPriceTagBand(() => candles.axisTagBand())
     surface.registerLayer(new PaneDividerLayer(indicators), { z: 38 })
     surface.mount(container)
+
+    // The hover buttons: the main chart's (zoom, scroll, reset) and each indicator pane's.
+    this.controls = new ChartControls({
+      chart: this,
+      container,
+      surface,
+      indicators,
+      movePane: (id, step) => this.movePane(id, step),
+      removeIndicator: (id) => void this.removeIndicator(id),
+    }, options.controls, this.theme)
+    const placeControls = (): void => this.controls.layout()
+    indicators.onLegendLayoutChange(placeControls)
+    indicators.onPaneCountChange(() => {
+      surface.invalidateLayout()
+      placeControls()
+    })
+    requestAnimationFrame(placeControls)
 
     const refresh = (): void => indicators.setCandles(candles.data)
     this.feed = new Feed({
@@ -212,6 +231,17 @@ export class Chart {
     this.assertAlive()
     this.theme = theme === 'dark' ? 'dark' : 'light'
     this.surface.setTheme(this.theme)
+    this.controls.setTheme(this.theme)
+  }
+
+  /**
+   * Change the hover buttons: for the main chart and for indicator panes, which
+   * buttons (built-in names or your own) and when they show. A group left out
+   * stays as it is; `false` hides it.
+   */
+  setControls(options: ControlsOptions): void {
+    this.assertAlive()
+    this.controls.setOptions(options)
   }
 
   getTheme(): ChartTheme {
@@ -228,6 +258,7 @@ export class Chart {
     if (this.disposed) return
     this.disposed = true
     this.feed.dispose()
+    this.controls.destroy()
     this.indicators.destroy()
     this.candles.destroy()
     this.surface.destroy()
@@ -235,6 +266,16 @@ export class Chart {
 
   isDisposed(): boolean {
     return this.disposed
+  }
+
+  /** A pane one place up (-1) or down (1) among the panes. */
+  private movePane(id: string, step: -1 | 1): void {
+    const next = stepInSequence(this.indicators.paneSequence(), id, step)
+    if (!next) return
+    const isPane = (instance: IndicatorInstance): boolean =>
+      (instance.placement ?? resolveIndicator(this.names.get(instance.uid) ?? '')?.placement) === 'pane'
+    this.instances = applySequence(this.instances, next, isPane)
+    this.indicators.setInstances(this.instances)
   }
 
   private assertAlive(): void {

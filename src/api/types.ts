@@ -63,4 +63,6 @@ export type ChartTheme = 'light' | 'dark'
 export interface ChartOptions {
   /** 'light' (default) or 'dark'. */
   theme?: ChartTheme
+  /** The hover buttons over the chart and its indicator panes (see setControls). */
+  controls?: import('./controls').ControlsOptions
 }

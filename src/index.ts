@@ -4,6 +4,7 @@ import type { ChartOptions } from './api/types'
 
 export { Chart }
 export type { ChartIndicator, CreateIndicatorOptions } from './api/chart'
+export type { ControlGroup, ControlsOptions, ControlsShow, CustomButton, MainButton, MainButtonContext, PaneButton, PaneButtonContext } from './api/controls'
 export type { CustomIndicatorCalc, CustomIndicatorOptions, IndicatorInfo, IndicatorPane } from './api/indicators'
 
 /** Every built-in indicator: the name createIndicator takes, its full name, where it draws and its inputs. */

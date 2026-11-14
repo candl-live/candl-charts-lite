@@ -14,5 +14,5 @@
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "demo"]
+  "include": ["src", "vite.demo.config.ts"]
 }

@@ -23,6 +23,15 @@
         getBars: ({ callback }) => callback(bars)
       })
 
+      chart.createIndicator('VOL')
+      chart.createIndicator('MA', { params: { period: 20 } })
+      chart.createIndicator('RSI')
+      // A custom indicator: the midpoint of each bar's range, averaged over 10 bars.
+      chart.createCustomIndicator('MID_10', (bars, { length }) => {
+        const mid = bars.map((bar) => (bar.high + bar.low) / 2)
+        return mid.map((_, index) => index + 1 < length ? null : mid.slice(index + 1 - length, index + 1).reduce((a, b) => a + b, 0) / length)
+      }, { pane: 'main', params: { length: 10 } })
+
       setTimeout(() => { window.demoReady = true }, 500)
     </script>
   </body>

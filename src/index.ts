@@ -1,7 +1,15 @@
 import { Chart } from './api/chart'
+import { builtinIndicators } from './api/indicators'
 import type { ChartOptions } from './api/types'
 
 export { Chart }
+export type { ChartIndicator, CreateIndicatorOptions } from './api/chart'
+export type { CustomIndicatorCalc, CustomIndicatorOptions, IndicatorInfo, IndicatorPane } from './api/indicators'
+
+/** Every built-in indicator: the name createIndicator takes, its full name, where it draws and its inputs. */
+export function getSupportedIndicators() {
+  return builtinIndicators()
+}
 export type {
   ChartOptions,
   ChartTheme,

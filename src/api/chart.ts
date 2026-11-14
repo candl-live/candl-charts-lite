@@ -1,7 +1,12 @@
 import type { Candle } from '../core/types'
+import { IndicatorLayer } from '../indicators/indicator-layer'
+import { newInstance } from '../indicators/instances'
+import type { IndicatorInstance } from '../indicators/runtime'
+import { PaneDividerLayer } from '../panes/pane-divider-layer'
 import { ChartSurface } from '../surface/chart-surface'
 import { CandleLayer } from '../surface/layers/candle-layer'
 import { Feed } from './feed'
+import { defineCustomIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
 import { periodMs } from './period'
 import type { ChartOptions, ChartTheme, DataLoader, BarData, Period, SymbolInfo } from './types'
 
@@ -13,35 +18,86 @@ function toBarData(candle: Candle): BarData {
   return { timestamp: candle.time, open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume }
 }
 
+export interface CreateIndicatorOptions {
+  /** Its inputs, e.g. { length: 50 }; any left out keep their defaults. */
+  params?: Record<string, number>
+  /** Draw over the price ('main') or in a pane of its own ('separate'); default: where the indicator belongs. */
+  pane?: IndicatorPane
+}
+
+/** An indicator on a chart, as getIndicators lists it. */
+export interface ChartIndicator {
+  /** What removeIndicator takes. */
+  id: string
+  name: string
+  params: Record<string, number>
+  pane: IndicatorPane
+}
+
 /** A chart on a page: made by init(), removed by dispose(). */
 export class Chart {
   private readonly surface: ChartSurface
   private readonly candles: CandleLayer
+  private readonly indicators: IndicatorLayer
   private readonly feed: Feed
+  private instances: IndicatorInstance[] = []
+  private readonly names = new Map<string, string>()
   private theme: ChartTheme
   private disposed = false
 
   /** @internal Use init(). */
   constructor(readonly container: HTMLElement, options: ChartOptions = {}) {
     this.theme = options.theme === 'dark' ? 'dark' : 'light'
-    this.surface = new ChartSurface({ theme: this.theme, pricePrecision: DEFAULT_PRICE_PRECISION })
-    this.candles = new CandleLayer({ pricePrecision: DEFAULT_PRICE_PRECISION })
-    // The time left in the current bar only means something for a live market; off unless asked for.
-    this.candles.setCountdownShown(false)
-    this.candles.onNeedsPaint(() => this.surface.invalidate())
-    this.candles.onTimesChange((times) => this.surface.setTimes(times))
-    this.surface.registerLayer(this.candles, { z: 10 })
-    this.surface.mount(container)
+    const surface = new ChartSurface({ theme: this.theme, pricePrecision: DEFAULT_PRICE_PRECISION })
+    const candles = new CandleLayer({ pricePrecision: DEFAULT_PRICE_PRECISION })
+    const indicators = new IndicatorLayer()
+    this.surface = surface
+    this.candles = candles
+    this.indicators = indicators
 
-    const candles = this.candles
+    // The time left in the current bar only means something for a live market; off unless asked for.
+    candles.setCountdownShown(false)
+    candles.onNeedsPaint(() => surface.invalidate())
+    candles.onTimesChange((times) => surface.setTimes(times))
+
+    // The indicator layer lays out the panes; the price chart goes where it says.
+    indicators.onNeedsPaint(() => surface.invalidate())
+    surface.setMainRegion((contentHeight) => {
+      const layout = indicators.layout(contentHeight)
+      return { top: layout.mainTop, height: layout.mainHeight }
+    })
+    indicators.onPaneCountChange(() => surface.invalidateLayout())
+    surface.setPaneScaleProvider((y) => indicators.paneScaleAt(y))
+    // Indicators that recolor the candles.
+    candles.setBarColors((index) => indicators.barColor(index))
+    // Under the candles: the tints some indicators put behind the bars.
+    surface.registerLayer({ render: (ctx, frame) => indicators.renderBackground(ctx, frame) }, { z: 5 })
+    surface.registerLayer(candles, { z: 10 })
+    surface.registerLayer(indicators, { z: 20 })
+    // The indicators' value tags keep clear of the last-price tag (drawn first).
+    indicators.setPriceTagBand(() => candles.axisTagBand())
+    surface.registerLayer(new PaneDividerLayer(indicators), { z: 38 })
+    surface.mount(container)
+
+    const refresh = (): void => indicators.setCandles(candles.data)
     this.feed = new Feed({
-      setBars: (bars) => candles.setCandles(bars),
-      prependBars: (bars) => candles.prependCandles(bars),
-      updateBar: (bar) => void candles.updateLast(bar),
+      setBars: (bars) => {
+        candles.setCandles(bars)
+        refresh()
+      },
+      prependBars: (bars) => {
+        const added = candles.prependCandles(bars)
+        if (added > 0) refresh()
+        return added
+      },
+      updateBar: (bar) => {
+        candles.updateLast(bar)
+        refresh()
+      },
       oldestTime: () => candles.data[0]?.time ?? null,
       newestTime: () => candles.data[candles.data.length - 1]?.time ?? null,
     })
-    this.surface.onViewChange((range) => {
+    surface.onViewChange((range) => {
       if (range.count === 0) return
       if (range.start <= LOAD_OLDER_WITHIN) this.feed.loadOlder()
       if (range.end >= candles.data.length - 1) this.feed.loadNewer()
@@ -57,6 +113,7 @@ export class Chart {
       : DEFAULT_PRICE_PRECISION
     this.surface.setPrecision(precision)
     this.candles.setPrecision(precision)
+    this.indicators.setPrecision(precision)
   }
 
   getSymbol(): SymbolInfo | null {
@@ -71,6 +128,7 @@ export class Chart {
     const ms = periodMs(period) as number
     this.surface.setIntervalHint(ms)
     this.candles.setBarIntervalMs(ms)
+    this.indicators.setCurrentIntervalMs(ms)
   }
 
   getPeriod(): Period | null {
@@ -87,6 +145,67 @@ export class Chart {
   /** The bars the chart holds, oldest first. */
   getDataList(): BarData[] {
     return this.candles.data.map(toBarData)
+  }
+
+  /**
+   * Add a built-in indicator by name ('VOL', 'MA', 'RSI'…) or a custom one by
+   * the name it was created with. Returns its id, or null when no indicator has
+   * that name.
+   */
+  createIndicator(name: string, options: CreateIndicatorOptions = {}): string | null {
+    this.assertAlive()
+    const definition = resolveIndicator(name)
+    if (!definition) {
+      console.warn(`[candl-charts] no indicator is called "${name}"`)
+      return null
+    }
+    const instance = newInstance(definition, this.instances)
+    if (options.params) {
+      for (const [key, value] of Object.entries(options.params)) {
+        if (!definition.params.some((param) => param.key === key)) {
+          const known = definition.params.map((param) => param.key).join(', ') || 'none'
+          console.warn(`[candl-charts] ${name} has no input "${key}"; its inputs are: ${known}`)
+        } else if (Number.isFinite(value)) instance.params[key] = value
+      }
+    }
+    const belongs: IndicatorPane = definition.placement === 'overlay' ? 'main' : 'separate'
+    if (options.pane && options.pane !== belongs) instance.placement = options.pane === 'main' ? 'overlay' : 'pane'
+    this.instances = [...this.instances, instance]
+    this.names.set(instance.uid, typeof name === 'string' ? name.trim() : String(name))
+    this.indicators.setInstances(this.instances)
+    return instance.uid
+  }
+
+  /**
+   * Define an indicator from a function and add it to this chart. The function
+   * gets the bars (oldest first) and the inputs, and returns one value per bar,
+   * or { lineName: values } for several lines. Other charts can then add it with
+   * createIndicator(name). Returns its id on this chart.
+   */
+  createCustomIndicator(name: string, calc: CustomIndicatorCalc, options: CustomIndicatorOptions = {}): string | null {
+    this.assertAlive()
+    defineCustomIndicator(name, calc, options)
+    return this.createIndicator(name)
+  }
+
+  /** Take an indicator off the chart, by the id createIndicator returned. */
+  removeIndicator(id: string): boolean {
+    this.assertAlive()
+    const next = this.instances.filter((instance) => instance.uid !== id)
+    if (next.length === this.instances.length) return false
+    this.instances = next
+    this.names.delete(id)
+    this.indicators.setInstances(this.instances)
+    return true
+  }
+
+  /** The indicators on the chart, in the order they were added. */
+  getIndicators(): ChartIndicator[] {
+    return this.instances.map((instance) => {
+      const definition = resolveIndicator(this.names.get(instance.uid) ?? '')
+      const placement = instance.placement ?? definition?.placement ?? 'overlay'
+      return { id: instance.uid, name: this.names.get(instance.uid) ?? instance.id, params: { ...instance.params }, pane: placement === 'overlay' ? 'main' : 'separate' }
+    })
   }
 
   setTheme(theme: ChartTheme): void {
@@ -109,6 +228,7 @@ export class Chart {
     if (this.disposed) return
     this.disposed = true
     this.feed.dispose()
+    this.indicators.destroy()
     this.candles.destroy()
     this.surface.destroy()
   }

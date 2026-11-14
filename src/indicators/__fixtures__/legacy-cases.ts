@@ -1,0 +1,26 @@
+/** Param sets for the legacy golden fixture: defaults plus one non-default set each. */
+export const LEGACY_CASES: Record<string, Record<string, number>[]> = {
+  volume: [{}],
+  sma: [{}, { period: 7, source: 4 }],
+  ema: [{}, { period: 9, source: 6 }],
+  wma: [{}, { period: 11, source: 2 }],
+  hma: [{}, { period: 9, source: 3 }],
+  bollinger: [{}, { period: 10, stdDev: 2.5, source: 4 }],
+  keltner: [{}, { period: 14, mult: 1.5, source: 5 }],
+  donchian: [{}, { period: 8 }],
+  supertrend: [{}, { period: 7, mult: 2 }],
+  vwap: [{}],
+  rsi: [{}, { period: 2 }, { period: 30, source: 5 }],
+  macd: [{}, { fast: 5, slow: 35, signal: 5 }],
+  stochastic: [{}, { kPeriod: 5, dPeriod: 4, smooth: 1 }],
+  cci: [{}, { period: 10, source: 0 }],
+  williamsr: [{}, { period: 21 }],
+  roc: [{}, { period: 3, source: 2 }],
+  mfi: [{}, { period: 5 }],
+  ao: [{}, { fast: 3, slow: 10 }],
+  adx: [{}, { period: 7 }],
+  atr: [{}, { period: 5 }],
+  obv: [{}],
+  cvd: [{}],
+}
+export const LEGACY_BARS = 400

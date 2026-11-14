@@ -1,0 +1,1 @@
+{"id": "moonphases", "params": {}, "warmup": 0, "tolerance": 1e-06, "oracle": "ref: Moon phases", "outputs": {}, "note": "the 1500-minute fixture holds no phase change, so markers are []; moonphases.test.ts checks a year of daily bars against this algorithm", "shapes": {"markers": []}}

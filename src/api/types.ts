@@ -1,0 +1,66 @@
+/** One bar, as a data loader hands it to the chart. Times are epoch milliseconds. */
+export interface BarData {
+  timestamp: number
+  open: number
+  high: number
+  low: number
+  close: number
+  volume?: number
+  turnover?: number
+}
+
+export type PeriodType = 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year'
+
+/** A bar's length: `{ span: 15, type: 'minute' }` is a 15-minute bar. */
+export interface Period {
+  span: number
+  type: PeriodType
+}
+
+/** The market the chart shows. Only `ticker` is required; anything else is kept and handed back to the loader. */
+export interface SymbolInfo {
+  ticker: string
+  /** Decimals on the price axis and the last-price tag (default 2). */
+  pricePrecision?: number
+  /** Decimals of volume (default 0). */
+  volumePrecision?: number
+  [key: string]: unknown
+}
+
+/** Why the chart is asking for bars: the first load, older bars (scrolling left), newer bars, or a refresh. */
+export type DataLoadType = 'init' | 'forward' | 'backward' | 'update'
+
+/** Whether there is more to load: `true`/`false` for older bars, or each direction on its own. */
+export type DataLoadMore = boolean | { backward?: boolean; forward?: boolean }
+
+export interface DataLoaderGetBarsParams {
+  type: DataLoadType
+  /** For 'backward', the oldest bar's timestamp (load bars before it); for 'forward', the newest's; null for 'init'. */
+  timestamp: number | null
+  symbol: SymbolInfo
+  period: Period
+  callback: (data: BarData[], more?: DataLoadMore) => void
+}
+
+export interface DataLoaderSubscribeBarParams {
+  symbol: SymbolInfo
+  period: Period
+  /** A bar that is new, or the current bar changed. */
+  callback: (data: BarData) => void
+}
+
+export type DataLoaderUnsubscribeBarParams = Omit<DataLoaderSubscribeBarParams, 'callback'>
+
+/** Where the chart gets its bars. Only getBars is required; subscribeBar and unsubscribeBar add live updates. */
+export interface DataLoader {
+  getBars: (params: DataLoaderGetBarsParams) => void | Promise<void>
+  subscribeBar?: (params: DataLoaderSubscribeBarParams) => void
+  unsubscribeBar?: (params: DataLoaderUnsubscribeBarParams) => void
+}
+
+export type ChartTheme = 'light' | 'dark'
+
+export interface ChartOptions {
+  /** 'light' (default) or 'dark'. */
+  theme?: ChartTheme
+}

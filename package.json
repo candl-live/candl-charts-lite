@@ -1,0 +1,32 @@
+{
+  "name": "candl-charts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Financial charts on canvas: init a chart, give it a data loader, and it draws.",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/candl-charts.umd.cjs",
+  "module": "./dist/candl-charts.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/candl-charts.js",
+      "require": "./dist/candl-charts.umd.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "vite demo",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
+  }
+}

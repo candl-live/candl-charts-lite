@@ -47,7 +47,7 @@ dispose('chart')
 ```sh
 npm install
 npm run dev        # the demo page (demo/), served from the source
-npm run build      # then demo/index.html also opens from any static server (e.g. Live Server)
 npm test
-npm run build      # dist/: ES module, UMD and type definitions
+npm run build      # dist/: ES module, UMD and type definitions; after it, demo/index.html
+                   # also opens from any static server (e.g. Live Server)
 ```

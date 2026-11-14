@@ -10,6 +10,9 @@ import { ChartControls, type ControlsOptions } from './controls'
 import { Feed } from './feed'
 import { defineCustomIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
 import { periodMs } from './period'
+import { applyStyles, initialSettings, REBINNED_TYPES, stylesOf, type ChartStyles, type ChartStylesInput, type ChartType } from './styles'
+import type { ChartSettings } from '../chart/themes'
+import type { ChartType as EngineChartType } from '../chart/chart-types'
 import type { ChartOptions, ChartTheme, DataLoader, BarData, Period, SymbolInfo } from './types'
 
 /** Older bars are asked for once the view comes this close (in bars) to the oldest one. */
@@ -46,6 +49,8 @@ export class Chart {
   private instances: IndicatorInstance[] = []
   private readonly names = new Map<string, string>()
   private theme: ChartTheme
+  private settings: ChartSettings = initialSettings()
+  private chartType: ChartType = 'candles'
   private disposed = false
 
   /** @internal Use init(). */
@@ -58,8 +63,6 @@ export class Chart {
     this.candles = candles
     this.indicators = indicators
 
-    // The time left in the current bar only means something for a live market; off unless asked for.
-    candles.setCountdownShown(false)
     candles.onNeedsPaint(() => surface.invalidate())
     candles.onTimesChange((times) => surface.setTimes(times))
 
@@ -80,6 +83,8 @@ export class Chart {
     indicators.setPriceTagBand(() => candles.axisTagBand())
     surface.registerLayer(new PaneDividerLayer(indicators), { z: 38 })
     surface.mount(container)
+    surface.setChartSettings(this.settings)
+    indicators.setChartSettings(this.settings)
 
     // The hover buttons: the main chart's (zoom, scroll, reset) and each indicator pane's.
     this.controls = new ChartControls({
@@ -116,6 +121,7 @@ export class Chart {
       oldestTime: () => candles.data[0]?.time ?? null,
       newestTime: () => candles.data[candles.data.length - 1]?.time ?? null,
     })
+    if (options.styles) this.setStyles(options.styles)
     surface.onViewChange((range) => {
       if (range.count === 0) return
       if (range.start <= LOAD_OLDER_WITHIN) this.feed.loadOlder()
@@ -133,6 +139,7 @@ export class Chart {
     this.surface.setPrecision(precision)
     this.candles.setPrecision(precision)
     this.indicators.setPrecision(precision)
+    this.updateWatermark()
   }
 
   getSymbol(): SymbolInfo | null {
@@ -148,6 +155,7 @@ export class Chart {
     this.surface.setIntervalHint(ms)
     this.candles.setBarIntervalMs(ms)
     this.indicators.setCurrentIntervalMs(ms)
+    this.updateWatermark()
   }
 
   getPeriod(): Period | null {
@@ -235,6 +243,37 @@ export class Chart {
   }
 
   /**
+   * Change how the chart looks: any part of the styles, e.g.
+   * { candle: { type: 'area', bar: { upColor: '#26a69a' } }, grid: { show: false } }.
+   * What you leave out stays as it is. A value that can't be used keeps the
+   * current one, and a style the chart doesn't have is named in a console warning.
+   */
+  setStyles(styles: ChartStylesInput): void {
+    this.assertAlive()
+    if (typeof styles !== 'object' || styles === null) throw new TypeError('setStyles needs a styles object, e.g. { grid: { show: false } }')
+    const { settings, type, unsupported } = applyStyles(this.settings, this.chartType, styles)
+    if (unsupported.length > 0) console.warn(`[candl-charts] setStyles: the chart has no style for ${unsupported.join(', ')}`)
+    this.settings = settings
+    this.surface.setChartSettings(settings)
+    this.indicators.setChartSettings(settings)
+    if (type !== this.chartType) {
+      this.chartType = type
+      this.surface.resetDataView()
+      this.candles.setChartType(type as EngineChartType)
+      this.indicators.setEnabled(!REBINNED_TYPES.has(type))
+      const period = this.feed.getPeriod()
+      const ms = period ? periodMs(period) : null
+      if (ms) this.surface.setIntervalHint(ms)
+    }
+    this.controls.layout()
+  }
+
+  /** Every style the chart has, as it is now. */
+  getStyles(): ChartStyles {
+    return stylesOf(this.settings, this.chartType)
+  }
+
+  /**
    * Change the hover buttons: for the main chart and for indicator panes, which
    * buttons (built-in names or your own) and when they show. A group left out
    * stays as it is; `false` hides it.
@@ -266,6 +305,19 @@ export class Chart {
 
   isDisposed(): boolean {
     return this.disposed
+  }
+
+  /** What the watermark writes: the symbol, its period, its name and exchange. */
+  private updateWatermark(): void {
+    const symbol = this.feed.getSymbol()
+    const period = this.feed.getPeriod()
+    const units: Record<string, string> = { second: 's', minute: 'm', hour: 'H', day: 'D', week: 'W', month: 'M', year: 'Y' }
+    this.surface.setWatermarkInfo({
+      symbol: symbol?.ticker ?? '',
+      interval: period ? `${period.span}${units[period.type] ?? ''}` : '',
+      description: typeof symbol?.name === 'string' ? symbol.name : '',
+      exchange: typeof symbol?.exchange === 'string' ? symbol.exchange : '',
+    })
   }
 
   /** A pane one place up (-1) or down (1) among the panes. */

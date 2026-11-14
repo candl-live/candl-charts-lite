@@ -94,6 +94,65 @@ chart.createCustomIndicator('RANGE', (bars) => ({
 
 The name can't be a built-in's. If `calc` throws, that indicator is skipped (the error is logged) and the rest of the chart carries on. This part of the API is new and may still change.
 
+## Styles
+
+`chart.setStyles(styles)` changes how the chart looks; pass any part of the object below, and what you leave out stays as it is. `chart.getStyles()` returns all of it, and `init('chart', { styles })` sets it from the start. A colour of `null` means the theme's own.
+
+```ts
+chart.setStyles({
+  grid: {
+    show: true,
+    horizontal: { show: true, color: '#EDEDED', style: 'dashed' },
+    vertical: { show: false },
+  },
+  candle: {
+    type: 'candles',
+    bar: {
+      compareRule: 'current_open',      // or 'previous_close'
+      upColor: '#2DC08E', downColor: '#F92855',
+      upBorderColor: null, downBorderColor: null,   // null: the body's colour
+      upWickColor: '#2DC08E', downWickColor: '#F92855',
+      showBody: true, showBorder: true, showWick: true,
+      thin: false,                      // 1 px OHLC bars
+    },
+    area: {                             // Line, Area and Step charts
+      lineSize: 2, lineColor: '#1677FF',
+      backgroundColor: [{ offset: 0, color: 'rgba(22, 119, 255, 0.02)' }, { offset: 1, color: 'rgba(22, 119, 255, 0.3)' }],
+    },
+    priceMark: {
+      show: true,                       // false hides every mark below
+      high: { show: true }, low: { show: true }, highLowLines: false,
+      last: {
+        show: true,
+        line: { show: true, style: 'dashed', size: 1, color: null },
+        text: { show: true },
+        countdown: false,               // time left in the current bar
+      },
+    },
+  },
+  indicator: { lastValueMark: { show: true } },
+  xAxis: { tickText: { color: '#76808F', size: 12 }, axisLine: { color: '#888888' } },
+  yAxis: { tickText: { color: '#76808F', size: 12 }, axisLine: { color: '#888888' } },
+  separator: { color: '#888888' },
+  crosshair: {
+    show: true,
+    horizontal: { line: { style: 'dashed', size: 1, color: '#888888' } },
+    vertical: { line: { style: 'dashed', size: 1, color: '#888888' } },
+  },
+  background: { color: '#ffffff', gradientTo: null },   // gradientTo: a top-to-bottom gradient
+  watermark: { show: false, text: '', symbol: true, period: true, color: null, opacity: 0.06, size: 'large', position: 'center' },
+  margins: { top: 7, bottom: 7, right: 4 },             // top/bottom: percent of the height (0-25); right: bars (0-100)
+  timezone: 'Etc/UTC',                                   // or 'local', or e.g. 'Europe/London'
+  dateFormat: 'dd MMM \'yy',
+  hour12: false,
+})
+```
+
+- `candle.type` is one of `candles`, `hollow`, `volcandles`, `heikin`, `bars`, `hlcbars`, `highlow`, `line`, `linemarkers`, `step`, `area`, `hlcarea`, `baseline`, `columns`, `renko`, `kagi`, `linebreak`, `pnf` or `range` (`candle_solid`, `candle_stroke` and `ohlc` work too). On `renko`, `kagi`, `linebreak`, `pnf` and `range`, which are built from price moves rather than time, indicators are switched off.
+- `dateFormat` is one of `QQ 'yy`, `QQ yyyy`, `dd MMM 'yy`, `MMM 'yy`, `MMM dd, yyyy`, `MMM yyyy`, `MMM dd`, `dd MMM`, `yyyy-MM-dd`, `yy-MM-dd`, `yy/MM/dd`, `yyyy/MM/dd`, `dd-MM-yyyy`, `dd-MM-yy`, `dd/MM/yy`, `dd/MM/yyyy`, `MM/dd/yy` or `MM/dd/yyyy`.
+- Line styles are `solid`, `dashed` or `dotted`. The crosshair's horizontal and vertical lines share one style; so do the two axes' text and lines.
+- A value that can't be used (a colour that isn't one, a size out of range) keeps the current value, with a console warning. A style the chart doesn't have yet (tooltips, fonts, paddings, dash patterns, drawing-tool styles) is named in a console warning and the rest still applies.
+
 ## Hover buttons
 
 Moving the pointer near the bottom middle of the chart shows zoom out, zoom in, scroll left, scroll right and reset. Moving it over an indicator pane shows that pane's move up, move down, remove, collapse and maximize buttons, at its top right. Both sets can be set when the chart is made, or changed later:

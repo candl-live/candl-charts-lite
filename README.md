@@ -66,6 +66,13 @@ import { init } from 'candl-charts'
 
 Your bundler picks up the chart's core and keeps the drawing tools and built-in indicators as separate files, fetched when a chart uses them. To take a newer version later, run the same command again.
 
+Things to know:
+
+- **What happens on install:** npm clones the repository and builds it on your machine (the `prepare` script), so `dist/` doesn't need to be in the repository. Running `npm install` inside the package itself builds it too.
+- **Access:** if the repository is private, the install works only for people who have access to it.
+- **Versions:** the command above takes the latest `main`. No releases are tagged yet; once they are, a version can be pinned with `npm install github:candl-live/candl-charts#v0.1.0` (the tag's name after the `#`).
+- **Licence:** the package has no licence file yet, so permission to use it has to come from its owners.
+
 ## Using it on your own website
 
 You don't need npm on your site. Build the package once, copy the built files to your site, and load them from a page.

@@ -806,21 +806,12 @@ export class ChartSurface {
     this.invalidate()
   }
 
-  /** The log toggle's top: the foot of the price axis, or just above (else
-   *  below) the live price tag when the tag is there; null when there's no room. */
+  /** The buttons' top: always the foot of the price axis, so they stay put
+   *  while the live price tag moves past (they're drawn over it); null when
+   *  the price chart is too short to hold them. */
   private logControlY(top: number, height: number): number | null {
-    const size = 24
-    let y = top + Math.max(0, height - 30)
-    for (const entry of this.layers) {
-      const band = entry.layer.axisTagBand?.()
-      if (!band || band.bottom < y - 2 || band.top > y + size + 2) continue
-      const above = band.top - 4 - size
-      const below = band.bottom + 4
-      if (above >= top) y = above
-      else if (below + size <= top + height) y = below
-      else return null
-    }
-    return y
+    if (height < 30) return null
+    return top + height - 30
   }
 
   private priceLogControlHit(x: number, y: number): boolean {
@@ -1307,10 +1298,6 @@ export class ChartSurface {
     ctx.fillRect(plotWidth, 0, 1, this.height)
     ctx.fillRect(0, contentHeight, this.width, 1)
 
-    // The scale's mode button, under the layers: a tag passing over it (the
-    // crosshair's price) covers it rather than having it drawn over the tag.
-    this.drawPriceLogControl(ctx, colors)
-
     // layers, low -> high z
     const frame = this.makeFrame(plotWidth, plotTop, plotHeight, contentHeight, scale, colors, percentBaseline, time)
     this.lastFrame = frame
@@ -1322,6 +1309,10 @@ export class ChartSurface {
       e.layer.render(ctx, frame)
       ctx.restore()
     }
+
+    // The scale's buttons, over the layers: they stay at the axis's foot and
+    // cover a price tag passing under them rather than jumping out of its way.
+    this.drawPriceLogControl(ctx, colors)
 
     ctx.restore()
   }
@@ -1376,7 +1367,17 @@ export class ChartSurface {
     ctx.font = `400 12px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    for (const rect of this.scaleControlRects()) {
+    const rects = this.scaleControlRects()
+    // One strip in the chart's colour across the axis behind the buttons, so a
+    // price tag passing under them is cut off cleanly rather than showing through.
+    if (rects.length > 0) {
+      const top = Math.min(...rects.map((rect) => rect.y)) - 3
+      const bottom = Math.max(...rects.map((rect) => rect.y + rect.height)) + 3
+      const left = this.width - this.axisWidth + 1
+      ctx.fillStyle = colors.bg
+      ctx.fillRect(left, top, this.width - left, bottom - top)
+    }
+    for (const rect of rects) {
       const active = rect.id === 'log'
         ? this.priceMode === 'log'
         : rect.id === 'percent'

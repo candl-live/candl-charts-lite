@@ -426,8 +426,7 @@ chart.setControls({
 ```sh
 npm install
 npm run dev        # the demo page (demo/), served from the source
-                   # it opens in your system's theme (or ?theme=dark / ?theme=light);
-                   # the last button on the hover bar switches it
+                   # it opens in your system's theme, or ?theme=dark / ?theme=light
 npm test
 npm run build      # dist/: ES module, UMD and type definitions; after it, demo/index.html
                    # also opens from any static server (e.g. Live Server)

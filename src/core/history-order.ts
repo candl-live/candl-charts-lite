@@ -1,5 +1,5 @@
 // Undo and redo span two histories: the drawings' (one per instrument, in
-// drawing-layer.ts) and indicator removals (per chart, on the chart). Every step
+// the drawing layer) and indicator removals (per chart, on the chart). Every step
 // takes a number from this one counter, so Cmd+Z takes back the latest step of
 // either kind and Cmd+Shift+Z puts back the one taken back last.
 

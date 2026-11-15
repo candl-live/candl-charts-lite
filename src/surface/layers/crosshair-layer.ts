@@ -41,6 +41,7 @@ export interface LegendParts {
 
 /** One indicator's row in the legend. */
 export interface IndicatorLegendRow {
+  id: string
   color: string
   label: string
   values: string
@@ -79,6 +80,8 @@ export interface CrosshairLayerOptions {
   paneAt?: (y: number) => { top: number; bottom: number; value: string } | null
   /** The indicators' legend rows, at the bar under the crosshair. */
   indicatorRows?: () => readonly IndicatorLegendRow[]
+  /** Where each indicator's row was drawn (canvas px): its middle, and where its text ends. Called when they move. */
+  onRowsChange?: (rows: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }>) => void
   /** The bar under the crosshair changed (null: none): indicators read it too. */
   onHoverIndexChange?: (index: number | null) => void
 }
@@ -130,6 +133,7 @@ export class CrosshairLayer implements Layer {
   private legend: LegendParts = { ...DEFAULT_LEGEND }
   private cross: CrosshairParts = { ...DEFAULT_CROSSHAIR }
   private repaint: (() => void) | null = null
+  private rowsKey = ''
 
   constructor(private readonly options: CrosshairLayerOptions) {}
 
@@ -187,7 +191,12 @@ export class CrosshairLayer implements Layer {
     }
     if (over && this.cross.show) this.drawCrosshair(ctx, frame, pointer)
     if (frame.plotHeight >= 1 && this.legend.show) this.drawLegend(ctx, frame, candles, hovered ?? candles.length - 1)
-    if (this.legend.show && this.legend.indicators) this.drawIndicatorRows(ctx, frame)
+    const boxes = this.legend.show && this.legend.indicators ? this.drawIndicatorRows(ctx, frame) : []
+    const key = boxes.map((box) => `${box.id}:${box.y}:${Math.round(box.right)}:${box.hidden}`).join('|')
+    if (key !== this.rowsKey) {
+      this.rowsKey = key
+      this.options.onRowsChange?.(boxes)
+    }
   }
 
   private drawCrosshair(ctx: CanvasRenderingContext2D, frame: SurfaceFrame, point: { x: number; y: number }): void {
@@ -268,9 +277,10 @@ export class CrosshairLayer implements Layer {
   }
 
   /** Each indicator's name and values: over the price under the bar's values, in a pane at its top. */
-  private drawIndicatorRows(ctx: CanvasRenderingContext2D, frame: SurfaceFrame): void {
+  private drawIndicatorRows(ctx: CanvasRenderingContext2D, frame: SurfaceFrame): Array<{ id: string; y: number; right: number; hidden: boolean }> {
     const rows = this.options.indicatorRows?.() ?? []
-    if (rows.length === 0) return
+    const boxes: Array<{ id: string; y: number; right: number; hidden: boolean }> = []
+    if (rows.length === 0) return boxes
     ctx.save()
     ctx.font = LEGEND_FONT
     ctx.textAlign = 'left'
@@ -293,9 +303,12 @@ export class CrosshairLayer implements Layer {
       if (values) {
         ctx.fillStyle = row.failed ? frame.colors.down : row.color
         fillTextWithHalo(ctx, values, x, y, frame.colors.bg)
+        x += ctx.measureText(values).width
       }
+      boxes.push({ id: row.id, y: Math.round(y), right: x, hidden: row.hidden })
     }
     ctx.restore()
+    return boxes
   }
 
   private drawLegend(ctx: CanvasRenderingContext2D, frame: SurfaceFrame, candles: readonly Candle[], index: number): void {

@@ -7,6 +7,8 @@ import type { ChartSurface } from '../surface/chart-surface'
 export type MainButton = 'zoomOut' | 'zoomIn' | 'scrollLeft' | 'scrollRight' | 'reset'
 /** An indicator pane's buttons, shown at its top right. */
 export type PaneButton = 'moveUp' | 'moveDown' | 'remove' | 'collapse' | 'maximize'
+/** An indicator's buttons, shown after its row in the legend: show or hide it, remove it. */
+export type IndicatorButton = 'visibility' | 'remove'
 
 /** A button of your own: an SVG icon (markup, drawn with currentColor), a title and what it does. */
 export interface CustomButton<Context> {
@@ -38,12 +40,15 @@ export interface PaneButtonContext {
 export interface ControlsOptions {
   main?: ControlGroup<MainButton, MainButtonContext> | false
   pane?: ControlGroup<PaneButton, PaneButtonContext> | false
+  /** After each indicator's row in the legend, while the pointer is on the row. */
+  indicator?: ControlGroup<IndicatorButton, PaneButtonContext> | false
   /** Holding the mouse on a bar (half a second, without moving) shows its open, high, low, close, change and volume in a card. Default: true. */
   barDetails?: boolean
 }
 
 export const MAIN_BUTTONS: readonly MainButton[] = ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset']
 export const PANE_BUTTONS: readonly PaneButton[] = ['moveUp', 'moveDown', 'remove', 'collapse', 'maximize']
+export const INDICATOR_BUTTONS: readonly IndicatorButton[] = ['visibility', 'remove']
 
 const icon = (path: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`
@@ -61,6 +66,8 @@ const ICONS = {
   expand: icon('<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>'),
   maximize: icon('<path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/>'),
   restore: icon('<path d="M9 5v4H5M19 9h-4V5M15 19v-4h4M5 15h4v4"/>'),
+  eye: icon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff: icon('<path d="M4 4l16 16M9.9 5.7A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.2 3.9M6.3 7.6A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a9.4 9.4 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
 }
 
 const MAIN_TITLES: Record<MainButton, string> = {
@@ -98,6 +105,10 @@ const STYLE = `
 .candl-pane-buttons.is-compact { gap: 4px; }
 .candl-pane-buttons.is-compact button { width: 24px; height: 24px; }
 .candl-pane-buttons.is-compact svg { width: 14px; height: 14px; }
+.candl-row-buttons { position: absolute; display: flex; gap: 4px; opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity 120ms; }
+.candl-row-buttons.is-shown, .candl-row-buttons:focus-within { opacity: 1; pointer-events: auto; }
+.candl-row-buttons button { width: 24px; height: 24px; border: 1px solid var(--cc-border); background: var(--cc-bg); }
+.candl-row-buttons svg { width: 15px; height: 15px; }
 .candl-bar-details { position: absolute; z-index: 1; min-width: 190px; padding: 8px 10px 9px; border: 1px solid var(--cc-border); border-radius: 4px; background: var(--cc-bg); color: var(--cc-fg); box-shadow: var(--cc-shadow); font: 12px/18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
 .candl-bar-details[hidden] { display: none; }
 .candl-bar-details-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--cc-border); }
@@ -157,6 +168,7 @@ export interface ControlsHost {
   indicators: IndicatorLayer
   movePane(indicatorId: string, step: -1 | 1): void
   removeIndicator(indicatorId: string): void
+  setIndicatorVisible(indicatorId: string, visible: boolean): void
   /** For the bar-details card: the bars, the bar length, the card's title and the up and down colours. */
   candles(): readonly Candle[]
   intervalMs(): number
@@ -175,6 +187,11 @@ export class ChartControls {
   private readonly panes: HTMLDivElement
   private main: Resolved<MainButton, MainButtonContext>
   private pane: Resolved<PaneButton, PaneButtonContext>
+  private indicator: Resolved<IndicatorButton, PaneButtonContext>
+  private readonly rows: HTMLDivElement
+  private rowBoxes: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }> = []
+  private rowKey = ''
+  private hoveredRow: string | null = null
   private hoveredPane: string | null = null
   private barDetailsOn: boolean
   private readonly details: HTMLDivElement
@@ -189,6 +206,7 @@ export class ChartControls {
     ensureStyle()
     this.main = resolveGroup(options.main, MAIN_BUTTONS, 'main')
     this.pane = resolveGroup(options.pane, PANE_BUTTONS, 'pane')
+    this.indicator = resolveGroup(options.indicator, INDICATOR_BUTTONS, 'indicator')
     const { container } = host
     if (getComputedStyle(container).position === 'static') container.style.position = 'relative'
     this.root = document.createElement('div')
@@ -203,7 +221,8 @@ export class ChartControls {
     this.details.setAttribute('role', 'status')
     this.details.hidden = true
     this.barDetailsOn = options.barDetails !== false
-    this.root.append(this.panes, this.nav, this.details)
+    this.rows = document.createElement('div')
+    this.root.append(this.panes, this.rows, this.nav, this.details)
     container.appendChild(this.root)
     this.setTheme(theme)
     this.renderNav()
@@ -216,6 +235,7 @@ export class ChartControls {
     listen(container, 'pointerleave', () => {
       this.nav.classList.toggle('is-shown', this.main.show === 'always')
       this.showPane(null)
+      this.showRow(null)
       this.cancelHold()
       this.hideDetails()
     })
@@ -235,6 +255,7 @@ export class ChartControls {
     listen(this.root, 'dblclick', (event) => event.stopPropagation())
     listen(this.nav, 'click', (event) => this.onNavClick(event))
     listen(this.panes, 'click', (event) => this.onPaneClick(event))
+    listen(this.rows, 'click', (event) => this.onRowClick(event))
   }
 
   setOptions(options: ControlsOptions): void {
@@ -244,6 +265,11 @@ export class ChartControls {
     }
     if (options.main !== undefined) this.main = resolveGroup(options.main, MAIN_BUTTONS, 'main')
     if (options.pane !== undefined) this.pane = resolveGroup(options.pane, PANE_BUTTONS, 'pane')
+    if (options.indicator !== undefined) {
+      this.indicator = resolveGroup(options.indicator, INDICATOR_BUTTONS, 'indicator')
+      this.rowKey = ''
+      this.renderRows()
+    }
     this.renderNav()
     this.paneKey = ''
     this.layout()
@@ -318,6 +344,70 @@ export class ChartControls {
     }
   }
 
+  /** Where the legend drew each indicator's row: its buttons go just after it. */
+  setRows(rows: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }>): void {
+    this.rowBoxes = rows
+    this.renderRows()
+  }
+
+  private renderRows(): void {
+    const { show, buttons } = this.indicator
+    const rows = show === 'never' ? [] : this.rowBoxes
+    const key = rows.map((row) => `${row.id}|${row.hidden}`).join('~') + `#${show}#${buttons.length}`
+    if (key !== this.rowKey) {
+      this.rowKey = key
+      this.rows.innerHTML = rows.map((row) => {
+        const markup = buttons.map((button, index) => {
+          if (typeof button !== 'string') {
+            return `<button type="button" data-custom="${index}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${button.icon}</button>`
+          }
+          if (button === 'visibility') {
+            const title = row.hidden ? 'Show indicator' : 'Hide indicator'
+            return `<button type="button" data-row-button="visibility" aria-label="${title}" title="${title}">${row.hidden ? ICONS.eyeOff : ICONS.eye}</button>`
+          }
+          return `<button type="button" data-row-button="remove" aria-label="Remove indicator" title="Remove indicator">${ICONS.remove}</button>`
+        }).join('')
+        return `<div class="candl-row-buttons" role="toolbar" aria-label="Indicator" data-show="${show}" data-row="${escapeHtml(row.id)}">${markup}</div>`
+      }).join('')
+    }
+    const canvas = this.host.container.querySelector('canvas')
+    const top = canvas?.offsetTop ?? 0
+    const left = canvas?.offsetLeft ?? 0
+    for (const row of rows) {
+      const group = this.rows.querySelector<HTMLElement>(`[data-row="${CSS.escape(row.id)}"]`)
+      if (!group) continue
+      group.style.top = `${top + row.y}px`
+      group.style.left = `${left + Math.round(row.right) + 8}px`
+      group.classList.toggle('is-shown', show === 'always' || row.id === this.hoveredRow)
+    }
+  }
+
+  private showRow(id: string | null): void {
+    if (id === this.hoveredRow) return
+    this.hoveredRow = id
+    const always = this.indicator.show === 'always'
+    this.rows.querySelectorAll<HTMLElement>('[data-row]').forEach((group) => group.classList.toggle('is-shown', always || group.dataset.row === id))
+  }
+
+  private onRowClick(event: MouseEvent): void {
+    const button = (event.target as Element).closest<HTMLElement>('button')
+    const id = button?.closest<HTMLElement>('[data-row]')?.dataset.row
+    if (!button || !id) return
+    const custom = button.dataset.custom
+    if (custom !== undefined) {
+      const entry = this.indicator.buttons[Number(custom)]
+      if (entry && typeof entry !== 'string') this.run(() => entry.onClick({ chart: this.host.chart, indicatorId: id }))
+      return
+    }
+    if (button.dataset.rowButton === 'visibility') {
+      const row = this.rowBoxes.find((entry) => entry.id === id)
+      this.host.setIndicatorVisible(id, row ? row.hidden : true)
+    } else if (button.dataset.rowButton === 'remove') {
+      this.host.removeIndicator(id)
+      this.hoveredRow = null
+    }
+  }
+
   private paneButton(button: PaneButton, title: string, svg: string): string {
     return `<button type="button" data-pane-button="${button}" aria-label="${title}" title="${title}">${svg}</button>`
   }
@@ -344,6 +434,15 @@ export class ChartControls {
       const bottom = rect.height - surface.timeAxisHeight()
       const near = event.buttons === 0 && Math.abs(x - (rect.width - axis) / 2) <= HOVER_HALF_WIDTH && y >= bottom - HOVER_HEIGHT && y <= bottom
       this.nav.classList.toggle('is-shown', near || !!target?.closest?.('.candl-nav'))
+    }
+    // An indicator's buttons: while the pointer is on its legend row, or on them.
+    if (this.indicator.show === 'hover') {
+      const onButtons = target?.closest?.('[data-row]') as HTMLElement | null
+      if (onButtons) this.showRow(onButtons.dataset.row ?? null)
+      else if (event.buttons === 0) {
+        const row = this.rowBoxes.find((box) => Math.abs(y - box.y) <= 10 && x >= 0 && x <= box.right + 8 + 24 * this.indicator.buttons.length + 8)
+        this.showRow(row?.id ?? null)
+      }
     }
     // A pane's buttons: while the pointer is over that pane, or on them.
     if (this.pane.show === 'hover') {

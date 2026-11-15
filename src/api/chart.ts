@@ -39,6 +39,7 @@ export interface ChartIndicator {
   name: string
   params: Record<string, number>
   pane: IndicatorPane
+  visible: boolean
 }
 
 /** A chart on a page: made by init(), removed by dispose(). */
@@ -69,6 +70,7 @@ export class Chart {
       paneAt: (y) => indicators.paneAt(y),
       onHoverIndexChange: (index) => void indicators.setHoverIndex(index),
       indicatorRows: () => indicators.legendRows(),
+      onRowsChange: (rows) => this.controls?.setRows(rows),
     })
     this.surface = surface
     this.candles = candles
@@ -109,6 +111,7 @@ export class Chart {
       indicators,
       movePane: (id, step) => this.movePane(id, step),
       removeIndicator: (id) => void this.removeIndicator(id),
+      setIndicatorVisible: (id, visible) => void this.setIndicatorVisible(id, visible),
       candles: () => candles.data,
       intervalMs: () => {
         const period = this.feed.getPeriod()
@@ -246,6 +249,21 @@ export class Chart {
     return this.createIndicator(name)
   }
 
+  /** Show or hide an indicator (by the id createIndicator returned); a hidden one keeps its row in the legend, dimmed. */
+  setIndicatorVisible(id: string, visible: boolean): boolean {
+    this.assertAlive()
+    if (!this.instances.some((instance) => instance.uid === id)) return false
+    this.instances = this.instances.map((instance) => {
+      if (instance.uid !== id) return instance
+      const next = { ...instance }
+      if (visible) delete next.hidden
+      else next.hidden = true
+      return next
+    })
+    this.indicators.setInstances(this.instances)
+    return true
+  }
+
   /** Take an indicator off the chart, by the id createIndicator returned. */
   removeIndicator(id: string): boolean {
     this.assertAlive()
@@ -262,7 +280,7 @@ export class Chart {
     return this.instances.map((instance) => {
       const definition = resolveIndicator(this.names.get(instance.uid) ?? '')
       const placement = instance.placement ?? definition?.placement ?? 'overlay'
-      return { id: instance.uid, name: this.names.get(instance.uid) ?? instance.id, params: { ...instance.params }, pane: placement === 'overlay' ? 'main' : 'separate' }
+      return { id: instance.uid, name: this.names.get(instance.uid) ?? instance.id, params: { ...instance.params }, pane: placement === 'overlay' ? 'main' : 'separate', visible: instance.hidden !== true }
     })
   }
 

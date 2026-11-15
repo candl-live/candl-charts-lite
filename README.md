@@ -71,6 +71,7 @@ const chart = init('chart', {
   controls: {               // the hover buttons (see Hover buttons)
     main: { show: 'hover', buttons: ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset'] },
     pane: { show: 'hover', buttons: ['moveUp', 'moveDown', 'remove', 'collapse', 'maximize'] },
+    indicator: { show: 'hover', buttons: ['visibility', 'remove'] },
   },
   styles: { /* see Styles */ },
 })
@@ -92,12 +93,15 @@ const vol = chart.createIndicator('VOL')                       // in its own pan
 const ma = chart.createIndicator('MA', { params: { period: 20 } }) // over the price
 chart.createIndicator('RSI', { pane: 'main' })                   // move a pane indicator over the price
 
-chart.getIndicators()   // [{ id, name, params, pane }, ...]
+chart.getIndicators()   // [{ id, name, params, pane, visible }, ...]
+chart.setIndicatorVisible(ma, false)  // hide it (its legend row stays, dimmed); true shows it again
 chart.removeIndicator(vol)
 ```
 
 - `chart.createIndicator(name, { params?, pane? })` adds a built-in by name (any case, see the list below) or a custom indicator by the name you gave it. It returns the indicator's id, or `null` (with a console warning) when no indicator has that name. `params` changes any of its inputs; an input it doesn't have is reported in the console. `pane` is `'main'` (over the price) or `'separate'` (its own pane below); by default each indicator goes where it belongs.
+- `chart.setIndicatorVisible(id, visible)` hides or shows it; a hidden indicator keeps its row in the legend, dimmed.
 - `chart.removeIndicator(id)` takes it off and returns whether it was there.
+- Hovering an indicator's row in the legend shows an eye (hide or show) and a bin (remove) after it; see Hover buttons.
 - `chart.getIndicators()` lists the chart's indicators in the order they were added.
 - `getSupportedIndicators()` (imported from the package) returns the list below as data.
 
@@ -304,9 +308,10 @@ chart.setControls({
 })
 ```
 
-- `main` and `pane` each take `show` (`'hover'`, the default, `'always'` or `'never'`) and `buttons` (in the order given). `false` hides the group.
-- Built-in main buttons: `zoomOut`, `zoomIn`, `scrollLeft`, `scrollRight`, `reset`. Built-in pane buttons: `moveUp`, `moveDown`, `remove`, `collapse`, `maximize`.
-- A button of your own is `{ icon, title, onClick }`. `icon` is SVG markup drawn in the buttons' colour (`currentColor`) and inserted as it is, so only pass markup you wrote. `onClick` gets `{ chart }` on the main bar and `{ chart, indicatorId }` on a pane.
+- `indicator`: the buttons after each indicator's row in the legend, while the pointer is on the row: `visibility` (hide or show) and `remove`.
+- `main`, `pane` and `indicator` each take `show` (`'hover'`, the default, `'always'` or `'never'`) and `buttons` (in the order given). `false` hides the group.
+- Built-in main buttons: `zoomOut`, `zoomIn`, `scrollLeft`, `scrollRight`, `reset`. Built-in pane buttons: `moveUp`, `moveDown`, `remove`, `collapse`, `maximize`. Built-in indicator buttons: `visibility`, `remove`.
+- A button of your own is `{ icon, title, onClick }`. `icon` is SVG markup drawn in the buttons' colour (`currentColor`) and inserted as it is, so only pass markup you wrote. `onClick` gets `{ chart }` on the main bar and `{ chart, indicatorId }` on a pane or an indicator's row.
 - In `setControls`, a group you leave out stays as it was. Touch screens don't show hover buttons; `'always'` ones still show.
 - Holding the mouse on a bar for half a second (without moving) shows its details in a card beside the pointer: open, high, low, close, change, range and volume, or on a volume bar its volume and change from the bar before. Moving away, clicking or scrolling closes it. `controls: { barDetails: false }` (or `setControls({ barDetails: false })`) turns it off.
 

@@ -22,6 +22,7 @@
   "scripts": {
     "dev": "vite --config vite.demo.config.ts",
     "build": "vite build && vite build -c vite.umd.config.ts && node scripts/check-entry.mjs && tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "npm run build && playwright test",

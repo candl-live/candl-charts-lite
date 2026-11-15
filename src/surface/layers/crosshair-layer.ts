@@ -82,6 +82,8 @@ export interface CrosshairLayerOptions {
   indicatorRows?: () => readonly IndicatorLegendRow[]
   /** Where each indicator's row was drawn (canvas px): its middle, and where its text ends. Called when they move. */
   onRowsChange?: (rows: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }>) => void
+  /** The magnet: on, it pulls the crosshair onto a bar's stick and the nearest open, high, low or close (strength 1 within 48 px, 2 within 96, 3 always); off, the crosshair follows the pointer. */
+  magnet?: () => { on: boolean; strength: number }
   /** Where the bar's own stick is drawn, for a bar centred at `centerX` (css px, on a pixel's middle): the vertical line sits on it. */
   stickX?: (centerX: number) => number
   /** The bar under the crosshair changed (null: none): indicators read it too. */
@@ -206,11 +208,20 @@ export class CrosshairLayer implements Layer {
     const inMain = frame.plotHeight >= 1 && point.y >= frame.plotTop && point.y <= frame.plotTop + frame.plotHeight
     const pane = inMain ? null : this.options.paneAt?.(point.y) ?? null
     if (!inMain && !pane) return
-    // The vertical line and time tag sit on the bar under the pointer; the price line follows the pointer.
+    // The time tag reads the bar under the pointer. With the magnet off the lines follow the pointer;
+    // on, they go to the bar's stick (a candle's wick) and its nearest open, high, low or close.
     const slot = slotAt(frame, point.x)
-    // On the bar's stick (a candle's wick), whose column the chart type rounds its own way.
-    const x = this.options.stickX ? this.options.stickX(slot.x) : Math.round(slot.x - 0.5) + 0.5
-    const y = Math.round(point.y) + 0.5
+    const magnet = this.options.magnet?.() ?? { on: false, strength: 1 }
+    let x = Math.round(point.x - 0.5) + 0.5
+    let y = Math.round(point.y) + 0.5
+    let snappedPrice: number | null = null
+    if (magnet.on) {
+      x = this.options.stickX ? this.options.stickX(slot.x) : Math.round(slot.x - 0.5) + 0.5
+      if (inMain) {
+        snappedPrice = this.nearestPrice(frame, point, magnet.strength)
+        if (snappedPrice !== null) y = Math.round(frame.priceToY(snappedPrice)) + 0.5
+      }
+    }
     ctx.save()
     const size = frame.settings.scaleTextSize
     const tag = tagHeight(size)
@@ -230,19 +241,37 @@ export class CrosshairLayer implements Layer {
     ctx.stroke()
     ctx.setLineDash([])
     ctx.font = scaleFont(size)
-    if (this.cross.priceLabel) this.drawPriceTag(ctx, frame, point, pane, y, tag, small)
+    if (this.cross.priceLabel) this.drawPriceTag(ctx, frame, { x: point.x, y: y - 0.5 }, pane, y, tag, small, snappedPrice)
     if (this.cross.timeLabel) this.drawTimeTag(ctx, frame, slot, x, tag)
     ctx.restore()
   }
 
+  /** The open, high, low or close nearest the pointer among the bars around it, within the magnet's reach; null if none. */
+  private nearestPrice(frame: SurfaceFrame, point: { x: number; y: number }, strength: number): number | null {
+    const candles = this.options.getCandles()
+    if (candles.length === 0) return null
+    const center = Math.round(frame.ts.xToIndex(point.x) - 0.5)
+    const reach = [0, 48, 96, Number.POSITIVE_INFINITY][Math.max(1, Math.min(3, strength))]
+    let best: { price: number; distance: number } | null = null
+    for (let index = Math.max(0, center - 2); index <= Math.min(candles.length - 1, center + 2); index += 1) {
+      const candle = candles[index]
+      const x = frame.ts.centerX(index)
+      for (const price of [candle.open, candle.high, candle.low, candle.close]) {
+        const distance = Math.hypot(x - point.x, frame.priceToY(price) - point.y)
+        if (distance <= reach && (!best || distance < best.distance)) best = { price, distance }
+      }
+    }
+    return best?.price ?? null
+  }
+
   private drawPriceTag(
     ctx: CanvasRenderingContext2D, frame: SurfaceFrame, point: { x: number; y: number },
-    pane: { top: number; bottom: number; value: string } | null, y: number, tag: number, small: number,
+    pane: { top: number; bottom: number; value: string } | null, y: number, tag: number, small: number, snappedPrice: number | null = null,
   ): void {
     const size = frame.settings.scaleTextSize
     // In a pane the tag shows the pane's value and stays inside the pane.
     const band = pane ?? { top: frame.plotTop, bottom: frame.plotTop + frame.plotHeight }
-    const price = frame.yToPrice(point.y)
+    const price = snappedPrice ?? frame.yToPrice(point.y)
     // On a percent axis the tag reads as a change, with the price in small print under it.
     const percentBase = pane ? null : frame.percentBaseline ?? null
     const priceText = pane ? pane.value : percentBase === null ? formatPrice(price, this.precision)

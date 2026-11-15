@@ -84,7 +84,7 @@ chart.getLegend()                          // every part, true or false
 chart.getCrosshair()
 ```
 
-The legend's title reads the symbol's `name` (or `ticker`), the period and its `exchange` (or `market`). A key the chart doesn't know is named in a console warning. The crosshair's colour, width and line style are set in `setStyles`.
+The crosshair follows the pointer freely; with the drawing magnet on (`drawings.magnet`, or the sidebar's magnet button) it snaps to the bar's wick and its nearest open, high, low or close, and its price label shows that exact price. The legend's title reads the symbol's `name` (or `ticker`), the period and its `exchange` (or `market`). A key the chart doesn't know is named in a console warning. The crosshair's colour, width and line style are set in `setStyles`.
 
 ## Indicators
 
@@ -142,7 +142,7 @@ const chart = init('chart', {
   drawings: {
     toolbar: true,             // the drawing sidebar down the chart's left edge
     tools: ['trend-line', 'horizontal-line', 'fibonacci-retracement', 'rectangle'], // which may be used; default all
-    magnet: 'weak',            // points snap to the nearest open, high, low or close: 'off' (default), 'weak' or 'strong'
+    magnet: 'weak',            // points (and the crosshair) snap to the nearest open, high, low or close: 'off' (default), 'weak' or 'strong'
     keyboard: true,            // Escape, Delete, Enter, Ctrl/Cmd+Z and +Shift+Z (or +Y) while the chart has focus
     onToolChange: (tool) => {},   // a tool was armed, or went back to null after a drawing was placed
     onChange: () => save(chart.exportDrawings()),  // the drawings changed

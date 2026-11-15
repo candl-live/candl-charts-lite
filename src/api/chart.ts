@@ -83,6 +83,8 @@ export class Chart {
       paneAt: (y) => indicators.paneAt(y),
       onHoverIndexChange: (index) => void indicators.setHoverIndex(index),
       indicatorRows: () => indicators.legendRows(),
+      // The magnet the drawing tools use: the crosshair follows it too.
+      magnet: () => this.drawings?.getMagnet() ?? { on: false, strength: 1 },
       // A candle's wick is the middle column of its odd-width body; a bar chart's stick sits on the rounded centre.
       stickX: (centerX) => (this.chartType === 'bars' || this.chartType === 'hlcbars' || this.chartType === 'highlow'
         ? Math.round(centerX) : Math.round(centerX - 0.5)) + 0.5,

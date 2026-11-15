@@ -1,0 +1,16 @@
+# candl-charts documentation
+
+[← Back to the package](../README.md)
+
+| Page | What's in it |
+|---|---|
+| [Getting started](getting-started.md) | Making a chart, the symbol and period, and the data loader |
+| [Configuration](configuration.md) | Every option `init` takes, its default, and how to change it later |
+| [Styles](styles.md) | Colours, chart types, grid, axes, price marks, watermark, time zone; the light and dark defaults |
+| [Buttons on the chart](controls.md) | The zoom and scroll buttons, pane buttons, indicator row buttons, price axis buttons, and buttons of your own |
+| [Indicators](indicators.md) | Adding, hiding and removing indicators; indicators from your own function |
+| [Built-in indicators](built-in-indicators.md) | All 112, by category, with their names and inputs |
+| [Drawing tools](drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
+| [What a page downloads](loading.md) | The core, what is fetched on first use, and `chart.ready()` |
+| [API reference](api.md) | Every export and every method, with what it returns |
+| [Developing the package](development.md) | Building, the tests, and the measurements |

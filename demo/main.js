@@ -49,7 +49,7 @@ const chart = init('chart', {
 
   // The drawing tools.
   drawings: {
-    toolbar: true,      // the sidebar down the left edge
+    toolbar: false,      // the sidebar down the left edge
     magnet: 'weak',     // 'off', 'weak' or 'strong'
     keyboard: true,     // Escape, Delete, Enter, Ctrl/Cmd+Z and +Shift+Z (or +Y) while the chart has focus
     tools: [

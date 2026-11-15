@@ -1,0 +1,147 @@
+# Configuration
+
+[← All docs](README.md)
+
+Everything a chart can be told, in one place: the options `init` takes, and the call that changes each one later. Each part has its own page with the details.
+
+```ts
+import { init } from 'candl-charts'
+
+const chart = init('chart', {
+  theme: 'dark',
+  legend: { volume: false },
+  crosshair: true,
+  barDetails: true,
+  controls: { priceAxis: { show: 'hover', buttons: ['auto', 'log'] } },
+  drawings: { toolbar: true, magnet: 'weak' },
+  styles: { candle: { type: 'candles' } },
+})
+```
+
+Every option is optional. What you leave out keeps its default, and a key the chart doesn't know is named in a console warning.
+
+## Options at a glance
+
+| Option | What it sets | Default | Change it later with | Details |
+|---|---|---|---|---|
+| `theme` | `'light'` or `'dark'` | `'light'` | `setTheme(theme)` | [Styles](styles.md#light-and-dark-defaults) |
+| `legend` | The legend at the top left: `true`, `false`, or each part | everything shown | `setLegend(parts)` | [Legend](#legend) |
+| `crosshair` | The crosshair: `true`, `false`, or each part | everything shown | `setCrosshair(parts)` | [Crosshair](#crosshair) |
+| `barDetails` | The card shown when the mouse is held on a bar | `true` | `setBarDetails(on)` | [Bar details](#bar-details) |
+| `controls` | The buttons on the chart, its panes, indicator rows and price axis | all groups, shown on hover | `setControls(groups)` | [Buttons](controls.md) |
+| `drawings` | The drawing tools, their sidebar, magnet, keyboard and callbacks | no sidebar, all tools, magnet off | drawing methods | [Drawing tools](drawing-tools.md) |
+| `styles` | Colours, chart type, grid, axes, price marks, watermark, time zone | the theme's defaults | `setStyles(styles)` | [Styles](styles.md) |
+
+The symbol, period and data loader aren't options: they're set with `setSymbol`, `setPeriod` and `setDataLoader` (see [Getting started](getting-started.md)). Indicators are added with `createIndicator` (see [Indicators](indicators.md)).
+
+## Legend
+
+The legend at the top left: the title, the values of the bar under the crosshair (the latest bar otherwise), and a row for each indicator.
+
+| Part | Shows | Default |
+|---|---|---|
+| `show` | The legend at all | `true` |
+| `symbol` | The symbol's `name`, or its `ticker` | `true` |
+| `period` | The period, e.g. `1D` | `true` |
+| `exchange` | The symbol's `exchange`, or its `market` | `true` |
+| `open`, `high`, `low`, `close` | Each price | `true` |
+| `change` | The bar's change and its percentage | `true` |
+| `volume` | The bar's volume | `true` |
+| `indicators` | A row for each indicator: under the values, or at the top of its pane | `true` |
+| `indicatorInputs` | The inputs after the name: "RSI 14" rather than "RSI" | `true` |
+| `indicatorValues` | Each indicator's values | `true` |
+
+```ts
+init('chart', { legend: false })                    // no legend
+init('chart', { legend: { volume: false } })        // everything but the volume
+chart.setLegend({ indicatorInputs: false })         // later; what you leave out stays as it is
+chart.getLegend()                                   // every part, true or false
+```
+
+## Crosshair
+
+| Part | Shows | Default |
+|---|---|---|
+| `show` | The crosshair at all | `true` |
+| `horizontalLine` | The line across | `true` |
+| `verticalLine` | The line down | `true` |
+| `priceLabel` | The price on the price axis | `true` |
+| `timeLabel` | The time on the time axis | `true` |
+
+```ts
+init('chart', { crosshair: { horizontalLine: false } })
+chart.setCrosshair(false)
+chart.getCrosshair()
+```
+
+The crosshair follows the pointer freely. With the drawing magnet on (`drawings.magnet`, or the sidebar's magnet button) it snaps to the bar's wick and its nearest open, high, low or close, and its price label shows that exact price. Its colour, width and line style are in [Styles](styles.md) (`crosshair.horizontal.line`, `crosshair.vertical.line`).
+
+## Bar details
+
+Holding the mouse on a bar for half a second, without moving, shows its details in a card beside the pointer: open, high, low, close, change, range and volume, or on a volume bar its volume and change from the bar before. Moving away, clicking or scrolling closes it.
+
+```ts
+init('chart', { barDetails: false })
+chart.setBarDetails(true)
+```
+
+## Buttons
+
+Four groups, each with `show` (`'hover'`, `'always'` or `'never'`) and `buttons`; `false` hides a group. Full details, and buttons of your own, are in [Buttons on the chart](controls.md).
+
+| Group | Where | Built-in buttons | Default |
+|---|---|---|---|
+| `controls.main` | Bottom middle of the chart | `zoomOut`, `zoomIn`, `scrollLeft`, `scrollRight`, `reset` | all, on hover |
+| `controls.pane` | Top right of each indicator pane | `moveUp`, `moveDown`, `remove`, `collapse`, `maximize` | all, on hover |
+| `controls.indicator` | After each indicator's row in the legend | `visibility`, `remove` | both, on hover |
+| `controls.priceAxis` | Foot of the price axis | `auto`, `log`, `percent` | `auto` and `log`, on hover |
+
+## Drawings
+
+Full details are in [Drawing tools](drawing-tools.md).
+
+| Option | What it sets | Default |
+|---|---|---|
+| `drawings.toolbar` | The drawing sidebar down the chart's left edge. Without it the chart starts at the element's left edge | `false` |
+| `drawings.tools` | Which tools may be used, by name | all 63 |
+| `drawings.magnet` | Points (and the crosshair) snap to the nearest open, high, low or close: `'off'`, `'weak'` or `'strong'` | `'off'` |
+| `drawings.keyboard` | Escape, Delete, Enter, Ctrl/Cmd+Z and +Shift+Z (or +Y) while the chart has focus | `true` |
+| `drawings.onToolChange` | Called with the tool's name when one is armed, and with `null` after a drawing is placed | none |
+| `drawings.onChange` | Called when the drawings change: a good moment to save `chart.exportDrawings()` | none |
+
+Giving the `drawings` option fetches the drawing tools when the chart is made. Without it they're fetched the first time a drawing method is called, or when the symbol has saved drawings (see [What a page downloads](loading.md)).
+
+## Styles
+
+How the chart looks. Every style, its values and the light and dark defaults are in [Styles](styles.md).
+
+| Group | What it holds |
+|---|---|
+| `styles.grid` | The grid: on or off, colour and line style of each direction |
+| `styles.candle.type` | The chart type: candles, bars, line, area, renko and the rest (19 in all) |
+| `styles.candle.bar` | Up and down colours of bodies, borders and wicks; which of them to draw |
+| `styles.candle.area` | The line and fill of line, area and step charts |
+| `styles.candle.tooltip` | The legend's parts, another way to set [Legend](#legend) |
+| `styles.candle.priceMark` | The last price's line, tag and countdown; the high and low marks |
+| `styles.indicator` | The value tags of indicators on the price axis |
+| `styles.xAxis`, `styles.yAxis` | Axis text colour and size, axis line colour |
+| `styles.separator` | The line between panes |
+| `styles.crosshair` | The crosshair's lines |
+| `styles.background` | The background colour, or a top-to-bottom gradient |
+| `styles.watermark` | A watermark behind the bars |
+| `styles.margins` | Space above and below the bars, and to the right of the newest one |
+| `styles.timezone`, `styles.dateFormat`, `styles.hour12` | How times and dates are written |
+
+## The symbol
+
+`chart.setSymbol(symbol)` isn't an option, but it configures what the chart writes:
+
+| Field | Use | Default |
+|---|---|---|
+| `ticker` | Required. Names the market; each ticker keeps its own drawings | none |
+| `name` | The legend's title, in place of the ticker | the ticker |
+| `exchange` (or `market`) | After the period in the legend's title | none |
+| `pricePrecision` | Decimals on the price axis, the legend and the last-price tag | `2` |
+| `volumePrecision` | Decimals of the volume | `0` |
+
+Any other field you add is kept and handed back to your data loader.

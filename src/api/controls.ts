@@ -44,7 +44,7 @@ export interface ControlsOptions {
   pane?: ControlGroup<PaneButton, PaneButtonContext> | false
   /** After each indicator's row in the legend, while the pointer is on the row. */
   indicator?: ControlGroup<IndicatorButton, PaneButtonContext> | false
-  /** On the price axis, at its foot: 'auto' (the scale fits the bars; lit while it does), 'log' (logarithmic), 'percent'. Default ['auto', 'log'], always shown. */
+  /** On the price axis, at its foot: 'auto' (the scale fits the bars; lit while it does), 'log' (logarithmic), 'percent'. Default ['auto', 'log'], shown while the pointer is on the axis. */
   priceAxis?: { show?: ControlsShow; buttons?: ReadonlyArray<PriceAxisButton> } | false
   /** Holding the mouse on a bar (half a second, without moving) shows its open, high, low, close, change and volume in a card. Default: true. */
   barDetails?: boolean

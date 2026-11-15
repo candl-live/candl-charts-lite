@@ -427,6 +427,7 @@ chart.setControls({
 npm install
 npm run dev        # the demo page (demo/), served from the source
                    # it opens in your system's theme, or ?theme=dark / ?theme=light
+                   # ?live: a made-up market on 1-minute bars, ticking every second
 npm test
 npm run build      # dist/: ES module, UMD and type definitions; after it, demo/index.html
                    # also opens from any static server (e.g. Live Server)

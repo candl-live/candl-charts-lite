@@ -50,6 +50,41 @@ The bars load once the symbol, period and loader are all set, in any order. Chan
 
 `more` is `true` when there are older bars to load (`false` or left out when there aren't), or `{ backward, forward }` to say each direction. If `getBars` throws or its promise rejects, the chart logs it and stays as it was.
 
+## Chart options
+
+Everything on the chart besides the bars can be set when the chart is made, and changed later. Every part is on by default.
+
+```ts
+const chart = init('chart', {
+  theme: 'dark',
+  legend: {                 // the legend at the top left; or true / false for all of it
+    symbol: true, period: true, exchange: true,
+    open: true, high: true, low: true, close: true, change: true, volume: true,
+    indicators: true,       // each indicator's row: under the values, or at the top of its pane
+    indicatorInputs: true,  // "RSI 14 close" rather than "RSI"
+    indicatorValues: true,
+  },
+  crosshair: {              // or true / false for all of it
+    horizontalLine: true, verticalLine: true, priceLabel: true, timeLabel: true,
+  },
+  barDetails: true,         // hold the mouse on a bar for its details in a card
+  controls: {               // the hover buttons (see Hover buttons)
+    main: { show: 'hover', buttons: ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset'] },
+    pane: { show: 'hover', buttons: ['moveUp', 'moveDown', 'remove', 'collapse', 'maximize'] },
+  },
+  styles: { /* see Styles */ },
+})
+
+chart.setLegend({ volume: false })        // what you leave out stays as it is
+chart.setCrosshair({ horizontalLine: false })
+chart.setBarDetails(false)
+chart.setControls({ pane: false })
+chart.getLegend()                          // every part, true or false
+chart.getCrosshair()
+```
+
+The legend's title reads the symbol's `name` (or `ticker`), the period and its `exchange` (or `market`). A key the chart doesn't know is named in a console warning. The crosshair's colour, width and line style are set in `setStyles`.
+
 ## Indicators
 
 ```ts

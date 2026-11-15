@@ -9,6 +9,7 @@ import { CandleLayer } from '../surface/layers/candle-layer'
 import { CrosshairLayer } from '../surface/layers/crosshair-layer'
 import { ChartControls, type ControlsOptions } from './controls'
 import { Feed } from './feed'
+import { DEFAULT_CROSSHAIR, DEFAULT_LEGEND, mergeParts, type CrosshairOptions, type CrosshairParts, type LegendOptions, type LegendParts } from './options'
 import { defineCustomIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
 import { periodMs } from './period'
 import { applyStyles, initialSettings, REBINNED_TYPES, stylesOf, type ChartStyles, type ChartStylesInput, type ChartType } from './styles'
@@ -53,6 +54,8 @@ export class Chart {
   private theme: ChartTheme
   private settings: ChartSettings = initialSettings()
   private chartType: ChartType = 'candles'
+  private legend: LegendParts = { ...DEFAULT_LEGEND }
+  private cross: CrosshairParts = { ...DEFAULT_CROSSHAIR }
   private disposed = false
 
   /** @internal Use init(). */
@@ -65,6 +68,7 @@ export class Chart {
       getCandles: () => candles.data,
       paneAt: (y) => indicators.paneAt(y),
       onHoverIndexChange: (index) => void indicators.setHoverIndex(index),
+      indicatorRows: () => indicators.legendRows(),
     })
     this.surface = surface
     this.candles = candles
@@ -118,7 +122,7 @@ export class Chart {
         const colors = resolvedColors(this.theme, this.settings)
         return { up: colors.up, down: colors.down }
       },
-    }, options.controls, this.theme)
+    }, { ...options.controls, ...(options.barDetails !== undefined ? { barDetails: options.barDetails } : {}) }, this.theme)
     const placeControls = (): void => this.controls.layout()
     indicators.onLegendLayoutChange(placeControls)
     indicators.onPaneCountChange(() => {
@@ -146,6 +150,8 @@ export class Chart {
       newestTime: () => candles.data[candles.data.length - 1]?.time ?? null,
     })
     if (options.styles) this.setStyles(options.styles)
+    if (options.legend !== undefined) this.setLegend(options.legend)
+    if (options.crosshair !== undefined) this.setCrosshair(options.crosshair)
     surface.onViewChange((range) => {
       if (range.count === 0) return
       if (range.start <= LOAD_OLDER_WITHIN) this.feed.loadOlder()
@@ -276,6 +282,18 @@ export class Chart {
   setStyles(styles: ChartStylesInput): void {
     this.assertAlive()
     if (typeof styles !== 'object' || styles === null) throw new TypeError('setStyles needs a styles object, e.g. { grid: { show: false } }')
+    // The legend's parts and the crosshair's show live with setLegend and setCrosshair.
+    const tooltip = styles.candle?.tooltip
+    if (tooltip) {
+      const parts: Partial<LegendParts> = {}
+      if (tooltip.showRule === 'always' || tooltip.showRule === 'none') parts.show = tooltip.showRule === 'always'
+      if (typeof tooltip.title?.show === 'boolean') parts.symbol = parts.period = parts.exchange = tooltip.title.show
+      if (typeof tooltip.values?.show === 'boolean') parts.open = parts.high = parts.low = parts.close = tooltip.values.show
+      if (typeof tooltip.change?.show === 'boolean') parts.change = tooltip.change.show
+      if (typeof tooltip.volume?.show === 'boolean') parts.volume = tooltip.volume.show
+      this.setLegend(parts)
+    }
+    if (typeof styles.crosshair?.show === 'boolean') this.setCrosshair({ show: styles.crosshair.show })
     const { settings, type, unsupported } = applyStyles(this.settings, this.chartType, styles)
     if (unsupported.length > 0) console.warn(`[candl-charts] setStyles: the chart has no style for ${unsupported.join(', ')}`)
     this.settings = settings
@@ -295,7 +313,57 @@ export class Chart {
 
   /** Every style the chart has, as it is now. */
   getStyles(): ChartStyles {
-    return stylesOf(this.settings, this.chartType)
+    const styles = stylesOf(this.settings, this.chartType)
+    const legend = this.legend
+    styles.candle.tooltip = {
+      showRule: legend.show ? 'always' : 'none',
+      title: { show: legend.symbol || legend.period || legend.exchange },
+      values: { show: legend.open || legend.high || legend.low || legend.close },
+      change: { show: legend.change },
+      volume: { show: legend.volume },
+    }
+    styles.crosshair.show = this.cross.show
+    return styles
+  }
+
+  /**
+   * What the legend at the top left shows: true/false for all of it, or any of
+   * { show, symbol, period, exchange, open, high, low, close, change, volume }.
+   * What you leave out stays as it is.
+   */
+  setLegend(legend: LegendOptions): void {
+    this.assertAlive()
+    this.legend = mergeParts(this.legend, legend, DEFAULT_LEGEND, 'legend')
+    this.crosshair.setLegend(this.legend)
+    // The indicators' rows read their names (with or without inputs) and values from the chart settings.
+    this.settings = { ...this.settings, legendIndicatorTitles: true, legendIndicatorInputs: this.legend.indicatorInputs, legendIndicatorValues: this.legend.indicatorValues }
+    this.indicators.setChartSettings(this.settings)
+    this.surface.invalidate()
+  }
+
+  getLegend(): LegendParts {
+    return { ...this.legend }
+  }
+
+  /**
+   * What the crosshair draws: true/false for all of it, or any of
+   * { show, horizontalLine, verticalLine, priceLabel, timeLabel }.
+   * Its colour, width and line style are in setStyles.
+   */
+  setCrosshair(crosshair: CrosshairOptions): void {
+    this.assertAlive()
+    this.cross = mergeParts(this.cross, crosshair, DEFAULT_CROSSHAIR, 'crosshair')
+    this.crosshair.setCrosshair(this.cross)
+  }
+
+  getCrosshair(): CrosshairParts {
+    return { ...this.cross }
+  }
+
+  /** Whether holding the mouse on a bar shows its details in a card. */
+  setBarDetails(on: boolean): void {
+    this.assertAlive()
+    this.controls.setOptions({ barDetails: on !== false })
   }
 
   /**
@@ -342,7 +410,7 @@ export class Chart {
     const name = typeof symbol?.name === 'string' && symbol.name ? symbol.name : symbol?.ticker ?? ''
     const market = typeof symbol?.exchange === 'string' && symbol.exchange ? symbol.exchange
       : typeof symbol?.market === 'string' ? symbol.market : ''
-    this.crosshair.setTitle([name, interval, market].filter(Boolean).join(' · '))
+    this.crosshair.setTitle({ symbol: name, period: interval, exchange: market })
     this.surface.setWatermarkInfo({
       symbol: symbol?.ticker ?? '',
       interval: period ? `${period.span}${units[period.type] ?? ''}` : '',

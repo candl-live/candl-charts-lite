@@ -8,6 +8,8 @@ const DAY_MS = 86_400_000
 /** The legend's middle, below the price chart's top, and its left edge. */
 const LEGEND_TOP = 18
 const LEGEND_LEFT = 8
+/** The space between legend rows. */
+const ROW_HEIGHT = 20
 
 /** One value in the legend: its letters (none for a change) and its text. */
 interface LegendPart {
@@ -17,10 +19,66 @@ interface LegendPart {
   color: string
 }
 
+/** What the legend at the top left shows. Every part is on by default. */
+export interface LegendParts {
+  show: boolean
+  symbol: boolean
+  period: boolean
+  exchange: boolean
+  open: boolean
+  high: boolean
+  low: boolean
+  close: boolean
+  change: boolean
+  volume: boolean
+  /** Each indicator's row: under the values for those over the price, at the top of its own pane for the rest. */
+  indicators: boolean
+  /** The indicator's inputs after its name ("RSI 14 close", not "RSI"). */
+  indicatorInputs: boolean
+  /** The indicator's values at the bar under the crosshair. */
+  indicatorValues: boolean
+}
+
+/** One indicator's row in the legend. */
+export interface IndicatorLegendRow {
+  color: string
+  label: string
+  values: string
+  hidden: boolean
+  failed?: boolean
+  /** Top of its own pane (canvas y) when it draws in one. */
+  paneTop?: number
+  offscreen?: boolean
+}
+
+/** What the crosshair draws. Everything is on by default. */
+export interface CrosshairParts {
+  show: boolean
+  /** The line across, at the pointer's price. */
+  horizontalLine: boolean
+  /** The line down, on the bar under the pointer. */
+  verticalLine: boolean
+  /** The price (or a pane's value) on the price axis. */
+  priceLabel: boolean
+  /** The bar's time on the time axis. */
+  timeLabel: boolean
+}
+
+export const DEFAULT_LEGEND: Readonly<LegendParts> = {
+  show: true, symbol: true, period: true, exchange: true, open: true, high: true, low: true, close: true, change: true, volume: true,
+  indicators: true, indicatorInputs: true, indicatorValues: true,
+}
+
+export const DEFAULT_CROSSHAIR: Readonly<CrosshairParts> = {
+  show: true, horizontalLine: true, verticalLine: true, priceLabel: true, timeLabel: true,
+}
+
 export interface CrosshairLayerOptions {
   getCandles: () => readonly Candle[]
   /** An indicator pane under canvas y: its bounds and the value at y on its scale. */
   paneAt?: (y: number) => { top: number; bottom: number; value: string } | null
+  /** The indicators' legend rows, at the bar under the crosshair. */
+  indicatorRows?: () => readonly IndicatorLegendRow[]
   /** The bar under the crosshair changed (null: none): indicators read it too. */
   onHoverIndexChange?: (index: number | null) => void
 }
@@ -68,7 +126,9 @@ export class CrosshairLayer implements Layer {
   private pointer: { x: number; y: number } | null = null
   private hoverIndex: number | null = null
   private precision = 2
-  private title = ''
+  private titleParts = { symbol: '', period: '', exchange: '' }
+  private legend: LegendParts = { ...DEFAULT_LEGEND }
+  private cross: CrosshairParts = { ...DEFAULT_CROSSHAIR }
   private repaint: (() => void) | null = null
 
   constructor(private readonly options: CrosshairLayerOptions) {}
@@ -82,9 +142,19 @@ export class CrosshairLayer implements Layer {
     this.repaint?.()
   }
 
-  /** The legend's title, e.g. "BTCUSDT · 1D · Example Exchange" ('' for none). */
-  setTitle(title: string): void {
-    this.title = title
+  /** The legend's title, in its parts: "BTCUSDT · 1D · Example Exchange". */
+  setTitle(parts: { symbol: string; period: string; exchange: string }): void {
+    this.titleParts = { ...parts }
+    this.repaint?.()
+  }
+
+  setLegend(parts: LegendParts): void {
+    this.legend = { ...parts }
+    this.repaint?.()
+  }
+
+  setCrosshair(parts: CrosshairParts): void {
+    this.cross = { ...parts }
     this.repaint?.()
   }
 
@@ -115,8 +185,9 @@ export class CrosshairLayer implements Layer {
       this.hoverIndex = hovered
       this.options.onHoverIndexChange?.(hovered)
     }
-    if (over && frame.settings.showCrosshair) this.drawCrosshair(ctx, frame, pointer)
-    if (frame.plotHeight >= 1) this.drawLegend(ctx, frame, candles, hovered ?? candles.length - 1)
+    if (over && this.cross.show) this.drawCrosshair(ctx, frame, pointer)
+    if (frame.plotHeight >= 1 && this.legend.show) this.drawLegend(ctx, frame, candles, hovered ?? candles.length - 1)
+    if (this.legend.show && this.legend.indicators) this.drawIndicatorRows(ctx, frame)
   }
 
   private drawCrosshair(ctx: CanvasRenderingContext2D, frame: SurfaceFrame, point: { x: number; y: number }): void {
@@ -136,13 +207,27 @@ export class CrosshairLayer implements Layer {
     ctx.lineWidth = frame.settings.crosshairWidth
     ctx.setLineDash(dashPattern(frame.settings.crosshairStyle, frame.settings.crosshairWidth))
     ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.lineTo(x, frame.contentHeight)
-    ctx.moveTo(0, y)
-    ctx.lineTo(frame.plotWidth, y)
+    if (this.cross.verticalLine) {
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x, frame.contentHeight)
+    }
+    if (this.cross.horizontalLine) {
+      ctx.moveTo(0, y)
+      ctx.lineTo(frame.plotWidth, y)
+    }
     ctx.stroke()
     ctx.setLineDash([])
     ctx.font = scaleFont(size)
+    if (this.cross.priceLabel) this.drawPriceTag(ctx, frame, point, pane, y, tag, small)
+    if (this.cross.timeLabel) this.drawTimeTag(ctx, frame, slot, x, tag)
+    ctx.restore()
+  }
+
+  private drawPriceTag(
+    ctx: CanvasRenderingContext2D, frame: SurfaceFrame, point: { x: number; y: number },
+    pane: { top: number; bottom: number; value: string } | null, y: number, tag: number, small: number,
+  ): void {
+    const size = frame.settings.scaleTextSize
     // In a pane the tag shows the pane's value and stays inside the pane.
     const band = pane ?? { top: frame.plotTop, bottom: frame.plotTop + frame.plotHeight }
     const price = frame.yToPrice(point.y)
@@ -150,7 +235,6 @@ export class CrosshairLayer implements Layer {
     const percentBase = pane ? null : frame.percentBaseline ?? null
     const priceText = pane ? pane.value : percentBase === null ? formatPrice(price, this.precision)
       : frame.priceMode === 'indexed' ? formatIndexed(price, percentBase) : formatPercentChange(price, percentBase)
-    const timeText = formatFullTime(slot.time, frame.ts.intervalMs, frame.time)
     ctx.fillStyle = frame.colors.crosshairTagBg
     const center = Math.max(band.top + tag / 2, Math.min(y, band.bottom - tag / 2))
     roundedRect(ctx, frame.plotWidth + 1, center - tag / 2, Math.max(1, frame.width - frame.plotWidth - 1), tag, 3)
@@ -168,6 +252,10 @@ export class CrosshairLayer implements Layer {
       ctx.fillText(formatPrice(price, this.precision), frame.plotWidth + 6, center + tag / 2 + 1 + small / 2 + 0.5)
       ctx.font = scaleFont(size)
     }
+  }
+
+  private drawTimeTag(ctx: CanvasRenderingContext2D, frame: SurfaceFrame, slot: { time: number }, x: number, tag: number): void {
+    const timeText = formatFullTime(slot.time, frame.ts.intervalMs, frame.time)
     const width = Math.ceil(ctx.measureText(timeText).width) + 12
     const tagLeft = Math.max(0, Math.min(x - width / 2, frame.plotWidth - width))
     ctx.fillStyle = frame.colors.crosshairTagBg
@@ -175,7 +263,38 @@ export class CrosshairLayer implements Layer {
     ctx.fill()
     ctx.fillStyle = frame.colors.crosshairTagText
     ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
     ctx.fillText(timeText, tagLeft + width / 2, frame.contentHeight + 1 + tag / 2)
+  }
+
+  /** Each indicator's name and values: over the price under the bar's values, in a pane at its top. */
+  private drawIndicatorRows(ctx: CanvasRenderingContext2D, frame: SurfaceFrame): void {
+    const rows = this.options.indicatorRows?.() ?? []
+    if (rows.length === 0) return
+    ctx.save()
+    ctx.font = LEGEND_FONT
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    let overlayY = frame.plotTop + LEGEND_TOP + ROW_HEIGHT
+    for (const row of rows) {
+      if (row.offscreen) continue
+      const inPane = row.paneTop !== undefined
+      if (!inPane && frame.plotHeight < 1) continue
+      const y = inPane ? (row.paneTop as number) + LEGEND_TOP - 4 : overlayY
+      if (!inPane) overlayY += ROW_HEIGHT
+      const values = this.legend.indicatorValues ? row.values : ''
+      ctx.globalAlpha = row.hidden ? 0.45 : 1
+      let x = LEGEND_LEFT
+      if (row.label) {
+        ctx.fillStyle = frame.colors.text
+        fillTextWithHalo(ctx, row.label, x, y, frame.colors.bg)
+        x += ctx.measureText(`${row.label}  `).width
+      }
+      if (values) {
+        ctx.fillStyle = row.failed ? frame.colors.down : row.color
+        fillTextWithHalo(ctx, values, x, y, frame.colors.bg)
+      }
+    }
     ctx.restore()
   }
 
@@ -187,21 +306,19 @@ export class CrosshairLayer implements Layer {
       const up = candle.close >= candle.open
       const value = ensureContrast(up ? frame.colors.up : frame.colors.down, frame.colors.bg)
       const tone = (change: number): string => ensureContrast(change >= 0 ? frame.colors.up : frame.colors.down, frame.colors.bg)
-      if (settings.legendValues) {
-        parts.push(
-          { key: 'O', label: 'O', text: formatPrice(candle.open, this.precision), color: value },
-          { key: 'H', label: 'H', text: formatPrice(candle.high, this.precision), color: value },
-          { key: 'L', label: 'L', text: formatPrice(candle.low, this.precision), color: value },
-          { key: 'C', label: 'C', text: formatPrice(candle.close, this.precision), color: value },
-        )
-      }
-      if (settings.legendBarChange) {
+      const legend = this.legend
+      if (legend.open) parts.push({ key: 'O', label: 'O', text: formatPrice(candle.open, this.precision), color: value })
+      if (legend.high) parts.push({ key: 'H', label: 'H', text: formatPrice(candle.high, this.precision), color: value })
+      if (legend.low) parts.push({ key: 'L', label: 'L', text: formatPrice(candle.low, this.precision), color: value })
+      if (legend.close) parts.push({ key: 'C', label: 'C', text: formatPrice(candle.close, this.precision), color: value })
+      if (legend.change) {
         const base = index > 0 ? candles[index - 1].close : candle.open
         parts.push({ key: 'change', label: '', text: changeText(candle.close - base, base, this.precision), color: tone(candle.close - base) })
       }
-      if (settings.legendVolume) parts.push({ key: 'Vol', label: 'Vol', text: formatCompact(candle.volume), color: value })
+      if (legend.volume) parts.push({ key: 'Vol', label: 'Vol', text: formatCompact(candle.volume), color: value })
     }
-    const title = settings.legendTitle ? this.title : ''
+    const { symbol, period, exchange } = this.titleParts
+    const title = [this.legend.symbol ? symbol : '', this.legend.period ? period : '', this.legend.exchange ? exchange : ''].filter(Boolean).join(' · ')
     if (parts.length === 0 && !title) return
     const piece = (part: LegendPart): string => (part.label ? `${part.label} ${part.text}` : part.text)
     const line = (): string => parts.map(piece).join('   ')

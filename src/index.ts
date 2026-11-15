@@ -6,6 +6,7 @@ import type { ChartOptions } from './api/types'
 
 export { Chart }
 export type { ChartIndicator, CreateIndicatorOptions } from './api/chart'
+export type { CrosshairOptions, CrosshairParts, LegendOptions, LegendParts } from './api/options'
 export type { ChartStyles, ChartStylesInput, ChartType, LineStyle } from './api/styles'
 export type { ControlGroup, ControlsOptions, ControlsShow, CustomButton, MainButton, MainButtonContext, PaneButton, PaneButtonContext } from './api/controls'
 export type { CustomIndicatorCalc, CustomIndicatorOptions, IndicatorInfo, IndicatorPane } from './api/indicators'

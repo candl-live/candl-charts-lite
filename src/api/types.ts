@@ -63,6 +63,12 @@ export type ChartTheme = 'light' | 'dark'
 export interface ChartOptions {
   /** 'light' (default) or 'dark'. */
   theme?: ChartTheme
+  /** The legend at the top left: true/false, or { symbol, period, exchange, open, high, low, close, change, volume } each true/false. */
+  legend?: import('./options').LegendOptions
+  /** The crosshair: true/false, or { horizontalLine, verticalLine, priceLabel, timeLabel } each true/false. */
+  crosshair?: import('./options').CrosshairOptions
+  /** Holding the mouse on a bar shows its open, high, low, close, change and volume in a card. Default true. */
+  barDetails?: boolean
   /** How the chart looks (see setStyles). */
   styles?: import('./styles').ChartStylesInput
   /** The hover buttons over the chart and its indicator panes (see setControls). */

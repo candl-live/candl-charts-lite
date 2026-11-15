@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "dev": "vite --config vite.demo.config.ts",
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build -c vite.umd.config.ts && node scripts/check-entry.mjs && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

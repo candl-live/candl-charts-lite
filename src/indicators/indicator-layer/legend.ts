@@ -1,5 +1,4 @@
-import { customIndicatorDefinition, customScriptId } from '../custom'
-import { getIndicator } from '../index'
+import { customScriptId } from '../custom-ids'
 import { effectivePlacement, indicatorLabel, isOnInterval, paneSideOf, type ComputedIndicator } from '../runtime'
 import { isColorsOnly } from '../types'
 import { PREVIEW_UID } from './constants'
@@ -13,7 +12,7 @@ export function layerEntries(layer: IndicatorLayer): IndicatorLayerEntry[] {
     const result = layer.results.get(instance.uid)
     const scriptId = customScriptId(instance.id)
     const script = scriptId ? layer.customScripts.get(scriptId) : undefined
-    const definition = result?.definition ?? (script ? customIndicatorDefinition(script) : getIndicator(instance.id))
+    const definition = result?.definition ?? (script ? layer.runtime?.customIndicatorDefinition(script) : layer.definitionOf(instance.id))
     const label = result?.label ?? (definition ? (script ? script.name : indicatorLabel(definition, instance.params)) : instance.id)
     const firstPlot = result?.outputs.find((output) => output.style !== 'fill' && !isColorsOnly(output.style))
     return {

@@ -1,37 +1,10 @@
-import type { IndicatorDef, IndicatorPlacement } from './types'
+import type { IndicatorDef } from './types'
 import { declaredFor } from './scripting/declarations'
 import { workspaceStorage } from '../core/storage'
 
-export const CUSTOM_INDICATOR_PREFIX = 'custom:'
+export { CUSTOM_INDICATOR_PREFIX, customIndicatorId, customScriptId, type CustomIndicatorScript, type CustomIndicatorStatus } from './custom-ids'
+import { customIndicatorId, type CustomIndicatorScript } from './custom-ids'
 export const CUSTOM_INDICATOR_STORAGE_KEY = 'candl.custom-indicators.v1'
-
-export interface CustomIndicatorScript {
-  id: string
-  name: string
-  placement: IndicatorPlacement
-  source: string
-  updatedAt: number
-}
-
-export interface CustomIndicatorStatus {
-  scriptId: string
-  state: 'idle' | 'running' | 'ready' | 'error'
-  message: string
-  outputCount?: number
-  /** Where an error is in the script: the editor marks the line, and the message puts the cursor there. 1-based. */
-  line?: number
-  column?: number
-}
-
-export function customIndicatorId(scriptId: string): string {
-  return `${CUSTOM_INDICATOR_PREFIX}${scriptId}`
-}
-
-export function customScriptId(indicatorId: string): string | null {
-  return indicatorId.startsWith(CUSTOM_INDICATOR_PREFIX)
-    ? indicatorId.slice(CUSTOM_INDICATOR_PREFIX.length)
-    : null
-}
 
 export function createCustomIndicatorScript(): CustomIndicatorScript {
   return {

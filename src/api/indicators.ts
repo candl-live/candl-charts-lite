@@ -1,6 +1,7 @@
 import type { Candle } from '../core/types'
-import { defineIndicator, definedIndicator, INDICATORS } from '../indicators/index'
+import { defineIndicator, definedIndicator } from '../indicators/extras'
 import type { IndicatorDef, IndicatorOutput } from '../indicators/types'
+import { INDICATOR_CATALOGUE, type IndicatorCatalogueEntry } from './indicator-catalogue'
 import type { BarData } from './types'
 
 /** Where an indicator draws: over the price ('main') or in a pane of its own below it ('separate'). */
@@ -21,14 +22,6 @@ export interface IndicatorInfo {
   params: Readonly<Record<string, number>>
 }
 
-/** Built-ins whose name isn't simply their id in capitals. */
-const NAMES: Readonly<Record<string, string>> = {
-  volume: 'VOL',
-  bollinger: 'BOLL',
-  williamsr: 'WR',
-  stochastic: 'STOCH',
-}
-
 /** Extra names, to the name they stand for. */
 const ALIASES: Readonly<Record<string, string>> = {
   VOLUME: 'VOL',
@@ -39,29 +32,42 @@ const ALIASES: Readonly<Record<string, string>> = {
   STOCHASTIC: 'STOCH',
 }
 
-function nameOf(id: string): string {
-  return NAMES[id] ?? id.toUpperCase()
+/**
+ * What the chart needs to add an indicator: its id, where it draws and its
+ * inputs with their defaults. A built-in's comes from the catalogue, so adding
+ * one doesn't wait for its script; the script loads behind it.
+ */
+export interface ResolvedIndicator {
+  id: string
+  placement: IndicatorDef['placement']
+  params: ReadonlyArray<{ key: string; default: number }>
 }
 
-const BY_NAME: ReadonlyMap<string, IndicatorDef> = new Map(INDICATORS.map((definition) => [nameOf(definition.id), definition]))
+function resolvedOf(entry: IndicatorCatalogueEntry): ResolvedIndicator {
+  return {
+    id: entry.id,
+    placement: entry.pane === 'main' ? 'overlay' : 'pane',
+    params: Object.entries(entry.params).map(([key, value]) => ({ key, default: value })),
+  }
+}
 
-function paramsOf(definition: IndicatorDef): Record<string, number> {
-  return Object.fromEntries(definition.params.map((param) => [param.key, param.default]))
+const BY_NAME: ReadonlyMap<string, ResolvedIndicator> = new Map(INDICATOR_CATALOGUE.map((entry) => [entry.name, resolvedOf(entry)]))
+
+/** Is `id` a built-in's (its script loads with the other built-ins)? */
+export function isBuiltinIndicator(id: string): boolean {
+  return INDICATOR_CATALOGUE.some((entry) => entry.id === id)
 }
 
 /** Every built-in indicator, in menu order (price overlays first, then panes). */
 export function builtinIndicators(): IndicatorInfo[] {
-  return INDICATORS.map((definition) => {
-    const name = nameOf(definition.id)
-    return {
-      name,
-      aliases: Object.entries(ALIASES).filter(([, target]) => target === name).map(([alias]) => alias),
-      title: definition.label,
-      pane: definition.placement === 'overlay' ? 'main' : 'separate',
-      category: definition.category ?? 'Other',
-      params: paramsOf(definition),
-    }
-  })
+  return INDICATOR_CATALOGUE.map((entry) => ({
+    name: entry.name,
+    aliases: Object.entries(ALIASES).filter(([, target]) => target === entry.name).map(([alias]) => alias),
+    title: entry.title,
+    pane: entry.pane,
+    category: entry.category,
+    params: { ...entry.params },
+  }))
 }
 
 /** Prefix of a run-time indicator's id, so it can never clash with a built-in's. */
@@ -69,7 +75,7 @@ const CUSTOM_PREFIX = 'user:'
 const customNames = new Map<string, string>()
 
 /** The built-in a name stands for (any case, aliases included), or the custom indicator by that name. */
-export function resolveIndicator(name: string): IndicatorDef | null {
+export function resolveIndicator(name: string): ResolvedIndicator | null {
   if (typeof name !== 'string' || name.trim() === '') return null
   const key = name.trim()
   const custom = customNames.get(key)

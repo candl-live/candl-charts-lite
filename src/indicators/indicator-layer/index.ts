@@ -2,18 +2,13 @@ import type { Candle } from '../../core/types'
 import { PriceScale, formatPaneValue, formatPrice } from '../../chart/scales'
 import { DEFAULT_CHART_SETTINGS, type ChartSettings } from '../../chart/themes'
 import type { Layer, PaneScaleHandle, PriceExtents, SurfaceFrame } from '../../surface/types'
-import {
-  customIndicatorDefinition,
-  customScriptId,
-  type CustomIndicatorScript,
-  type CustomIndicatorStatus,
-} from '../custom'
-import { getIndicator, onIndicatorDefinitionsChange } from '../index'
+import { customScriptId, type CustomIndicatorScript, type CustomIndicatorStatus } from '../custom-ids'
+import { definedIndicator, onDefinedIndicatorsChange } from '../extras'
+import { presetRuntime, type ScriptRuntime } from '../script-runtime-slot'
 import { effectivePlacement, indicatorLabel, isOnInterval, paneSideOf, type ComputedIndicator, type IndicatorInstance } from '../runtime'
 import { dividersOf, layoutPanes, sequenceOf, type PaneLayout } from '../../panes/pane-layout'
-import { CancelledError, ScriptDataset, releaseScriptPool, retainScriptPool, type RunContext } from '../scripting/pool'
+import type { RunContext, ScriptDataset, ScriptPool } from '../scripting/pool'
 import type { ScriptRequestHost } from '../request-host'
-import { ScriptError } from '../scripting/script-error'
 import { type IndicatorDef, type IndicatorPlacement, type IndicatorResult, type IndicatorStrategy } from '../types'
 import { type StyledParts } from '../style'
 import { DRAG_TO_MOVE, NEW_PANE_STRIP, PLOT_HIT_RADIUS, PREVIEW_UID, TOUCH_PLOT_HIT_RADIUS } from './constants'
@@ -88,9 +83,12 @@ export class IndicatorLayer implements Layer {
   /** A press on a plot: becomes a drag once it moves, which can carry the
    *  indicator between the price chart and a pane of its own. */
   /** @internal */ drag: { uid: string; startX: number; startY: number; y: number; active: boolean } | null = null
-  private readonly pool = retainScriptPool()
+  /** What runs built-in indicators and scripts: the chart hands it over once loaded (attachRuntime); until then only indicators defined at run time compute. */
+  /** @internal */ runtime: ScriptRuntime | null = null
+  private pool: ScriptPool | null = null
   private poolReleased = false
-  private readonly dataset = new ScriptDataset()
+  private dataset: ScriptDataset | null = null
+  private destroyed = false
   /** Where request() gets the other markets and time frames a script asks for. */
   /** @internal */ requestHost: ScriptRequestHost | null = null
   /** What changed in the candles since the dataset was last built: only
@@ -100,9 +98,34 @@ export class IndicatorLayer implements Layer {
    *  workers keep their copy. */
   /** @internal */ candlesDirty: 'none' | 'tail' | 'full' = 'full'
   /** An edit saved or reverted, or a script's declare pass landed: rerun on the same candles. */
-  private readonly offDefinitions = onIndicatorDefinitionsChange(() => {
+  /** An indicator defined or redefined (a script edit, a declare pass, a run-time definition): rerun on the same candles. */
+  private readonly definitionsChanged = (): void => {
     if (this.instances.length > 0 || this.customPreview) this.recompute()
-  })
+  }
+  private offDefinitions: () => void = onDefinedIndicatorsChange(this.definitionsChanged)
+  /** Give the layer what runs built-in indicators and scripts; what's on it computes again. */
+  attachRuntime(runtime: ScriptRuntime): void {
+    if (this.runtime || this.destroyed) return
+    this.runtime = runtime
+    this.pool = runtime.retainScriptPool()
+    this.dataset = new runtime.ScriptDataset()
+    this.candlesDirty = 'full'
+    // The runtime's list of definitions includes the run-time ones.
+    this.offDefinitions()
+    this.offDefinitions = runtime.onIndicatorDefinitionsChange(this.definitionsChanged)
+    this.definitionsChanged()
+  }
+
+  /** An indicator's definition: one defined at run time, else a built-in's once the runtime is here. */
+  /** @internal */ definitionOf(id: string): IndicatorDef | undefined {
+    return definedIndicator(id) ?? this.runtime?.getIndicator(id)
+  }
+
+  constructor() {
+    // Tests give every layer the runtime from the start; a chart hands it over when it has loaded it.
+    const preset = presetRuntime()
+    if (preset) this.attachRuntime(preset)
+  }
 
   onNeedsPaint(callback: () => void): void {
     this.repaint = callback
@@ -163,12 +186,13 @@ export class IndicatorLayer implements Layer {
     this.instances = []
     this.computed = []
     this.results.clear()
+    this.destroyed = true
     this.offDefinitions()
     this.pool?.cancel(this)
-    this.pool?.drop(this.dataset)
-    if (!this.poolReleased) {
+    if (this.dataset) this.pool?.drop(this.dataset)
+    if (this.runtime && !this.poolReleased) {
       this.poolReleased = true
-      releaseScriptPool()
+      this.runtime.releaseScriptPool()
     }
     this.customScripts.clear()
     this.customPreview = null
@@ -446,7 +470,8 @@ export class IndicatorLayer implements Layer {
     const source = this.candles as Candle[]
     // Queued script runs from the previous pass are now stale.
     this.pool?.cancel(this)
-    if (this.candlesDirty !== 'none') {
+    // Without the runtime there's no dataset: it's built whole when the runtime comes.
+    if (this.candlesDirty !== 'none' && this.dataset) {
       if (this.candlesDirty === 'tail') this.dataset.updateTail(source)
       else this.dataset.update(source)
       this.candlesDirty = 'none'
@@ -457,11 +482,11 @@ export class IndicatorLayer implements Layer {
       const scriptId = customScriptId(instance.id)
       if (scriptId) {
         const script = this.customScripts.get(scriptId)
-        if (script) this.runScript(customIndicatorDefinition(script), script.name, script.source, instance, generation, null)
+        if (script && this.runtime) this.runScript(this.runtime.customIndicatorDefinition(script), script.name, script.source, instance, generation, null)
         else this.results.delete(instance.uid)
         continue
       }
-      const definition = getIndicator(instance.id)
+      const definition = this.definitionOf(instance.id)
       if (!definition) {
         this.results.delete(instance.uid)
         continue
@@ -485,11 +510,11 @@ export class IndicatorLayer implements Layer {
         console.warn(`[candl] indicator ${definition.id} failed`, error)
       }
     }
-    if (this.customPreview) {
+    if (this.customPreview && this.runtime) {
       const script = this.customPreview
       live.add(PREVIEW_UID)
       this.customStatusChanged?.({ scriptId: script.id, state: 'running', message: 'Compiling live preview…' })
-      this.runScript(customIndicatorDefinition(script), script.name, script.source, {
+      this.runScript(this.runtime.customIndicatorDefinition(script), script.name, script.source, {
         uid: PREVIEW_UID,
         id: `custom:${script.id}`,
         params: {},
@@ -541,7 +566,9 @@ export class IndicatorLayer implements Layer {
     preview: CustomIndicatorScript | null,
     hash?: string,
   ): void {
-    if (!this.pool) {
+    const runtime = this.runtime
+    const dataset = this.dataset
+    if (!this.pool || !runtime || !dataset) {
       if (preview) this.customStatusChanged?.({ scriptId: preview.id, state: 'error', message: 'Custom indicators are unavailable in this browser.' })
       this.results.delete(instance.uid)
       return
@@ -560,7 +587,7 @@ export class IndicatorLayer implements Layer {
     const failed = (error: unknown): void => {
       const message = error instanceof Error ? error.message : 'Indicator script failed.'
       // Where in the script it was, for the editor to mark.
-      const place = error instanceof ScriptError && error.line !== undefined ? { line: error.line, column: error.column ?? 1 } : {}
+      const place = error instanceof runtime.ScriptError && error.line !== undefined ? { line: error.line, column: error.column ?? 1 } : {}
       // Over budget: remembered even when a newer pass has started meanwhile,
       // so that pass (and the next tick's) doesn't start it again.
       const overBudget = message.startsWith('Stopped: took more than')
@@ -586,13 +613,13 @@ export class IndicatorLayer implements Layer {
     const runWithRequests = async (): Promise<{ result: IndicatorResult; problems: string[] }> => {
       const chart = this.requestHost?.chart()
       const context: RunContext = chart ? { symbol: chart.symbol, interval: chart.interval } : {}
-      const version = this.dataset.version
-      const first = await pool.run(this, source, instance.params, this.dataset, hash, context)
+      const version = dataset.version
+      const first = await pool.run(this, source, instance.params, dataset, hash, context)
       if (!first.requests || first.requests.length === 0 || !this.requestHost) return { result: first, problems: [] }
-      const found = await this.requestHost.resolve(first.requests, this.dataset.columns.time)
+      const found = await this.requestHost.resolve(first.requests, dataset.columns.time)
       // The bars changed while the others were fetched: a run for the new ones is already on its way.
-      if (this.dataset.version !== version || generation !== this.customGeneration) throw new CancelledError()
-      const second = await pool.run(this, source, instance.params, this.dataset, hash, { ...context, resolved: found.series })
+      if (dataset.version !== version || generation !== this.customGeneration) throw new runtime.CancelledError()
+      const second = await pool.run(this, source, instance.params, dataset, hash, { ...context, resolved: found.series })
       return { result: second, problems: Object.values(found.problems) }
     }
     runWithRequests().then(({ result, problems }) => {
@@ -619,9 +646,9 @@ export class IndicatorLayer implements Layer {
       }
       this.publish()
     }, (error: unknown) => {
-      if (error instanceof CancelledError) return
+      if (error instanceof runtime.CancelledError) return
       // A script that doesn't parse never ran, so nothing says where its mistake is: it's parsed here to find the place.
-      if (error instanceof ScriptError && error.kind === 'SyntaxError' && error.line === undefined) {
+      if (error instanceof runtime.ScriptError && error.kind === 'SyntaxError' && error.line === undefined) {
         void import('../scripting/syntax-locate').then(({ locateSyntaxError }) => locateSyntaxError(source)).then(
           (position) => failed(error.at(position)),
           () => failed(error),
@@ -634,10 +661,10 @@ export class IndicatorLayer implements Layer {
 
   /** Whether the loaded candles carry real volume (some feeds report none). */
   private hasVolume(): boolean {
-    const volume = this.dataset.columns.volume
-    if (volume.length === 0) return true // nothing loaded yet: don't claim there's no volume
-    for (let i = volume.length - 1, seen = 0; i >= 0 && seen < 500; i--, seen++) {
-      if (volume[i] > 0) return true
+    const candles = this.candles
+    if (candles.length === 0) return true // nothing loaded yet: don't claim there's no volume
+    for (let i = candles.length - 1, seen = 0; i >= 0 && seen < 500; i--, seen++) {
+      if (candles[i].volume > 0) return true
     }
     return false
   }

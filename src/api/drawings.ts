@@ -1,6 +1,5 @@
-import { TOOLBAR_GROUPS } from '../drawings/toolbar-groups'
-import { DRAWING_TOOLS } from '../drawings/tools'
 import type { DrawingKind } from '../drawings/types'
+import { DRAWING_CATALOGUE } from './drawing-catalogue'
 
 /** One drawing tool, as the README lists it. */
 export interface DrawingToolInfo {
@@ -14,27 +13,12 @@ export interface DrawingToolInfo {
   placement: 'press' | 'draft' | 'stroke'
 }
 
-/** The toolbar group each tool sits in. */
-const GROUP_OF: ReadonlyMap<string, string> = new Map(
-  TOOLBAR_GROUPS.flatMap((group) => group.tools.map((tool) => [tool, group.id] as const)),
-)
-
 /**
+ * The tools on offer, from the catalogue (so listing them loads none of them).
  * Tools typed in place (text, notes, callouts…) need a text editor the host
  * provides; they aren't offered until the chart has one.
  */
-function typedInPlace(kind: DrawingKind): boolean {
-  return DRAWING_TOOLS[kind].text !== undefined
-}
-
-const SUPPORTED: readonly DrawingToolInfo[] = (Object.keys(DRAWING_TOOLS) as DrawingKind[])
-  .filter((kind) => !typedInPlace(kind))
-  .map((kind) => ({
-    name: kind,
-    title: DRAWING_TOOLS[kind].label,
-    group: GROUP_OF.get(kind) ?? 'other',
-    placement: DRAWING_TOOLS[kind].placement,
-  }))
+const SUPPORTED: readonly DrawingToolInfo[] = DRAWING_CATALOGUE
 
 const BY_NAME: ReadonlyMap<string, DrawingToolInfo> = new Map(SUPPORTED.map((tool) => [tool.name, tool]))
 

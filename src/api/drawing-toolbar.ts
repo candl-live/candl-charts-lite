@@ -4,7 +4,8 @@ import { DRAWING_TOOLS } from '../drawings/tools'
 import type { DrawingKind, DrawingTool } from '../drawings/types'
 
 /** The sidebar's width (px): the chart draws to its right. */
-export const TOOLBAR_WIDTH = 46
+import { TOOLBAR_WIDTH } from './toolbar-width'
+export { TOOLBAR_WIDTH }
 
 /** What the sidebar works on. */
 export interface ToolbarHost {

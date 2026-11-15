@@ -1,7 +1,6 @@
 import type { Candle } from '../../core/types'
 import type { ComputedIndicator, IndicatorInstance } from '../runtime'
-import { customScriptId } from '../custom'
-import { orderFillsCondition } from '../scripting/order-fills'
+import { customScriptId } from '../custom-ids'
 import type { IndicatorStrategy } from '../types'
 import { RECOMPUTE_THROTTLE_MS, PREVIEW_UID } from './constants'
 import { computeKey, styled } from './instance-style'
@@ -106,7 +105,7 @@ export function alertConditions(layer: IndicatorLayer): ChartAlertCondition[] {
     // A strategy's order fills are one more, as the original offers on a strategy.
     if (result.strategy) {
       const symbol = layer.requestHost?.chart()?.symbol ?? ''
-      conditions.push({ ...orderFillsCondition(result.strategy.fills, layer.candles.length, result.label, symbol), uid: instance.uid, indicator: result.label, script })
+      if (layer.runtime) conditions.push({ ...layer.runtime.orderFillsCondition(result.strategy.fills, layer.candles.length, result.label, symbol), uid: instance.uid, indicator: result.label, script })
     }
   }
   return conditions

@@ -4,6 +4,7 @@ import { scriptIndicatorDefinition } from './scripting/definition'
 import { declarationFor, onDeclarationsChange } from './scripting/declarations'
 import { hashSource } from './scripting/engine'
 import { loadScriptOverrides, saveScriptOverrides, type ScriptOverride } from './overrides'
+import { definedIndicator, onDefinedIndicatorsChange } from './extras'
 
 /**
  * Builds a def from a shipped script. A script that fails its declare pass
@@ -221,24 +222,11 @@ export const registry = new IndicatorRegistry(BUILTIN_SCRIPTS)
 /** The shipped originals, in menu display order (overlays first, then panes). */
 export const INDICATORS: readonly IndicatorDef[] = registry.originals
 
-/** Indicators a host defines at run time (createCustomIndicator), by id. */
-const extras = new Map<string, IndicatorDef>()
-const extraListeners = new Set<() => void>()
-
-/** Add or replace an indicator defined at run time; every chart showing it runs it again. */
-export function defineIndicator(definition: IndicatorDef): void {
-  extras.set(definition.id, definition)
-  for (const listener of [...extraListeners]) listener()
-}
-
-/** A run-time indicator by id, if one is defined. */
-export function definedIndicator(id: string): IndicatorDef | undefined {
-  return extras.get(id)
-}
+export { defineIndicator, definedIndicator } from './extras'
 
 /** Look up an indicator definition by id (e.g. "rsi"): a run-time one, the user's edit, else the original. */
 export function getIndicator(id: string): IndicatorDef | undefined {
-  return extras.get(id) ?? registry.get(id)
+  return definedIndicator(id) ?? registry.get(id)
 }
 
 /** Every built-in as it currently runs for this user, in menu order. */
@@ -249,9 +237,9 @@ export function listIndicators(): IndicatorDef[] {
 /** Fires when any definition may have changed: an edit saved or reverted, or a declare pass finished. */
 export function onIndicatorDefinitionsChange(listener: () => void): () => void {
   const off = registry.onChange(listener)
-  extraListeners.add(listener)
+  const offExtras = onDefinedIndicatorsChange(listener)
   return () => {
     off()
-    extraListeners.delete(listener)
+    offExtras()
   }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { makeCandles } from '../indicators/__fixtures__/candles'
+import { getIndicator } from '../indicators/index'
 import { builtinIndicators, defineCustomIndicator, resolveIndicator } from './indicators'
 import type { BarData } from './types'
 
@@ -16,9 +17,10 @@ describe('the built-in indicators', () => {
 
   it('every one resolves by its name, in any case, and runs on bars', () => {
     for (const info of list) {
-      const definition = resolveIndicator(info.name)
-      expect(definition, info.name).not.toBeNull()
-      expect(resolveIndicator(info.name.toLowerCase())).toBe(definition)
+      const resolved = resolveIndicator(info.name)
+      expect(resolved, info.name).not.toBeNull()
+      expect(resolveIndicator(info.name.toLowerCase())).toBe(resolved)
+      const definition = getIndicator(resolved!.id)
       const params = Object.fromEntries(definition!.params.map((param) => [param.key, param.default]))
       const result = definition!.run ? definition!.run(candles, params) : { outputs: definition!.compute(candles, params) }
       expect(Array.isArray(result.outputs), info.name).toBe(true)
@@ -40,7 +42,7 @@ describe('the built-in indicators', () => {
 })
 
 describe('a custom indicator', () => {
-  const bars = (definition: ReturnType<typeof resolveIndicator>) => definition!.compute(candles, {})
+  const bars = (resolved: ReturnType<typeof resolveIndicator>) => getIndicator(resolved!.id)!.compute(candles, {})
 
   it('gets the bars as BarData, oldest first, and its inputs', () => {
     let seen: { first: BarData; length: number; params: Record<string, number> } | null = null

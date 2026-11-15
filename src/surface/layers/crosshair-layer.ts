@@ -82,6 +82,8 @@ export interface CrosshairLayerOptions {
   indicatorRows?: () => readonly IndicatorLegendRow[]
   /** Where each indicator's row was drawn (canvas px): its middle, and where its text ends. Called when they move. */
   onRowsChange?: (rows: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }>) => void
+  /** Where the bar's own stick is drawn, for a bar centred at `centerX` (css px, on a pixel's middle): the vertical line sits on it. */
+  stickX?: (centerX: number) => number
   /** The bar under the crosshair changed (null: none): indicators read it too. */
   onHoverIndexChange?: (index: number | null) => void
 }
@@ -206,7 +208,8 @@ export class CrosshairLayer implements Layer {
     if (!inMain && !pane) return
     // The vertical line and time tag sit on the bar under the pointer; the price line follows the pointer.
     const slot = slotAt(frame, point.x)
-    const x = Math.round(slot.x) + 0.5
+    // On the bar's stick (a candle's wick), whose column the chart type rounds its own way.
+    const x = this.options.stickX ? this.options.stickX(slot.x) : Math.round(slot.x - 0.5) + 0.5
     const y = Math.round(point.y) + 0.5
     ctx.save()
     const size = frame.settings.scaleTextSize

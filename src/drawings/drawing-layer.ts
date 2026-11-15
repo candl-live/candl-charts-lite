@@ -2301,7 +2301,8 @@ export class DrawingLayer implements Layer {
     // The vertical line and time tag sit on the candle under the pointer (or
     // the locked one) and show when it opened; the price line follows the pointer.
     const slot = slotAt(frame, lockX ?? point.x)
-    const x = Math.round(anchor && lockX === null ? frame.timeToX(anchor.time) : slot.x) + 0.5
+    // On the candle's wick: the middle column of its odd-width body.
+    const x = Math.round((anchor && lockX === null ? frame.timeToX(anchor.time) : slot.x) - 0.5) + 0.5
     const y = Math.round(anchor ? frame.priceToY(anchor.price) : point.y) + 0.5
     ctx.save()
     const size = frame.settings.scaleTextSize

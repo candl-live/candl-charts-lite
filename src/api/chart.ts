@@ -6,6 +6,7 @@ import { applySequence, stepInSequence } from '../panes/pane-layout'
 import { PaneDividerLayer } from '../panes/pane-divider-layer'
 import { ChartSurface } from '../surface/chart-surface'
 import { CandleLayer } from '../surface/layers/candle-layer'
+import { CrosshairLayer } from '../surface/layers/crosshair-layer'
 import { ChartControls, type ControlsOptions } from './controls'
 import { Feed } from './feed'
 import { defineCustomIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
@@ -44,6 +45,7 @@ export class Chart {
   private readonly surface: ChartSurface
   private readonly candles: CandleLayer
   private readonly indicators: IndicatorLayer
+  private readonly crosshair: CrosshairLayer
   private readonly feed: Feed
   private readonly controls: ChartControls
   private instances: IndicatorInstance[] = []
@@ -59,9 +61,15 @@ export class Chart {
     const surface = new ChartSurface({ theme: this.theme, pricePrecision: DEFAULT_PRICE_PRECISION })
     const candles = new CandleLayer({ pricePrecision: DEFAULT_PRICE_PRECISION })
     const indicators = new IndicatorLayer()
+    const crosshair = new CrosshairLayer({
+      getCandles: () => candles.data,
+      paneAt: (y) => indicators.paneAt(y),
+      onHoverIndexChange: (index) => void indicators.setHoverIndex(index),
+    })
     this.surface = surface
     this.candles = candles
     this.indicators = indicators
+    this.crosshair = crosshair
 
     candles.onNeedsPaint(() => surface.invalidate())
     candles.onTimesChange((times) => surface.setTimes(times))
@@ -82,6 +90,9 @@ export class Chart {
     // The indicators' value tags keep clear of the last-price tag (drawn first).
     indicators.setPriceTagBand(() => candles.axisTagBand())
     surface.registerLayer(new PaneDividerLayer(indicators), { z: 38 })
+    // On top of everything, and never in the way: the crosshair and the legend.
+    crosshair.onNeedsPaint(() => surface.invalidate())
+    surface.registerLayer(crosshair, { z: 40 })
     surface.mount(container)
     surface.setChartSettings(this.settings)
     indicators.setChartSettings(this.settings)
@@ -139,6 +150,7 @@ export class Chart {
     this.surface.setPrecision(precision)
     this.candles.setPrecision(precision)
     this.indicators.setPrecision(precision)
+    this.crosshair.setPrecision(precision)
     this.updateWatermark()
   }
 
@@ -312,6 +324,12 @@ export class Chart {
     const symbol = this.feed.getSymbol()
     const period = this.feed.getPeriod()
     const units: Record<string, string> = { second: 's', minute: 'm', hour: 'H', day: 'D', week: 'W', month: 'M', year: 'Y' }
+    // The legend's title: the market's name (or ticker), its period and where it trades.
+    const interval = period ? `${period.span}${units[period.type] ?? ''}` : ''
+    const name = typeof symbol?.name === 'string' && symbol.name ? symbol.name : symbol?.ticker ?? ''
+    const market = typeof symbol?.exchange === 'string' && symbol.exchange ? symbol.exchange
+      : typeof symbol?.market === 'string' ? symbol.market : ''
+    this.crosshair.setTitle([name, interval, market].filter(Boolean).join(' · '))
     this.surface.setWatermarkInfo({
       symbol: symbol?.ticker ?? '',
       interval: period ? `${period.span}${units[period.type] ?? ''}` : '',

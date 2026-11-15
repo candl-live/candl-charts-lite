@@ -47,10 +47,10 @@ describe('setStyles', () => {
   it('names the styles it does not have, and applies the rest', () => {
     const { settings, unsupported } = applyStyles(start, 'candles', {
       grid: { horizontal: { size: 1, dashedValue: [2, 2], color: '#111111' } },
-      candle: { tooltip: { showRule: 'always' } },
+      candle: { tooltip: { offsetLeft: 4 } },
       overlay: { line: { color: '#1677FF' } },
     } as never)
-    expect(unsupported.sort()).toEqual(['candle.tooltip.showRule', 'grid.horizontal.dashedValue', 'grid.horizontal.size', 'overlay.line.color'])
+    expect(unsupported.sort()).toEqual(['candle.tooltip.offsetLeft', 'grid.horizontal.dashedValue', 'grid.horizontal.size', 'overlay.line.color'])
     expect(settings.gridHorizontalColor).toBe('#111111')
   })
 

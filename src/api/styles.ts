@@ -60,6 +60,17 @@ export interface ChartStyles {
       /** The fill, bottom (offset 0) to top (offset 1). */
       backgroundColor: Array<{ offset: number; color: string | null }>
     }
+    /** The legend at the price chart's top left: the market's title, then the bar's values. */
+    tooltip: {
+      /** 'always' (default) or 'none'. */
+      showRule: 'always' | 'none'
+      title: { show: boolean }
+      /** Open, high, low and close. */
+      values: { show: boolean }
+      /** The bar's change from the one before. */
+      change: { show: boolean }
+      volume: { show: boolean }
+    }
     priceMark: {
       show: boolean
       /** The highest and lowest prices on screen (tags; `line` adds lines across). */
@@ -158,6 +169,13 @@ export function stylesOf(s: ChartSettings, type: ChartType): ChartStyles {
         lineColor: s.accent,
         backgroundColor: [{ offset: 0, color: s.areaBottomColor }, { offset: 1, color: s.areaTopColor }],
       },
+      tooltip: {
+        showRule: s.legendTitle || s.legendValues || s.legendBarChange || s.legendVolume ? 'always' : 'none',
+        title: { show: s.legendTitle },
+        values: { show: s.legendValues },
+        change: { show: s.legendBarChange },
+        volume: { show: s.legendVolume },
+      },
       priceMark: {
         show: s.highLowLabels || s.lastValueLabel || s.lastPriceLine,
         high: { show: s.highLowLabels },
@@ -237,6 +255,15 @@ const TARGETS: Readonly<Record<string, Target>> = {
     next.areaBottomColor = stops[0]?.color ?? null
     next.areaTopColor = stops[stops.length - 1]?.color ?? null
   },
+  'candle.tooltip.showRule': (value, next) => {
+    if (value === 'always' || value === 'none') {
+      for (const key of ['legendTitle', 'legendValues', 'legendBarChange', 'legendVolume']) next[key] = value === 'always'
+    } else next.legendValues = value
+  },
+  'candle.tooltip.title.show': 'legendTitle',
+  'candle.tooltip.values.show': 'legendValues',
+  'candle.tooltip.change.show': 'legendBarChange',
+  'candle.tooltip.volume.show': 'legendVolume',
   'candle.priceMark.show': (value, next) => {
     if (value === false) {
       next.highLowLabels = false

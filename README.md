@@ -33,7 +33,7 @@ The bars load once the symbol, period and loader are all set, in any order. Chan
 
 - `init(container, options?)` returns the chart, or `null` when there's no such element. A second `init` on the same element returns the chart already there. `options.theme` is `'light'` (default) or `'dark'`.
 - `dispose(chart | element | id)` removes the chart and stops its live updates.
-- `chart.setSymbol({ ticker, pricePrecision?, volumePrecision? })` / `getSymbol()`. Any other fields you add are handed back to your loader.
+- `chart.setSymbol({ ticker, name?, exchange?, pricePrecision?, volumePrecision? })` / `getSymbol()`. The legend at the top left reads `name` (or `ticker`) · period · `exchange` (or `market`), then the open, high, low, close, change and volume of the bar under the crosshair (the latest bar otherwise). Any other fields you add are handed back to your loader.
 - `chart.setPeriod({ span, type })` / `getPeriod()`. `type` is `second`, `minute`, `hour`, `day`, `week`, `month` or `year`.
 - `chart.setDataLoader(loader)`.
 - `chart.getDataList()`: the bars the chart holds, oldest first.
@@ -119,6 +119,13 @@ chart.setStyles({
       lineSize: 2, lineColor: '#1677FF',
       backgroundColor: [{ offset: 0, color: 'rgba(22, 119, 255, 0.02)' }, { offset: 1, color: 'rgba(22, 119, 255, 0.3)' }],
     },
+    tooltip: {                          // the legend at the top left
+      showRule: 'always',               // or 'none'
+      title: { show: true },            // name (or ticker) · period · exchange
+      values: { show: true },           // O H L C
+      change: { show: true },
+      volume: { show: true },
+    },
     priceMark: {
       show: true,                       // false hides every mark below
       high: { show: true }, low: { show: true }, highLowLines: false,
@@ -151,7 +158,7 @@ chart.setStyles({
 - `candle.type` is one of `candles`, `hollow`, `volcandles`, `heikin`, `bars`, `hlcbars`, `highlow`, `line`, `linemarkers`, `step`, `area`, `hlcarea`, `baseline`, `columns`, `renko`, `kagi`, `linebreak`, `pnf` or `range` (`candle_solid`, `candle_stroke` and `ohlc` work too). On `renko`, `kagi`, `linebreak`, `pnf` and `range`, which are built from price moves rather than time, indicators are switched off.
 - `dateFormat` is one of `QQ 'yy`, `QQ yyyy`, `dd MMM 'yy`, `MMM 'yy`, `MMM dd, yyyy`, `MMM yyyy`, `MMM dd`, `dd MMM`, `yyyy-MM-dd`, `yy-MM-dd`, `yy/MM/dd`, `yyyy/MM/dd`, `dd-MM-yyyy`, `dd-MM-yy`, `dd/MM/yy`, `dd/MM/yyyy`, `MM/dd/yy` or `MM/dd/yyyy`.
 - Line styles are `solid`, `dashed` or `dotted`. The crosshair's horizontal and vertical lines share one style; so do the two axes' text and lines.
-- A value that can't be used (a colour that isn't one, a size out of range) keeps the current value, with a console warning. A style the chart doesn't have yet (tooltips, fonts, paddings, dash patterns, drawing-tool styles) is named in a console warning and the rest still applies.
+- A value that can't be used (a colour that isn't one, a size out of range) keeps the current value, with a console warning. A style the chart doesn't have yet (tooltip positions, fonts, paddings, dash patterns, drawing-tool styles) is named in a console warning and the rest still applies.
 
 ### Light and dark defaults
 

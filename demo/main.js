@@ -13,12 +13,12 @@ const params = new URLSearchParams(location.search)
 
 if (params.has('live')) {
   // ?live: a made-up market on 1-minute bars that ticks every second.
-  chart.setSymbol({ ticker: 'LIVE-DEMO' })
+  chart.setSymbol({ ticker: 'LIVE-DEMO', exchange: 'Demo Exchange' })
   chart.setPeriod({ span: 1, type: 'minute' })
   chart.setStyles({ candle: { priceMark: { last: { countdown: true } } } })
   chart.setDataLoader(liveLoader(11349.5))
 } else {
-  chart.setSymbol({ ticker: 'TestSymbol' })
+  chart.setSymbol({ ticker: 'TestSymbol', exchange: 'Demo Exchange' })
   chart.setPeriod({ span: 1, type: 'day' })
   // 978 daily bars, from demo/sample-ohlcv.json.
   const bars = await fetch('./sample-ohlcv.json').then((response) => response.json())

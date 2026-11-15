@@ -36,7 +36,6 @@ import { drawMeasure, measureHasSize, type MeasureState } from './tools/measure'
 import { roundedRect, setLineStyle, slotAt } from './tools/shared'
 import type { DraftContext, DraftStage, HandleRole, RenderContext, TextEditAnchor, ToolHandle } from './tools/types'
 import { workspaceStorage, sharedStorage } from '../core/storage'
-import { noteDrawingPlaced } from '../core/usage-hook'
 import { movedStep, newStep, stillRedoable } from '../core/history-order'
 import { DRAWINGS_STORAGE_PREFIX, scopeOfStorageKey, scopedStorageKey } from './storage-key'
 import { isIntervalVisibility, isIntervalVisible, type IntervalVisibility } from '../chart/interval-visibility'
@@ -1725,8 +1724,6 @@ export class DrawingLayer implements Layer {
     // Named after its tool and a number on this chart.
     if (!drawing.name?.trim()) drawing.name = nextDrawingName(this.drawings, drawing.kind)
     this.drawings.push(drawing)
-    // A usage event: which tool placed a drawing (telemetry/events.ts), nothing of the drawing itself.
-    noteDrawingPlaced(drawing.kind)
     this.draft = null
     this.draftMoved = false
     this.draftStage = null

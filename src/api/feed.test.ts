@@ -162,6 +162,29 @@ describe('live bars', () => {
     expect(events).toEqual(['get A', 'sub A', 'unsub A', 'get B', 'sub B'])
   })
 
+  it('ignores a live bar that is not a bar: missing or non-numeric prices, nothing at all', async () => {
+    let push: ((data: BarData) => void) | null = null
+    const bars = sink()
+    const feed = new Feed(bars)
+    feed.setSymbol({ ticker: 'A' })
+    feed.setPeriod({ span: 1, type: 'day' })
+    feed.setDataLoader({ getBars: ({ callback }) => callback([bar(1)]), subscribeBar: ({ callback }) => { push = callback } })
+    await flush()
+    const bad = [
+      { timestamp: 2 * DAY, open: NaN, high: 1, low: 1, close: 1 },
+      { timestamp: 2 * DAY, open: 1, high: 1, low: 1 },
+      { timestamp: NaN, open: 1, high: 1, low: 1, close: 1 },
+      { timestamp: 2 * DAY, open: '1', high: 1, low: 1, close: 1 },
+      { timestamp: 2 * DAY, open: 1, high: Infinity, low: 1, close: 1 },
+      null,
+      undefined,
+    ]
+    for (const item of bad) expect(() => push!(item as unknown as BarData)).not.toThrow()
+    expect(bars.bars).toHaveLength(1)
+    push!(bar(2))
+    expect(bars.bars).toHaveLength(2)
+  })
+
   it('stops on dispose: unsubscribed, and later bars are ignored', async () => {
     let push: ((data: BarData) => void) | null = null
     const unsubscribeBar = vi.fn()

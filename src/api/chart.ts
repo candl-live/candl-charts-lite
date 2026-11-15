@@ -209,6 +209,7 @@ export class Chart {
       oldestTime: () => candles.data[0]?.time ?? null,
       newestTime: () => candles.data[candles.data.length - 1]?.time ?? null,
     })
+    if (options.controls?.priceAxis !== undefined) this.applyPriceAxisButtons(options.controls.priceAxis)
     if (this.drawingOptions.toolbar) {
       this.toolbar = new DrawingToolbar(container, {
         tool: () => drawings.getTool(),
@@ -570,6 +571,7 @@ export class Chart {
   setControls(options: ControlsOptions): void {
     this.assertAlive()
     this.controls.setOptions(options)
+    if (options.priceAxis !== undefined) this.applyPriceAxisButtons(options.priceAxis)
   }
 
   getTheme(): ChartTheme {
@@ -617,6 +619,22 @@ export class Chart {
       description: typeof symbol?.name === 'string' ? symbol.name : '',
       exchange: typeof symbol?.exchange === 'string' ? symbol.exchange : '',
     })
+  }
+
+  /** The price axis's buttons: which, and when they show. */
+  private applyPriceAxisButtons(group: ControlsOptions['priceAxis']): void {
+    const known = ['auto', 'log', 'percent']
+    const buttons = group === false ? [] : (group?.buttons ?? ['auto', 'log']).filter((button) => {
+      if (known.includes(button)) return true
+      console.warn(`[candl-charts] no price axis button is called "${button}"; they are: ${known.join(', ')}`)
+      return false
+    })
+    const show = group === false ? 'never' : group?.show === 'hover' || group?.show === 'never' ? group.show : 'always'
+    this.surface.setScaleButtons(buttons)
+    this.settings = { ...this.settings, scaleModesButtons: show }
+    this.surface.setChartSettings(this.settings)
+    this.indicators.setChartSettings(this.settings)
+    this.drawings.setChartSettings(this.settings)
   }
 
   /** The tool changed: the drawing layer's crosshair shows only while one is armed, and the host hears of it. */

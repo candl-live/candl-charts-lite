@@ -63,7 +63,7 @@ export interface ChartSurfaceOptions {
   pricePrecision?: number
 }
 
-type ScaleControlId = 'log' | 'percent' | 'auto'
+export type ScaleControlId = 'log' | 'percent' | 'auto'
 
 
 interface LayerEntry {
@@ -135,6 +135,8 @@ export class ChartSurface {
   private priceLogControlHover = false
   private priceFitFloor: { min: number; max: number } | null = null
   private hoveredScaleControl: ScaleControlId | null = null
+  /** The price axis's buttons, left to right. */
+  private scaleButtons: ScaleControlId[] = ['auto', 'log']
   private shownScaleHover: ScaleControlId | null = null
   private pendingScaleControl: ScaleControlId | null = null
   private plotDoubleClickHandler: ((x: number, y: number) => void) | null = null
@@ -785,11 +787,23 @@ export class ChartSurface {
     const plotWidth = Math.max(0, this.width - this.axisWidth)
     const y = this.logControlY(main.top, main.height)
     if (y === null) return []
-    // Log toggle only. Auto-reset lives on axis double-click; percent lives
-    // in the axis's right-click menu.
-    return [
-      { id: 'log', x: plotWidth + 6, y, width: 24, height: 24 },
-    ]
+    // In a row from the axis's left edge; ones that don't fit across go up a row.
+    const size = 24
+    const gap = 2
+    const perRow = Math.max(1, Math.floor((this.axisWidth - 8 + gap) / (size + gap)))
+    return this.scaleButtons.map((id, index) => ({
+      id,
+      x: plotWidth + 6 + (index % perRow) * (size + gap),
+      y: y - Math.floor(index / perRow) * (size + gap),
+      width: size,
+      height: size,
+    }))
+  }
+
+  /** The price axis's buttons, left to right: 'auto' (fit the bars again), 'log', 'percent'. */
+  setScaleButtons(buttons: readonly ScaleControlId[]): void {
+    this.scaleButtons = buttons.filter((id, index) => (id === 'auto' || id === 'log' || id === 'percent') && buttons.indexOf(id) === index)
+    this.invalidate()
   }
 
   /** The log toggle's top: the foot of the price axis, or just above (else

@@ -9,6 +9,8 @@ export type MainButton = 'zoomOut' | 'zoomIn' | 'scrollLeft' | 'scrollRight' | '
 export type PaneButton = 'moveUp' | 'moveDown' | 'remove' | 'collapse' | 'maximize'
 /** An indicator's buttons, shown after its row in the legend: show or hide it, remove it. */
 export type IndicatorButton = 'visibility' | 'remove'
+/** The price axis's buttons, at its foot. */
+export type PriceAxisButton = 'auto' | 'log' | 'percent'
 
 /** A button of your own: an SVG icon (markup, drawn with currentColor), a title and what it does. */
 export interface CustomButton<Context> {
@@ -42,6 +44,8 @@ export interface ControlsOptions {
   pane?: ControlGroup<PaneButton, PaneButtonContext> | false
   /** After each indicator's row in the legend, while the pointer is on the row. */
   indicator?: ControlGroup<IndicatorButton, PaneButtonContext> | false
+  /** On the price axis, at its foot: 'auto' (the scale fits the bars; lit while it does), 'log' (logarithmic), 'percent'. Default ['auto', 'log'], always shown. */
+  priceAxis?: { show?: ControlsShow; buttons?: ReadonlyArray<PriceAxisButton> } | false
   /** Holding the mouse on a bar (half a second, without moving) shows its open, high, low, close, change and volume in a card. Default: true. */
   barDetails?: boolean
 }

@@ -72,6 +72,7 @@ const chart = init('chart', {
     main: { show: 'hover', buttons: ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset'] },
     pane: { show: 'hover', buttons: ['moveUp', 'moveDown', 'remove', 'collapse', 'maximize'] },
     indicator: { show: 'hover', buttons: ['visibility', 'remove'] },
+    priceAxis: { show: 'always', buttons: ['auto', 'log'] },
   },
   styles: { /* see Styles */ },
 })
@@ -359,6 +360,7 @@ chart.setControls({
 - Built-in main buttons: `zoomOut`, `zoomIn`, `scrollLeft`, `scrollRight`, `reset`. Built-in pane buttons: `moveUp`, `moveDown`, `remove`, `collapse`, `maximize`. Built-in indicator buttons: `visibility`, `remove`.
 - A button of your own is `{ icon, title, onClick }`. `icon` is SVG markup drawn in the buttons' colour (`currentColor`) and inserted as it is, so only pass markup you wrote. `onClick` gets `{ chart }` on the main bar and `{ chart, indicatorId }` on a pane or an indicator's row.
 - In `setControls`, a group you leave out stays as it was. Touch screens don't show hover buttons; `'always'` ones still show.
+- `priceAxis`: the buttons at the foot of the price axis. `auto` fits the price scale to the bars in view again (it is lit while the scale fits on its own and goes out once you drag or zoom the axis), `log` switches the scale between linear and logarithmic, and `percent` (off by default) shows prices as a percentage of the first bar in view. Its `show` defaults to `'always'`; `'hover'` shows the buttons only while the pointer is over the axis, and `false` or `'never'` hides them.
 - Holding the mouse on a bar for half a second (without moving) shows its details in a card beside the pointer: open, high, low, close, change, range and volume, or on a volume bar its volume and change from the bar before. Moving away, clicking or scrolling closes it. `controls: { barDetails: false }` (or `setControls({ barDetails: false })`) turns it off.
 
 ## Built-in indicators

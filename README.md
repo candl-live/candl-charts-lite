@@ -52,6 +52,20 @@ chart.createIndicator('MA', { params: { period: 20 } })
 
 [Configuration](docs/configuration.md) lists every option, its default and the call that changes it later.
 
+## Installing with npm
+
+In a project that uses npm and a bundler, install the package straight from its repository. npm builds it as it installs, which takes about half a minute.
+
+```sh
+npm install github:candl-live/candl-charts
+```
+
+```ts
+import { init } from 'candl-charts'
+```
+
+Your bundler picks up the chart's core and keeps the drawing tools and built-in indicators as separate files, fetched when a chart uses them. To take a newer version later, run the same command again.
+
 ## Using it on your own website
 
 You don't need npm on your site. Build the package once, copy the built files to your site, and load them from a page.

@@ -1367,7 +1367,7 @@ export class ChartSurface {
   /** The scale's mode buttons show: always, never, or while the pointer is on the scale. */
   private scaleButtonsShown(): boolean {
     const shown = this.chartSettings.scaleModesButtons
-    return shown === 'always' || (shown === 'hover' && (this.priceAxisHover || this.priceMode === 'log'))
+    return shown === 'always' || (shown === 'hover' && this.priceAxisHover)
   }
 
   private drawPriceLogControl(ctx: CanvasRenderingContext2D, colors: ChartColors): void {

@@ -44,7 +44,7 @@ const chart = init('chart', {
     main: { show: 'hover', buttons: ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset'] },
     pane: { show: 'hover', buttons: ['moveUp', 'moveDown', 'remove', 'collapse', 'maximize'] },
     indicator: { show: 'hover', buttons: ['visibility', 'remove'] },
-    priceAxis: { show: 'always', buttons: ['auto', 'log'] },  // also 'percent'
+    priceAxis: { show: 'hover', buttons: ['auto', 'log'] },  // also 'percent'
   },
 
   // The drawing tools.

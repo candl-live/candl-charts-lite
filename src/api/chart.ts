@@ -209,7 +209,7 @@ export class Chart {
       oldestTime: () => candles.data[0]?.time ?? null,
       newestTime: () => candles.data[candles.data.length - 1]?.time ?? null,
     })
-    if (options.controls?.priceAxis !== undefined) this.applyPriceAxisButtons(options.controls.priceAxis)
+    this.applyPriceAxisButtons(options.controls?.priceAxis)
     if (this.drawingOptions.toolbar) {
       this.toolbar = new DrawingToolbar(container, {
         tool: () => drawings.getTool(),
@@ -629,7 +629,7 @@ export class Chart {
       console.warn(`[candl-charts] no price axis button is called "${button}"; they are: ${known.join(', ')}`)
       return false
     })
-    const show = group === false ? 'never' : group?.show === 'hover' || group?.show === 'never' ? group.show : 'always'
+    const show = group === false ? 'never' : group?.show === 'always' || group?.show === 'never' ? group.show : 'hover'
     this.surface.setScaleButtons(buttons)
     this.settings = { ...this.settings, scaleModesButtons: show }
     this.surface.setChartSettings(this.settings)

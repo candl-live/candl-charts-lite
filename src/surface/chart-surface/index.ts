@@ -16,13 +16,13 @@
  * It knows nothing about candles or orders. Reuses the proven
  * scale + tick math from ../chart/scales.
  */
-import { drawGridColumns, drawGridRows } from '../chart/grid'
-import { drawWatermark, watermarkLines, type WatermarkInfo } from '../chart/watermark'
-import { FONT_FAMILY, DEFAULT_CHART_SETTINGS, dashPattern, resolvedColors, scaleFont, timeAxisHeight, type ChartColors, type ChartSettings } from '../chart/themes'
-import { UTC_ZONE, settingClock } from '../chart/timezones'
-import type { SavedPriceScale } from '../chart/price-scale-state'
-import { isDarkTheme, type Theme } from '../core/types'
-import { reject } from '../core/validate'
+import { drawGridColumns, drawGridRows } from '../../chart/grid'
+import { drawWatermark, watermarkLines, type WatermarkInfo } from '../../chart/watermark'
+import { FONT_FAMILY, DEFAULT_CHART_SETTINGS, dashPattern, resolvedColors, scaleFont, timeAxisHeight, type ChartColors, type ChartSettings } from '../../chart/themes'
+import { UTC_ZONE, settingClock } from '../../chart/timezones'
+import type { SavedPriceScale } from '../../chart/price-scale-state'
+import { isDarkTheme, type Theme } from '../../core/types'
+import { reject } from '../../core/validate'
 import {
   TimeScale,
   PriceScale,
@@ -35,14 +35,14 @@ import {
   percentTicks,
   type PriceMode,
   type TimeStyle,
-} from '../chart/scales'
-import type { Layer, MainRegion, PaneScaleHandle, RegisterOptions, SurfaceFrame } from './types'
-import { SurfaceInputController } from './input-controller'
-import { PRICE_AXIS_W } from './layout'
-import { MIN_VISIBLE_BARS, clampRange, edgeView, maxVisibleBars, rightAnchoredView } from './zoom'
-import { viewShiftFor } from './view-shift'
+} from '../../chart/scales'
+import type { Layer, MainRegion, PaneScaleHandle, RegisterOptions, SurfaceFrame } from '../types'
+import { SurfaceInputController } from '../input-controller'
+import { PRICE_AXIS_W } from '../layout'
+import { MIN_VISIBLE_BARS, clampRange, edgeView, maxVisibleBars, rightAnchoredView } from '../zoom'
+import { viewShiftFor } from '../view-shift'
 
-export type { SavedPriceScale } from '../chart/price-scale-state'
+export type { SavedPriceScale } from '../../chart/price-scale-state'
 
 /** The price axis's menu reads these. */
 export interface PriceScaleState {

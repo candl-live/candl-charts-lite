@@ -9,18 +9,10 @@
       html, body { margin: 0; height: 100%; background: #ffffff; }
       html[data-theme="dark"], html[data-theme="dark"] body { background: #0f0f0f; color-scheme: dark; }
       #chart { position: absolute; inset: 0; }
-      /* The demo's drawing picker (page code, not part of the library). */
-      #tools { position: absolute; z-index: 10; left: 8px; bottom: 36px; display: flex; gap: 6px; font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-      #tools select, #tools button { height: 28px; padding: 0 8px; border: 1px solid #d0d4dc; border-radius: 4px; background: #fff; color: #1f2430; font: inherit; }
-      html[data-theme="dark"] #tools select, html[data-theme="dark"] #tools button { border-color: #343944; background: #1e2128; color: #e6e8ee; }
     </style>
   </head>
   <body>
     <div id="chart"></div>
-    <div id="tools">
-      <select id="tool" aria-label="Drawing tool"><option value="">Pointer</option></select>
-      <button type="button" id="clear">Clear drawings</button>
-    </div>
     <!-- `candl-charts` is the built library (run `npm run build` first) for a plain file server
          such as Live Server; under `npm run dev` it is the source, so edits show at once. -->
     <script type="importmap">

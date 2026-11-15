@@ -1,17 +1,16 @@
 // The demo page: a chart of demo/sample-ohlcv.json, or with ?live a made-up market
 // that ticks every second. ?theme=dark or ?theme=light picks the theme.
-import { getSupportedDrawingTools, init } from 'candl-charts'
+import { init } from 'candl-charts'
 
 // The theme: ?theme=dark or ?theme=light, else the system's.
 const asked = new URLSearchParams(location.search).get('theme')
 const theme = asked === 'dark' || asked === 'light' ? asked : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 document.documentElement.dataset.theme = theme
 
-const toolPicker = document.getElementById('tool')
 const chart = init('chart', {
   theme,
-  // The picker follows the chart: back to the pointer once a drawing is placed.
-  drawings: { magnet: 'weak', onToolChange: (tool) => { toolPicker.value = tool ?? '' } },
+  // The drawing sidebar down the left edge, with the magnet on.
+  drawings: { toolbar: true, magnet: 'weak' },
 })
 window.chart = chart
 const params = new URLSearchParams(location.search)
@@ -109,21 +108,3 @@ chart.createCustomIndicator('MID_10', (bars, { length }) => {
 }, { pane: 'main', params: { length: 10 } })
 
 setTimeout(() => { window.demoReady = true }, 500)
-
-// The drawing picker: every tool, by group.
-const groups = new Map()
-for (const tool of getSupportedDrawingTools()) {
-  if (!groups.has(tool.group)) groups.set(tool.group, [])
-  groups.get(tool.group).push(tool)
-}
-for (const [group, tools] of groups) {
-  const optgroup = document.createElement('optgroup')
-  optgroup.label = group[0].toUpperCase() + group.slice(1)
-  for (const tool of tools) optgroup.append(new Option(tool.title, tool.name))
-  toolPicker.append(optgroup)
-}
-toolPicker.addEventListener('change', () => {
-  chart.setDrawingTool(toolPicker.value || null)
-  document.getElementById('chart').focus()
-})
-document.getElementById('clear').addEventListener('click', () => chart.clearDrawings())

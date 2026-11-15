@@ -13,6 +13,7 @@ import { CandleLayer } from '../surface/layers/candle-layer'
 import { CrosshairLayer } from '../surface/layers/crosshair-layer'
 import { ChartControls, type ControlsOptions } from './controls'
 import { Feed } from './feed'
+import { DrawingToolbar, TOOLBAR_WIDTH } from './drawing-toolbar'
 import { resolveDrawingTool, supportedDrawingTools, type ChartDrawing, type DrawingOptions } from './drawings'
 import { DEFAULT_CROSSHAIR, DEFAULT_LEGEND, mergeParts, type CrosshairOptions, type CrosshairParts, type LegendOptions, type LegendParts } from './options'
 import { defineCustomIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
@@ -57,6 +58,9 @@ export class Chart {
   private readonly drawingOptions: DrawingOptions
   private readonly allowedTools: ReadonlySet<string>
   private readonly cleanups: Array<() => void> = []
+  /** Where the chart draws: the container, less the drawing sidebar when it shows. */
+  private readonly host: HTMLDivElement
+  private toolbar: DrawingToolbar | null = null
   private readonly feed: Feed
   private readonly controls: ChartControls
   private instances: IndicatorInstance[] = []
@@ -109,7 +113,10 @@ export class Chart {
     drawings.setCrosshairSuppressed(true)
     drawings.setMagnet(this.drawingOptions.magnet === 'weak' || this.drawingOptions.magnet === 'strong', this.drawingOptions.magnet === 'strong' ? 3 : 1)
     drawings.onNeedsPaint(() => surface.invalidate())
-    this.cleanups.push(drawings.onChange(() => this.drawingOptions.onChange?.()))
+    this.cleanups.push(drawings.onChange(() => {
+      this.toolbar?.sync()
+      this.drawingOptions.onChange?.()
+    }))
 
     candles.onNeedsPaint(() => surface.invalidate())
     candles.onTimesChange((times) => surface.setTimes(times))
@@ -136,7 +143,13 @@ export class Chart {
     // On top of everything, and never in the way: the crosshair and the legend.
     crosshair.onNeedsPaint(() => surface.invalidate())
     surface.registerLayer(crosshair, { z: 40 })
-    surface.mount(container)
+    // The chart draws in a box of its own inside the container, right of the drawing sidebar when there is one.
+    if (getComputedStyle(container).position === 'static') container.style.position = 'relative'
+    this.host = document.createElement('div')
+    this.host.className = 'candl-chart'
+    this.host.style.cssText = `position:absolute;top:0;right:0;bottom:0;left:${this.drawingOptions.toolbar ? TOOLBAR_WIDTH : 0}px`
+    container.appendChild(this.host)
+    surface.mount(this.host)
     surface.setChartSettings(this.settings)
     indicators.setChartSettings(this.settings)
     drawings.setChartSettings(this.settings)
@@ -145,7 +158,7 @@ export class Chart {
     // The hover buttons: the main chart's (zoom, scroll, reset) and each indicator pane's.
     this.controls = new ChartControls({
       chart: this,
-      container,
+      container: this.host,
       surface,
       indicators,
       movePane: (id, step) => this.movePane(id, step),
@@ -191,6 +204,23 @@ export class Chart {
       oldestTime: () => candles.data[0]?.time ?? null,
       newestTime: () => candles.data[candles.data.length - 1]?.time ?? null,
     })
+    if (this.drawingOptions.toolbar) {
+      this.toolbar = new DrawingToolbar(container, {
+        tool: () => drawings.getTool(),
+        setTool: (tool) => {
+          drawings.setTool(tool)
+          this.toolChanged()
+          this.host.parentElement?.focus({ preventScroll: true })
+        },
+        allowed: (kind) => this.allowedTools.has(kind),
+        magnet: () => drawings.getMagnet().on,
+        setMagnet: (on) => drawings.setMagnet(on, drawings.getMagnet().strength),
+        stats: () => drawings.drawingStats(),
+        lockAll: (locked) => drawings.setDrawingsLocked(drawings.listDrawings().map((drawing) => drawing.id), locked),
+        hideAll: (hidden) => drawings.setDrawingsHidden(drawings.listDrawings().map((drawing) => drawing.id), hidden),
+        removeAll: () => drawings.clearAll(),
+      }, this.theme)
+    }
     if (options.styles) this.setStyles(options.styles)
     if (options.legend !== undefined) this.setLegend(options.legend)
     if (options.crosshair !== undefined) this.setCrosshair(options.crosshair)
@@ -428,6 +458,7 @@ export class Chart {
     this.theme = theme === 'dark' ? 'dark' : 'light'
     this.surface.setTheme(this.theme)
     this.controls.setTheme(this.theme)
+    this.toolbar?.setTheme(this.theme)
   }
 
   /**
@@ -552,7 +583,9 @@ export class Chart {
     this.feed.dispose()
     for (const cleanup of this.cleanups.splice(0)) cleanup()
     this.drawings.destroy()
+    this.toolbar?.destroy()
     this.controls.destroy()
+    this.host.remove()
     this.indicators.destroy()
     this.candles.destroy()
     this.surface.destroy()
@@ -583,6 +616,7 @@ export class Chart {
 
   /** The tool changed: the drawing layer's crosshair shows only while one is armed, and the host hears of it. */
   private toolChanged(): void {
+    this.toolbar?.sync()
     const tool = this.getDrawingTool()
     this.drawings.setCrosshairSuppressed(tool === null)
     this.crosshair.setCrosshair({ ...this.cross, show: tool === null && this.cross.show })

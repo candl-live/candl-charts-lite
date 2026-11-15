@@ -140,6 +140,7 @@ The name can't be a built-in's. If `calc` throws, that indicator is skipped (the
 ```ts
 const chart = init('chart', {
   drawings: {
+    toolbar: true,             // the drawing sidebar down the chart's left edge
     tools: ['trend-line', 'horizontal-line', 'fibonacci-retracement', 'rectangle'], // which may be used; default all
     magnet: 'weak',            // points snap to the nearest open, high, low or close: 'off' (default), 'weak' or 'strong'
     keyboard: true,            // Escape, Delete, Enter, Ctrl/Cmd+Z and +Shift+Z (or +Y) while the chart has focus
@@ -161,11 +162,12 @@ const saved = chart.exportDrawings()  // JSON: keep it wherever you like
 chart.importDrawings(saved)           // and give it back later
 ```
 
+- `toolbar: true` puts a drawing sidebar down the chart's left edge (the chart draws to its right): the pointer, a button for each group of tools showing the last one used from it (click it to arm that tool; click it again, or its corner mark, for the group's list), measure, then the magnet and lock, hide and remove all. It shows only the tools in `tools`, and follows the theme.
 - A tool is placed by a press and a drag, by a click for each point, or freehand, as `getSupportedDrawingTools()` says for each (`placement`). An open-ended one (a path, a polyline) finishes on a double-click or Enter.
 - Once placed, a drawing is selected: drag it or its handles to move it, press Delete to remove it. Clicking a drawing selects it.
 - Drawings can go on indicator panes too, against the pane's own scale.
 - Each symbol keeps its own drawings, by its `ticker`. They're kept in memory for the page's life (two charts on the same ticker share them); `exportDrawings` and `importDrawings` are how a host saves them.
-- Not there yet: text tools (text, notes, callouts and the like need a text editor), a drawing toolbar, a style panel for a drawing, and creating a drawing from points in code.
+- Not there yet: text tools (text, notes, callouts and the like need a text editor), a style panel for a drawing, and creating a drawing from points in code.
 
 | Group | Tools |
 |---|---|

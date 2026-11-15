@@ -52,6 +52,85 @@ chart.createIndicator('MA', { params: { period: 20 } })
 
 [Configuration](docs/configuration.md) lists every option, its default and the call that changes it later.
 
+## Using it on your own website
+
+You don't need npm on your site. Build the package once, copy the built files to your site, and load them from a page.
+
+**1. Build the files** (once, and again whenever the package changes):
+
+```sh
+cd candl-charts
+npm install
+npm run build
+```
+
+**2. Copy them to your site.** Pick one of the two ways below and copy what it lists from `dist/` into a folder your site serves, for example `vendor/candl-charts/`.
+
+### As a module (recommended)
+
+Copy `dist/candl-charts.js` and the whole `dist/chunks/` folder. Keep `chunks/` next to `candl-charts.js`; the chart fetches from it. The page first downloads about 93 KB gzipped, and fetches the drawing tools and built-in indicators only when a chart uses them.
+
+```
+your-site/
+  index.html
+  vendor/candl-charts/
+    candl-charts.js
+    chunks/
+```
+
+```html
+<div id="chart" style="height: 480px"></div>
+
+<script type="module">
+  import { init } from './vendor/candl-charts/candl-charts.js'
+
+  const chart = init('chart', { theme: 'light' })
+  chart.setSymbol({ ticker: 'BTCUSDT', pricePrecision: 2 })
+  chart.setPeriod({ span: 1, type: 'day' })
+  chart.setDataLoader({
+    getBars: async ({ callback }) => {
+      const bars = await fetch('/your-bars.json').then((response) => response.json())
+      callback(bars)   // [{ timestamp, open, high, low, close, volume }, ...] oldest first, timestamp in milliseconds
+    },
+  })
+  chart.createIndicator('VOL')
+</script>
+```
+
+To import it by name (`from 'candl-charts'`) in several scripts, add an import map before them:
+
+```html
+<script type="importmap">
+  { "imports": { "candl-charts": "./vendor/candl-charts/candl-charts.js" } }
+</script>
+```
+
+### As a plain script tag
+
+Copy only `dist/candl-charts.umd.cjs`, and rename it to `candl-charts.umd.js` so every web server sends it as JavaScript. It is one file with everything in it (about 295 KB gzipped) and fetches nothing else. The package is then available as `CandlCharts`.
+
+```html
+<div id="chart" style="height: 480px"></div>
+
+<script src="./vendor/candl-charts/candl-charts.umd.js"></script>
+<script>
+  const chart = CandlCharts.init('chart')
+  chart.setSymbol({ ticker: 'BTCUSDT' })
+  chart.setPeriod({ span: 1, type: 'day' })
+  chart.setDataLoader({ getBars: ({ callback }) => callback(myBars) })
+</script>
+```
+
+### Things to know
+
+- **Serve the page from a web server.** Opening the HTML file straight from disk (`file://`) doesn't work for modules.
+- **Give the chart's element a height.** The chart fills its element and follows its size.
+- **Content Security Policy:** if your site sets one, allow `worker-src blob:`. The built-in indicators run in workers that the chart starts from a `blob:` address.
+- **The `.map` files** in `dist/` are for debugging; you don't need to copy them. `dist/types/` is only for TypeScript projects.
+- **Updating:** replace the whole folder with a fresh build. The chunk file names change with each build, so don't mix files from two builds.
+
+Everything the chart can be told is in [Configuration](docs/configuration.md).
+
 ## Documentation
 
 | Page | What's in it |
@@ -66,6 +145,38 @@ chart.createIndicator('MA', { params: { period: 20 } })
 | [What a page downloads](docs/loading.md) | The core (93 KB gzipped), what is fetched on first use, and `chart.ready()` |
 | [API reference](docs/api.md) | Every export and every method, with what it returns |
 | [Developing the package](docs/development.md) | Building, the tests, and the measurements |
+
+## Running the demo
+
+The demo (`demo/index.html` and `demo/main.js`) shows a chart with every option written out, four indicators and the drawing sidebar.
+
+**From the source** (changes show at once):
+
+```sh
+cd candl-charts
+npm install
+npm run dev
+```
+
+Then open the address it prints, usually `http://localhost:5173/`.
+
+**From the built files**, with any static server (for example VS Code's Live Server):
+
+```sh
+npm install
+npm run build
+```
+
+Then serve the `candl-charts` folder itself, not `demo/`, because the demo loads `../dist/`. Open `demo/index.html`.
+
+**Options in the address:**
+
+| Add to the address | What it does |
+|---|---|
+| `?theme=dark` or `?theme=light` | Sets the theme; without it the demo follows your system |
+| `?live` | A made-up market on 1-minute bars that ticks every second, in place of the sample data |
+
+The sample data is `demo/sample-ohlcv.json`. In the browser console, `chart` is the demo's chart, so you can try calls such as `chart.createIndicator('MACD')`.
 
 ## Develop
 

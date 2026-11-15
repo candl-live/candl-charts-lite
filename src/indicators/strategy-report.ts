@@ -1,6 +1,6 @@
 /**
  * What a strategy's report says: the numbers as cards, the rest as a short table, and the
- * trades as rows. Pure text, so the desktop's panel under the chart and the phone's drawer show the
+ * trades as rows. Pure text, so any panel or drawer a host shows them in reads the
  * same words.
  */
 import type { StrategyConfig, Trade } from './scripting/strategy'

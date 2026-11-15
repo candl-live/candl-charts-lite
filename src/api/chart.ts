@@ -1,4 +1,8 @@
 import type { Candle } from '../core/types'
+import { DrawingLayer } from '../drawings/drawing-layer'
+import { scopedStorageKey } from '../drawings/storage-key'
+import type { DrawingKind } from '../drawings/types'
+import { workspaceStorage } from '../core/storage'
 import { IndicatorLayer } from '../indicators/indicator-layer'
 import { newInstance } from '../indicators/instances'
 import type { IndicatorInstance } from '../indicators/runtime'
@@ -9,6 +13,7 @@ import { CandleLayer } from '../surface/layers/candle-layer'
 import { CrosshairLayer } from '../surface/layers/crosshair-layer'
 import { ChartControls, type ControlsOptions } from './controls'
 import { Feed } from './feed'
+import { resolveDrawingTool, supportedDrawingTools, type ChartDrawing, type DrawingOptions } from './drawings'
 import { DEFAULT_CROSSHAIR, DEFAULT_LEGEND, mergeParts, type CrosshairOptions, type CrosshairParts, type LegendOptions, type LegendParts } from './options'
 import { defineCustomIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
 import { periodMs } from './period'
@@ -48,6 +53,10 @@ export class Chart {
   private readonly candles: CandleLayer
   private readonly indicators: IndicatorLayer
   private readonly crosshair: CrosshairLayer
+  private readonly drawings: DrawingLayer
+  private readonly drawingOptions: DrawingOptions
+  private readonly allowedTools: ReadonlySet<string>
+  private readonly cleanups: Array<() => void> = []
   private readonly feed: Feed
   private readonly controls: ChartControls
   private instances: IndicatorInstance[] = []
@@ -76,6 +85,31 @@ export class Chart {
     this.candles = candles
     this.indicators = indicators
     this.crosshair = crosshair
+    this.drawingOptions = options.drawings ?? {}
+    const allowed = (this.drawingOptions.tools ?? supportedDrawingTools().map((tool) => tool.name))
+      .map((name) => {
+        const kind = resolveDrawingTool(name)
+        if (!kind) console.warn(`[candl-charts] drawings.tools: no drawing tool is called "${name}"`)
+        return kind
+      })
+      .filter((kind): kind is DrawingKind => kind !== null)
+    this.allowedTools = new Set(allowed)
+    const drawings = new DrawingLayer({
+      getCandles: () => candles.data,
+      intervalMs: 60_000,
+      onToolAutoReset: () => this.toolChanged(),
+      paneAt: (y) => indicators.paneAt(y),
+      // Drawings go on the indicator panes too, against each pane's own scale.
+      paneRegions: () => indicators.paneRegions(),
+      // Over an indicator's plot, the pointer says it can be picked.
+      hoverTarget: (x, y) => indicators.hover(x, y),
+    })
+    this.drawings = drawings
+    // The chart's own crosshair and legend draw at rest; the drawing layer's crosshair shows where a point lands while a tool is armed.
+    drawings.setCrosshairSuppressed(true)
+    drawings.setMagnet(this.drawingOptions.magnet === 'weak' || this.drawingOptions.magnet === 'strong', this.drawingOptions.magnet === 'strong' ? 3 : 1)
+    drawings.onNeedsPaint(() => surface.invalidate())
+    this.cleanups.push(drawings.onChange(() => this.drawingOptions.onChange?.()))
 
     candles.onNeedsPaint(() => surface.invalidate())
     candles.onTimesChange((times) => surface.setTimes(times))
@@ -93,6 +127,9 @@ export class Chart {
     surface.registerLayer({ render: (ctx, frame) => indicators.renderBackground(ctx, frame) }, { z: 5 })
     surface.registerLayer(candles, { z: 10 })
     surface.registerLayer(indicators, { z: 20 })
+    surface.registerLayer(drawings, { z: 30 })
+    // An open-ended drawing (a path, a polyline) finishes on a double-click.
+    surface.onPlotDoubleClick(() => void drawings.finishDraft())
     // The indicators' value tags keep clear of the last-price tag (drawn first).
     indicators.setPriceTagBand(() => candles.axisTagBand())
     surface.registerLayer(new PaneDividerLayer(indicators), { z: 38 })
@@ -102,6 +139,8 @@ export class Chart {
     surface.mount(container)
     surface.setChartSettings(this.settings)
     indicators.setChartSettings(this.settings)
+    drawings.setChartSettings(this.settings)
+    if (this.drawingOptions.keyboard !== false) this.listenForKeys(container)
 
     // The hover buttons: the main chart's (zoom, scroll, reset) and each indicator pane's.
     this.controls = new ChartControls({
@@ -173,6 +212,9 @@ export class Chart {
     this.candles.setPrecision(precision)
     this.indicators.setPrecision(precision)
     this.crosshair.setPrecision(precision)
+    this.drawings.setPrecision(precision)
+    // Each symbol keeps its own drawings.
+    this.drawings.setStorageScope(symbol.ticker)
     this.updateWatermark()
   }
 
@@ -189,6 +231,7 @@ export class Chart {
     this.surface.setIntervalHint(ms)
     this.candles.setBarIntervalMs(ms)
     this.indicators.setCurrentIntervalMs(ms)
+    this.drawings.setCurrentIntervalMs(ms)
     this.updateWatermark()
   }
 
@@ -264,6 +307,102 @@ export class Chart {
     return true
   }
 
+  /**
+   * Arm a drawing tool (a name from getSupportedDrawingTools, e.g. 'trend-line'):
+   * the next clicks on the chart place it. null puts the pointer back. After a
+   * drawing is placed the tool goes back to null by itself (drawings.onToolChange says so).
+   */
+  setDrawingTool(name: string | null): boolean {
+    this.assertAlive()
+    if (name === null) {
+      this.drawings.setTool('crosshair')
+      this.toolChanged()
+      return true
+    }
+    const kind = resolveDrawingTool(name)
+    if (!kind || !this.allowedTools.has(kind)) {
+      console.warn(`[candl-charts] the drawing tool "${name}" isn't available on this chart`)
+      return false
+    }
+    this.drawings.setTool(kind)
+    this.toolChanged()
+    return true
+  }
+
+  /** The armed drawing tool, or null. */
+  getDrawingTool(): string | null {
+    const tool = this.drawings.getTool()
+    return tool === 'crosshair' || tool === 'arrow' ? null : tool
+  }
+
+  /** The drawings on this symbol, back to front. */
+  getDrawings(): ChartDrawing[] {
+    return this.drawings.listDrawings().map((drawing) => ({
+      id: drawing.id,
+      type: drawing.kind,
+      name: drawing.name ?? '',
+      visible: drawing.hidden !== true,
+      locked: drawing.locked === true,
+    }))
+  }
+
+  removeDrawing(id: string): boolean {
+    this.assertAlive()
+    if (!this.drawings.listDrawings().some((drawing) => drawing.id === id)) return false
+    this.drawings.removeDrawings([id])
+    return true
+  }
+
+  /** Remove every drawing on this symbol (one undo step). */
+  clearDrawings(): void {
+    this.assertAlive()
+    this.drawings.clearAll()
+  }
+
+  setDrawingVisible(id: string, visible: boolean): void {
+    this.assertAlive()
+    this.drawings.setDrawingsHidden([id], !visible)
+  }
+
+  setDrawingLocked(id: string, locked: boolean): void {
+    this.assertAlive()
+    this.drawings.setDrawingsLocked([id], locked)
+  }
+
+  /** Undo or redo the last change to the drawings. */
+  undoDrawing(): void {
+    this.assertAlive()
+    if (this.drawings.isDrafting()) this.drawings.cancelDraft()
+    else this.drawings.undo()
+  }
+
+  redoDrawing(): void {
+    this.assertAlive()
+    this.drawings.redo()
+  }
+
+  /** This symbol's drawings as JSON, to save and give back to importDrawings later. */
+  exportDrawings(): string {
+    return JSON.stringify(this.drawings.exportDrawings())
+  }
+
+  /** Replace this symbol's drawings with ones exportDrawings gave (anything that isn't a drawing is left out). */
+  importDrawings(json: string): number {
+    this.assertAlive()
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(json)
+    } catch {
+      throw new TypeError('importDrawings needs the JSON exportDrawings gave')
+    }
+    if (!Array.isArray(parsed)) throw new TypeError('importDrawings needs the JSON exportDrawings gave')
+    const symbol = this.feed.getSymbol()
+    workspaceStorage.setItem(scopedStorageKey(symbol?.ticker ?? ''), JSON.stringify(parsed))
+    this.drawings.reloadFromStorage()
+    this.surface.invalidate()
+    return this.drawings.listDrawings().length
+  }
+
   /** Take an indicator off the chart, by the id createIndicator returned. */
   removeIndicator(id: string): boolean {
     this.assertAlive()
@@ -317,6 +456,8 @@ export class Chart {
     this.settings = settings
     this.surface.setChartSettings(settings)
     this.indicators.setChartSettings(settings)
+    this.drawings.setChartSettings(settings)
+    this.drawings.setTimeClock(this.surface.timeStyle().clock)
     if (type !== this.chartType) {
       this.chartType = type
       this.surface.resetDataView()
@@ -356,6 +497,7 @@ export class Chart {
     // The indicators' rows read their names (with or without inputs) and values from the chart settings.
     this.settings = { ...this.settings, legendIndicatorTitles: true, legendIndicatorInputs: this.legend.indicatorInputs, legendIndicatorValues: this.legend.indicatorValues }
     this.indicators.setChartSettings(this.settings)
+    this.drawings.setChartSettings(this.settings)
     this.surface.invalidate()
   }
 
@@ -371,7 +513,7 @@ export class Chart {
   setCrosshair(crosshair: CrosshairOptions): void {
     this.assertAlive()
     this.cross = mergeParts(this.cross, crosshair, DEFAULT_CROSSHAIR, 'crosshair')
-    this.crosshair.setCrosshair(this.cross)
+    this.crosshair.setCrosshair({ ...this.cross, show: this.cross.show && this.getDrawingTool() === null })
   }
 
   getCrosshair(): CrosshairParts {
@@ -408,6 +550,8 @@ export class Chart {
     if (this.disposed) return
     this.disposed = true
     this.feed.dispose()
+    for (const cleanup of this.cleanups.splice(0)) cleanup()
+    this.drawings.destroy()
     this.controls.destroy()
     this.indicators.destroy()
     this.candles.destroy()
@@ -434,6 +578,48 @@ export class Chart {
       interval: period ? `${period.span}${units[period.type] ?? ''}` : '',
       description: typeof symbol?.name === 'string' ? symbol.name : '',
       exchange: typeof symbol?.exchange === 'string' ? symbol.exchange : '',
+    })
+  }
+
+  /** The tool changed: the drawing layer's crosshair shows only while one is armed, and the host hears of it. */
+  private toolChanged(): void {
+    const tool = this.getDrawingTool()
+    this.drawings.setCrosshairSuppressed(tool === null)
+    this.crosshair.setCrosshair({ ...this.cross, show: tool === null && this.cross.show })
+    this.drawingOptions.onToolChange?.(tool)
+  }
+
+  /** Keys while the chart has focus: Escape, Delete, Enter, undo and redo. */
+  private listenForKeys(container: HTMLElement): void {
+    if (!container.hasAttribute('tabindex')) container.tabIndex = 0
+    const focus = (): void => container.focus({ preventScroll: true })
+    const onKey = (event: KeyboardEvent): void => {
+      const target = event.target as Element | null
+      if (target && target !== container && target.closest('input, textarea, select, [contenteditable]')) return
+      const key = event.key.toLowerCase()
+      const mod = (event.metaKey || event.ctrlKey) && !event.altKey
+      if (mod && key === 'z' && !event.shiftKey) {
+        event.preventDefault()
+        this.undoDrawing()
+      } else if (mod && ((key === 'z' && event.shiftKey) || key === 'y')) {
+        event.preventDefault()
+        this.redoDrawing()
+      } else if (event.key === 'Enter') {
+        if (this.drawings.finishDraft()) event.preventDefault()
+      } else if (event.key === 'Escape') {
+        if (this.drawings.isDrafting()) this.drawings.cancelDraft()
+        else if (this.getDrawingTool() !== null) this.setDrawingTool(null)
+        else if (!this.drawings.cancelGesture()) this.drawings.selectIds([])
+      } else if ((event.key === 'Delete' || event.key === 'Backspace') && this.drawings.getSelected()) {
+        event.preventDefault()
+        this.drawings.deleteSelected()
+      }
+    }
+    container.addEventListener('pointerdown', focus)
+    container.addEventListener('keydown', onKey)
+    this.cleanups.push(() => {
+      container.removeEventListener('pointerdown', focus)
+      container.removeEventListener('keydown', onKey)
     })
   }
 

@@ -9,7 +9,7 @@
  * The classic engine's moving averages differ from `ta.ema` and `ta.rma` in one
  * thing: they start again after a gap in their input, where those carry on
  * (way). They are kept here, private, so the ported functions give the
- * classic engine's numbers to the last digit; the golden test (v2-golden.test.ts)
+ * classic engine's numbers to the last digit; the golden test (classic-golden.test.ts)
  * holds them to it.
  */
 import type { Out, Series } from './ta'

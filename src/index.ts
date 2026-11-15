@@ -1,5 +1,6 @@
 import { Chart } from './api/chart'
 import { builtinIndicators } from './api/indicators'
+import { supportedDrawingTools } from './api/drawings'
 import { defaultStyles } from './api/styles'
 import type { ChartStyles } from './api/styles'
 import type { ChartOptions } from './api/types'
@@ -10,6 +11,13 @@ export type { CrosshairOptions, CrosshairParts, LegendOptions, LegendParts } fro
 export type { ChartStyles, ChartStylesInput, ChartType, LineStyle } from './api/styles'
 export type { ControlGroup, ControlsOptions, ControlsShow, CustomButton, IndicatorButton, MainButton, MainButtonContext, PaneButton, PaneButtonContext } from './api/controls'
 export type { CustomIndicatorCalc, CustomIndicatorOptions, IndicatorInfo, IndicatorPane } from './api/indicators'
+
+export type { ChartDrawing, DrawingOptions, DrawingToolInfo } from './api/drawings'
+
+/** Every drawing tool: the name setDrawingTool takes, its full name, its group and how it's placed. */
+export function getSupportedDrawingTools() {
+  return supportedDrawingTools()
+}
 
 /** Every built-in indicator: the name createIndicator takes, its full name, where it draws and its inputs. */
 export function getSupportedIndicators() {

@@ -18,7 +18,7 @@ interface GoldenDef {
 }
 const GOLDEN = golden as unknown as Record<string, GoldenDef>
 /** TS-era built-ins whose output or inputs deliberately changed to match
- *  the usual built-in of the same name (see docs/indicator-parity.md):
+ *  the usual built-in of the same name:
  *  VWAP restarts each anchor period and has bands; the others took the usual
  *  defaults, inputs, plots and edge cases. Their golden files now cover them. */
 const SUPERSEDED = new Set([

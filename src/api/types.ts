@@ -67,6 +67,8 @@ export interface ChartOptions {
   legend?: import('./options').LegendOptions
   /** The crosshair: true/false, or { horizontalLine, verticalLine, priceLabel, timeLabel } each true/false. */
   crosshair?: import('./options').CrosshairOptions
+  /** Drawing tools: which may be used, the magnet, the keyboard, and callbacks (see setDrawingTool). */
+  drawings?: import('./drawings').DrawingOptions
   /** Holding the mouse on a bar shows its open, high, low, close, change and volume in a card. Default true. */
   barDetails?: boolean
   /** How the chart looks (see setStyles). */

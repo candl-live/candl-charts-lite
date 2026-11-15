@@ -136,7 +136,8 @@ export type ChartStylesInput = DeepPartial<ChartStyles>
 
 /** The chart's settings as the package starts them: no countdown. */
 export function initialSettings(): ChartSettings {
-  return { ...DEFAULT_CHART_SETTINGS, countdown: false }
+  // The chart's own legend draws the bar's values: the drawing layer's copy of them stays off.
+  return { ...DEFAULT_CHART_SETTINGS, countdown: false, legendValues: false, legendBarChange: false, legendVolume: false, legendDayChange: false }
 }
 
 /** The settings and chart type as ChartStyles. */
@@ -255,15 +256,12 @@ const TARGETS: Readonly<Record<string, Target>> = {
     next.areaBottomColor = stops[0]?.color ?? null
     next.areaTopColor = stops[stops.length - 1]?.color ?? null
   },
-  'candle.tooltip.showRule': (value, next) => {
-    if (value === 'always' || value === 'none') {
-      for (const key of ['legendTitle', 'legendValues', 'legendBarChange', 'legendVolume']) next[key] = value === 'always'
-    } else next.legendValues = value
-  },
-  'candle.tooltip.title.show': 'legendTitle',
-  'candle.tooltip.values.show': 'legendValues',
-  'candle.tooltip.change.show': 'legendBarChange',
-  'candle.tooltip.volume.show': 'legendVolume',
+  // The legend's parts are setLegend's (the chart applies them); here they only count as known.
+  'candle.tooltip.showRule': () => undefined,
+  'candle.tooltip.title.show': () => undefined,
+  'candle.tooltip.values.show': () => undefined,
+  'candle.tooltip.change.show': () => undefined,
+  'candle.tooltip.volume.show': () => undefined,
   'candle.priceMark.show': (value, next) => {
     if (value === false) {
       next.highLowLabels = false

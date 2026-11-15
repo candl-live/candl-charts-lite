@@ -1,8 +1,7 @@
 /**
  * Lines of a script in its editors: the numbers down the left side
  * (the line with a mistake marked), and where a mistake's line and column are
- * in the text, for a message to put the cursor there. Shared by the desktop's
- * editor and the phone's.
+ * in the text, for a message to put the cursor there.
  */
 
 export { lineCountOf } from './scripting/script-error'

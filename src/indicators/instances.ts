@@ -1,6 +1,5 @@
 /**
- * Indicators on a chart, as the desktop's Indicators dialog and the phone's
- * Indicators drawer both handle them: a new copy's id and colour, saving a
+ * Indicators on a chart, as an indicator picker handles them: a new copy's id and colour, saving a
  * chart's list, the starred favourites and the folded groups, and the badge
  * and input summary each built-in's row shows.
  */

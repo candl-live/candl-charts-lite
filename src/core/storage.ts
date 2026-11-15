@@ -67,3 +67,6 @@ export const workspaceStorage: KeyValueStore = {
   removeItem: (key) => store.removeItem(key),
   keys: () => store.keys(),
 }
+
+/** What every chart on the page shares (the drawing clipboard): the same store. */
+export const sharedStorage: KeyValueStore = workspaceStorage

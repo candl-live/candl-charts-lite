@@ -4,8 +4,7 @@
 //@placement pane
 //@category  Oscillators
 
-// The standard "Technical ratings", with the
-// ratings of its TechnicalRating library (v3).
+// Technical ratings: the usual summary of moving-average and oscillator votes.
 // Each of 26 indicators votes +1 (buy), −1 (sell) or 0 (neutral):
 //   - Moving averages: close above / below SMA and EMA 10, 20, 30, 50, 100
 //     and 200, HMA 9 and VWMA 20; and the Ichimoku cloud (lines stacked

@@ -9,8 +9,125 @@ document.documentElement.dataset.theme = theme
 
 const chart = init('chart', {
   theme,
-  // The drawing sidebar down the left edge, with the magnet on.
-  drawings: { toolbar: true, magnet: 'weak' },
+
+  // The legend at the top left: one switch for each part.
+  legend: {
+    show: true,
+    symbol: true,
+    period: true,
+    exchange: true,
+    open: true,
+    high: true,
+    low: true,
+    close: true,
+    change: true,
+    volume: true,
+    indicators: true,       // each indicator's row: under the values, or at the top of its pane
+    indicatorInputs: true,  // 'RSI 14 close' rather than 'RSI'
+    indicatorValues: true,
+  },
+
+  // The crosshair: its lines and its labels (its colours and line style are in styles).
+  crosshair: {
+    show: true,
+    horizontalLine: true,
+    verticalLine: true,
+    priceLabel: true,
+    timeLabel: true,
+  },
+
+  // Hold the mouse on a bar for its details in a card.
+  barDetails: true,
+
+  // The hover buttons: show is 'hover', 'always' or 'never'; buttons in the order given.
+  controls: {
+    main: { show: 'hover', buttons: ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset'] },
+    pane: { show: 'hover', buttons: ['moveUp', 'moveDown', 'remove', 'collapse', 'maximize'] },
+    indicator: { show: 'hover', buttons: ['visibility', 'remove'] },
+  },
+
+  // The drawing tools.
+  drawings: {
+    toolbar: true,      // the sidebar down the left edge
+    magnet: 'weak',     // 'off', 'weak' or 'strong'
+    keyboard: true,     // Escape, Delete, Enter, Ctrl/Cmd+Z and +Shift+Z (or +Y) while the chart has focus
+    tools: [
+      'trend-line', 'parallel-channel', 'vertical-line', 'horizontal-line', 'ray', 'extended-line', 'horizontal-ray', 'info-line', 'cross-line', 'trend-angle', 'disjoint-channel', 'flat-channel', 'regression-channel', 'pitchfork', 'schiff-pitchfork', 'modified-schiff-pitchfork', 'inside-pitchfork',
+      'fibonacci-retracement', 'fibonacci-extension', 'fibonacci-time-zones', 'gann-fan', 'gann-box', 'fibonacci-speed-fan', 'fibonacci-channel', 'fibonacci-circle', 'fibonacci-time-extension', 'fibonacci-wedge',
+      'elliott-impulse', 'elliott-corrective', 'elliott-triangle', 'elliott-double-combo', 'elliott-triple-combo', 'abcd-pattern', 'xabcd-pattern', 'cypher-pattern', 'head-and-shoulders', 'three-drives', 'triangle-pattern',
+      'long-position', 'short-position', 'price-range', 'date-range', 'date-price-range', 'sigma-tape', 'forecast', 'bars-pattern', 'ghost-feed',
+      'anchored-vwap', 'smart-level', 'volume-xray',
+      'rectangle', 'rotated-rectangle', 'ellipse', 'circle', 'triangle', 'arc', 'curve', 'polyline', 'arrow-line', 'brush',
+      'price-label', 'arrow-marker-up', 'arrow-marker-down',
+    ],
+    onToolChange: (tool) => {},  // a tool was armed, or went back to null after a drawing
+    onChange: () => {},          // the drawings changed: a good moment to save chart.exportDrawings()
+  },
+
+  // How the chart looks. A colour of null follows the theme; getDefaultStyles(theme) has every colour written out.
+  styles: {
+    grid: {
+      show: true,
+      horizontal: { show: true, color: null, style: 'dotted' },
+      vertical: { show: true, color: null, style: 'dotted' },
+    },
+    candle: {
+      type: 'candles',
+      bar: {
+        compareRule: 'current_open',  // or 'previous_close'
+        upColor: null,
+        downColor: null,
+        upBorderColor: null,          // null: the body's colour
+        downBorderColor: null,
+        upWickColor: null,
+        downWickColor: null,
+        showBody: true,
+        showBorder: true,
+        showWick: true,
+        thin: true,                   // 1 px OHLC bars
+      },
+      area: {                         // Line, Area and Step charts
+        lineSize: 2,
+        lineColor: null,
+        backgroundColor: [{ offset: 0, color: null }, { offset: 1, color: null }],
+      },
+      priceMark: {
+        show: true,
+        high: { show: false },
+        low: { show: false },
+        highLowLines: false,
+        last: {
+          show: true,
+          line: { show: true, style: 'dotted', size: 1, color: null },
+          text: { show: true },
+          countdown: false,           // the time left in the current bar
+        },
+      },
+    },
+    indicator: { lastValueMark: { show: true } },
+    xAxis: { tickText: { color: null, size: 11 }, axisLine: { color: null } },
+    yAxis: { tickText: { color: null, size: 11 }, axisLine: { color: null } },
+    separator: { color: null },
+    crosshair: {
+      horizontal: { line: { style: 'dashed', size: 1, color: null } },
+      vertical: { line: { style: 'dashed', size: 1, color: null } },
+    },
+    background: { color: null, gradientTo: null },
+    watermark: {
+      show: false,
+      text: '',
+      symbol: true,
+      period: true,
+      color: null,
+      opacity: 0.12,
+      size: 'medium',      // 'small', 'medium' or 'large'
+      position: 'center',  // 'center', 'top-left', 'top-right', 'bottom-left' or 'bottom-right'
+    },
+    margins: { top: 7, bottom: 7, right: 4 },
+    timezone: 'Etc/UTC',   // or 'local', or an IANA zone such as 'Europe/London'
+    dateFormat: "dd MMM 'yy",
+    hour12: false,
+  },
 })
 window.chart = chart
 const params = new URLSearchParams(location.search)

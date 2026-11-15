@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>candl-charts load time</title>
+    <link rel="icon" href="data:," />
+    <style>html, body { margin: 0; height: 100% } #chart { position: absolute; inset: 0 }</style>
+    <script type="importmap">{ "imports": { "candl-charts": "/dist/candl-charts.js" } }</script>
+  </head>
+  <body>
+    <div id="chart"></div>
+    <script type="module">
+      // ?indicators: VOL, MA and RSI; ?drawings: the drawing sidebar. window.timings says when each step was done.
+      const query = new URLSearchParams(location.search)
+      const withIndicators = query.has('indicators')
+      const withDrawings = query.has('drawings')
+      const timings = { start: performance.now() }
+      const lib = await import('candl-charts')
+      timings.libraryLoaded = performance.now()
+      const bars = []
+      let price = 100
+      for (let i = 0; i < 2000; i++) {
+        const open = price
+        price += Math.sin(i / 17) * 0.6
+        bars.push({ timestamp: Date.UTC(2026, 0, 1) + i * 60_000, open, high: Math.max(open, price) + 0.4, low: Math.min(open, price) - 0.4, close: price, volume: 100 + (i % 50) })
+      }
+      const chart = lib.init('chart', withDrawings ? { drawings: { toolbar: true } } : {})
+      chart.setSymbol({ ticker: 'T' })
+      chart.setPeriod({ span: 1, type: 'minute' })
+      chart.setDataLoader({ getBars: ({ callback }) => callback(bars) })
+      if (withIndicators) {
+        chart.createIndicator('VOL')
+        chart.createIndicator('MA', { params: { period: 20 } })
+        chart.createIndicator('RSI')
+      }
+      const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+      await frame()
+      await frame()
+      timings.chartDrawn = performance.now()
+      const rows = () => chart['indicators']?.legendRows?.() ?? []
+      const ready = () => (!withIndicators || (rows().length >= 3 && rows().every((row) => /\d/.test(row.values))))
+        && (!withDrawings || document.querySelector('.candl-toolbar') !== null)
+      while (!ready()) await frame()
+      timings.featuresReady = performance.now()
+      window.timings = timings
+    </script>
+  </body>
+</html>

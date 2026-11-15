@@ -551,4 +551,9 @@ npm run build      # dist/: ES module (with its chunks), UMD and type definition
                    # drawing tools or indicator scripts end up in what every page downloads.
                    # After it, demo/index.html also opens from any static server (e.g. Live Server)
 UPDATE_CATALOGUE=1 npx vitest run src/api/catalogue.test.ts   # after adding a drawing tool or built-in indicator
+npm run test:browser   # builds, then runs the browser tests (test/browser) in Chromium: the chart, dispose
+                       # leaving nothing behind, loading on first use, the demo, and frame rates
+npm run load-times     # what a page downloads and how long it takes to show a chart, plain and with
+                       # indicators and drawings, unthrottled and on a slow connection
+npm run soak           # memory over 5 minutes of live updates (SOAK_MINUTES to change)
 ```

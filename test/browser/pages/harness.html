@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>candl-charts browser tests</title>
+    <link rel="icon" href="data:," />
+    <style>html, body { margin: 0; height: 100% } #chart, #a, #b { position: absolute; top: 0; bottom: 0 } #chart { left: 0; right: 0 } #a { left: 0; width: 50% } #b { left: 50%; right: 0 }</style>
+    <script type="importmap">{ "imports": { "candl-charts": "/dist/candl-charts.js" } }</script>
+  </head>
+  <body>
+    <script>
+      // ?two: two charts side by side (#a and #b); otherwise one (#chart).
+      document.body.innerHTML = new URLSearchParams(location.search).has('two') ? '<div id="a"></div><div id="b"></div>' : '<div id="chart"></div>'
+    </script>
+    <script type="module">
+      import * as lib from 'candl-charts'
+      window.lib = lib
+      const MINUTE = 60_000
+      /** `count` one-minute bars from 1 Jan 2026, a gentle wave with some noise. */
+      window.makeBars = (count, start = Date.UTC(2026, 0, 1)) => {
+        const bars = []
+        let price = 100
+        for (let i = 0; i < count; i++) {
+          const open = price
+          price = Math.max(1, price + Math.sin(i / 17) * 0.6 + (Math.random() - 0.5))
+          bars.push({ timestamp: start + i * MINUTE, open, high: Math.max(open, price) + 0.4, low: Math.min(open, price) - 0.4, close: price, volume: 100 + (i % 50) })
+        }
+        return bars
+      }
+      /**
+       * A chart in `id` with `count` bars and a live feed: window.push(bar) sends a live bar.
+       * window.events counts the drawing callbacks and unsubscribes.
+       */
+      window.makeChart = (id, { count = 500, options = {}, ticker = 'TEST', bars } = {}) => {
+        window.events = { onChange: 0, onToolChange: 0, unsubscribed: 0 }
+        const data = bars ?? window.makeBars(count)
+        window.loaded = data
+        const drawings = options.drawings ? { ...options.drawings, onChange: () => window.events.onChange++, onToolChange: () => window.events.onToolChange++ } : undefined
+        const chart = lib.init(id, { ...options, ...(drawings ? { drawings } : {}) })
+        chart.setSymbol({ ticker, pricePrecision: 2 })
+        chart.setPeriod({ span: 1, type: 'minute' })
+        chart.setDataLoader({
+          getBars: ({ callback }) => callback(data, false),
+          subscribeBar: ({ callback }) => { window.push = callback },
+          unsubscribeBar: () => { window.events.unsubscribed++ },
+        })
+        window.chart = chart
+        return chart
+      }
+      window.ready = true
+    </script>
+  </body>
+</html>

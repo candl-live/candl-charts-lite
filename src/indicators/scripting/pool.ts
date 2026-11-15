@@ -194,6 +194,18 @@ export class ScriptPool {
     this.queue = kept
   }
 
+  /** Stops every worker. Queued and running jobs reject with CancelledError; nothing can run on the pool after. */
+  shutdown(): void {
+    const jobs: Job[] = [...this.queue]
+    this.queue = []
+    for (const slot of this.slots.splice(0)) {
+      if (slot.job) jobs.push(slot.job)
+      this.release(slot)
+      slot.worker.terminate()
+    }
+    for (const job of jobs) job.reject(new CancelledError())
+  }
+
   /** Frees a dataset's columns in every worker (a pane went away). */
   drop(dataset: ScriptDataset): void {
     for (const slot of this.slots) {
@@ -363,6 +375,22 @@ export class ScriptPool {
 }
 
 let shared: ScriptPool | null | undefined
+/** How many indicator layers (one a chart) hold the pool. */
+let users = 0
+
+/** The page-wide pool for one more user; pair it with releaseScriptPool when that user goes. */
+export function retainScriptPool(): ScriptPool | null {
+  users += 1
+  return getScriptPool()
+}
+
+/** One user is done with the pool. When the last one is, its workers stop; the next user starts a new pool. */
+export function releaseScriptPool(): void {
+  users = Math.max(0, users - 1)
+  if (users > 0 || !shared) return
+  shared.shutdown()
+  shared = undefined
+}
 
 /** The page-wide pool, or null where Web Workers don't exist (tests, old browsers). */
 export function getScriptPool(): ScriptPool | null {

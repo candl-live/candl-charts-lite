@@ -9,7 +9,7 @@
  * re-read what they need.
  */
 import { declareScript, hashSource, type ScriptDeclaration } from './engine'
-import { getScriptPool } from './pool'
+import { CancelledError, getScriptPool } from './pool'
 
 export type DeclarationResult = { ok: true; declaration: ScriptDeclaration } | { ok: false; error: string }
 type Declarer = (source: string, hash: string) => Promise<ScriptDeclaration>
@@ -62,7 +62,14 @@ export function declarationFor(source: string, hash = hashSource(source)): Decla
     const started = generation
     declarer(source, hash).then(
       (declaration) => settle(hash, { ok: true, declaration }, started),
-      (error: unknown) => settle(hash, { ok: false, error: error instanceof Error ? error.message : String(error) }, started),
+      (error: unknown) => {
+        // The pool stopped (its last chart went): not an answer about the script; ask again next time.
+        if (error instanceof CancelledError) {
+          pending.delete(hash)
+          return
+        }
+        settle(hash, { ok: false, error: error instanceof Error ? error.message : String(error) }, started)
+      },
     )
   }
   return null

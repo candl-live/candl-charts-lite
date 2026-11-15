@@ -14,7 +14,7 @@ import {
 import { getIndicator, onIndicatorDefinitionsChange } from './index'
 import { effectivePlacement, indicatorLabel, isOnInterval, paneSideOf, type ComputedIndicator, type IndicatorInstance } from './runtime'
 import { COLLAPSED_PANE_HEIGHT, MIN_PANE_HEIGHT, dividersOf, layoutPanes, resizeAt, sequenceOf, type PaneLayout } from '../panes/pane-layout'
-import { CancelledError, ScriptDataset, getScriptPool, type RunContext } from './scripting/pool'
+import { CancelledError, ScriptDataset, releaseScriptPool, retainScriptPool, type RunContext } from './scripting/pool'
 import type { ScriptRequestHost } from './request-host'
 import { ScriptError } from './scripting/script-error'
 import { orderFillsCondition } from './scripting/order-fills'
@@ -106,7 +106,8 @@ export class IndicatorLayer implements Layer {
   /** A press on a plot: becomes a drag once it moves, which can carry the
    *  indicator between the price chart and a pane of its own. */
   private drag: { uid: string; startX: number; startY: number; y: number; active: boolean } | null = null
-  private readonly pool = getScriptPool()
+  private readonly pool = retainScriptPool()
+  private poolReleased = false
   private readonly dataset = new ScriptDataset()
   /** Where request() gets the other markets and time frames a script asks for. */
   private requestHost: ScriptRequestHost | null = null
@@ -239,6 +240,10 @@ export class IndicatorLayer implements Layer {
     this.offDefinitions()
     this.pool?.cancel(this)
     this.pool?.drop(this.dataset)
+    if (!this.poolReleased) {
+      this.poolReleased = true
+      releaseScriptPool()
+    }
     this.customScripts.clear()
     this.customPreview = null
     this.customGeneration += 1

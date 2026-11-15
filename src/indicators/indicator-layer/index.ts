@@ -1,27 +1,27 @@
-import type { Candle } from '../core/types'
-import { drawGridRows } from '../chart/grid'
-import { PriceScale, formatPaneValue, formatPrice, paneAxisFormatter } from '../chart/scales'
-import { contrastRatio, ensureContrast } from '../chart/contrast'
-import { DEFAULT_CHART_SETTINGS, scaleFont, type ChartSettings } from '../chart/themes'
-import type { Layer, PaneScaleHandle, PriceExtents, SurfaceFrame } from '../surface/types'
-import type { IntervalVisibility } from '../chart/interval-visibility'
+import type { Candle } from '../../core/types'
+import { drawGridRows } from '../../chart/grid'
+import { PriceScale, formatPaneValue, formatPrice, paneAxisFormatter } from '../../chart/scales'
+import { contrastRatio, ensureContrast } from '../../chart/contrast'
+import { DEFAULT_CHART_SETTINGS, scaleFont, type ChartSettings } from '../../chart/themes'
+import type { Layer, PaneScaleHandle, PriceExtents, SurfaceFrame } from '../../surface/types'
+import type { IntervalVisibility } from '../../chart/interval-visibility'
 import {
   customIndicatorDefinition,
   customScriptId,
   type CustomIndicatorScript,
   type CustomIndicatorStatus,
-} from './custom'
-import { getIndicator, onIndicatorDefinitionsChange } from './index'
-import { effectivePlacement, indicatorLabel, isOnInterval, paneSideOf, type ComputedIndicator, type IndicatorInstance } from './runtime'
-import { COLLAPSED_PANE_HEIGHT, MIN_PANE_HEIGHT, dividersOf, layoutPanes, resizeAt, sequenceOf, type PaneLayout } from '../panes/pane-layout'
-import { CancelledError, ScriptDataset, releaseScriptPool, retainScriptPool, type RunContext } from './scripting/pool'
-import type { ScriptRequestHost } from './request-host'
-import { ScriptError } from './scripting/script-error'
-import { orderFillsCondition } from './scripting/order-fills'
-import { isColorsOnly, type IndicatorAlertCondition, type IndicatorDef, type IndicatorOutput, type IndicatorPlacement, type IndicatorResult, type IndicatorStrategy } from './types'
-import { drawShapes } from './shapes-render'
-import { applyStyles, opaque, type StyledParts, plotTitle } from './style'
-import { drawNameTag, drawOutlinedTag, rightmostBarOnScreen } from '../surface/layers/axis-tags'
+} from '../custom'
+import { getIndicator, onIndicatorDefinitionsChange } from '../index'
+import { effectivePlacement, indicatorLabel, isOnInterval, paneSideOf, type ComputedIndicator, type IndicatorInstance } from '../runtime'
+import { COLLAPSED_PANE_HEIGHT, MIN_PANE_HEIGHT, dividersOf, layoutPanes, resizeAt, sequenceOf, type PaneLayout } from '../../panes/pane-layout'
+import { CancelledError, ScriptDataset, releaseScriptPool, retainScriptPool, type RunContext } from '../scripting/pool'
+import type { ScriptRequestHost } from '../request-host'
+import { ScriptError } from '../scripting/script-error'
+import { orderFillsCondition } from '../scripting/order-fills'
+import { isColorsOnly, type IndicatorAlertCondition, type IndicatorDef, type IndicatorOutput, type IndicatorPlacement, type IndicatorResult, type IndicatorStrategy } from '../types'
+import { drawShapes } from '../shapes-render'
+import { applyStyles, opaque, type StyledParts, plotTitle } from '../style'
+import { drawNameTag, drawOutlinedTag, rightmostBarOnScreen } from '../../surface/layers/axis-tags'
 
 const PREVIEW_UID = '__custom-preview__'
 /** How far past the last candle a forward-shifted plot can reach (validate.ts caps offsets at this). */
@@ -944,7 +944,7 @@ export class IndicatorLayer implements Layer {
       if (error instanceof CancelledError) return
       // A script that doesn't parse never ran, so nothing says where its mistake is: it's parsed here to find the place.
       if (error instanceof ScriptError && error.kind === 'SyntaxError' && error.line === undefined) {
-        void import('./scripting/syntax-locate').then(({ locateSyntaxError }) => locateSyntaxError(source)).then(
+        void import('../scripting/syntax-locate').then(({ locateSyntaxError }) => locateSyntaxError(source)).then(
           (position) => failed(error.at(position)),
           () => failed(error),
         )

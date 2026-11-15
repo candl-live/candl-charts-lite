@@ -9,6 +9,7 @@ test.describe('loading on first use', () => {
     const watch = await openHarness(page)
     await page.evaluate(() => window.makeChart('chart'))
     await page.waitForTimeout(800)
+    expect(await page.evaluate(() => document.querySelector('#chart canvas')!.getBoundingClientRect().left)).toBe(0)
     expect(watch.chunks().filter((chunk) => chunk !== 'index')).toEqual([])
     expect(watch.errors).toEqual([])
   })
@@ -52,6 +53,8 @@ test.describe('loading on first use', () => {
       return { armed, before, after: chart.getDrawingTool(), sidebar: document.querySelector('.candl-toolbar') !== null }
     })
     expect(result).toEqual({ armed: true, before: 'trend-line', after: 'trend-line', sidebar: true })
+    // The chart sits right of the sidebar; without the option it starts at the edge (next test).
+    expect(await page.evaluate(() => document.querySelector('#chart canvas')!.getBoundingClientRect().left)).toBe(46)
     // The drawing layer draws its first frame, then takes clicks.
     await page.waitForTimeout(300)
     await page.mouse.click(400, 300)
@@ -110,15 +113,18 @@ test.describe('loading on first use', () => {
     expect(watch.errors).toEqual([])
   })
 
-  test('when the drawing tools fail to load, a warning says so and the chart keeps working', async ({ page }) => {
+  test('when the drawing tools fail to load, a warning says so, the chart keeps working and leaves no gap for the sidebar', async ({ page }) => {
     await page.route(/drawing-feature/, (route) => route.abort())
     const watch = await openHarness(page)
     const result = await page.evaluate(async () => {
       const chart = window.makeChart('chart', { options: { drawings: { toolbar: true } } })
       await chart.ready()
-      return { bars: chart.getDataList().length, drawings: chart.getDrawings().length }
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      const canvas = document.querySelector('#chart canvas')!.getBoundingClientRect()
+      return { bars: chart.getDataList().length, drawings: chart.getDrawings().length, chartLeft: canvas.left, chartWidth: canvas.width }
     })
-    expect(result).toEqual({ bars: 500, drawings: 0 })
+    // No sidebar came, so the chart fills the room it had kept for it.
+    expect(result).toEqual({ bars: 500, drawings: 0, chartLeft: 0, chartWidth: 1200 })
     expect(watch.warnings.some((warning) => warning.includes('the drawing tools failed to load'))).toBe(true)
   })
 })

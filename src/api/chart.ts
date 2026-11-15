@@ -725,6 +725,8 @@ export class Chart {
       (feature) => this.attachDrawings(feature),
       (error: unknown) => {
         console.warn('[candl-charts] the drawing tools failed to load', error)
+        // No sidebar came: the chart takes back the room it kept for it.
+        this.setSidebarRoom(false)
         // A later drawing call tries again.
         this.drawingsLoad = null
       },
@@ -765,6 +767,7 @@ export class Chart {
     const symbol = this.feed.getSymbol()
     if (symbol) drawings.setStorageScope(symbol.ticker)
     if (this.drawingOptions.toolbar) {
+      this.setSidebarRoom(true)
       this.toolbar = new DrawingToolbar(this.container, {
         tool: () => drawings.getTool(),
         setTool: (tool) => {
@@ -788,6 +791,15 @@ export class Chart {
     for (const change of this.drawingQueue.splice(0)) change(drawings)
     this.toolbar?.sync()
     surface.invalidate()
+  }
+
+  /** Room for the drawing sidebar down the chart's left edge: kept while it loads and shows, given back when there is none. */
+  private setSidebarRoom(on: boolean): void {
+    const left = `${on ? TOOLBAR_WIDTH : 0}px`
+    if (this.host.style.left === left) return
+    this.host.style.left = left
+    this.surface.resize()
+    this.controls.layout()
   }
 
   private loadIndicatorRuntime(): Promise<void> {

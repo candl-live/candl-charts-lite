@@ -425,7 +425,7 @@ chart.setControls({
 
 ```sh
 npm install
-npm run dev        # the demo page (demo/), served from the source
+npm run dev        # the demo page (demo/index.html + demo/main.js), served from the source
                    # it opens in your system's theme, or ?theme=dark / ?theme=light
                    # ?live: a made-up market on 1-minute bars, ticking every second
 npm test

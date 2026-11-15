@@ -1,3 +1,5 @@
+import { formatCompact, formatFullTime, formatPrice } from '../chart/scales'
+import type { Candle } from '../core/types'
 import type { IndicatorLayer } from '../indicators/indicator-layer'
 import type { ChartSurface } from '../surface/chart-surface'
 
@@ -36,6 +38,8 @@ export interface PaneButtonContext {
 export interface ControlsOptions {
   main?: ControlGroup<MainButton, MainButtonContext> | false
   pane?: ControlGroup<PaneButton, PaneButtonContext> | false
+  /** Holding the mouse on a bar (half a second, without moving) shows its open, high, low, close, change and volume in a card. Default: true. */
+  barDetails?: boolean
 }
 
 export const MAIN_BUTTONS: readonly MainButton[] = ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset']
@@ -76,8 +80,8 @@ const HOVER_HEIGHT = 120
 
 const STYLE_ID = 'candl-charts-controls'
 const STYLE = `
-.candl-controls { --cc-bg: #ffffff; --cc-fg: #1f2430; --cc-border: #d9dde6; --cc-hover: #eef0f4; --cc-ring: #5b8def; --cc-shadow: 0 6px 18px rgba(20, 24, 36, 0.16); }
-.candl-controls[data-theme="dark"] { --cc-bg: #1e2128; --cc-fg: #e6e8ee; --cc-border: #343944; --cc-hover: #2a2e37; --cc-ring: #7aa2ff; --cc-shadow: 0 6px 18px rgba(0, 0, 0, 0.32); }
+.candl-controls { --cc-bg: #ffffff; --cc-fg: #1f2430; --cc-hint: #6b7280; --cc-border: #d9dde6; --cc-hover: #eef0f4; --cc-ring: #5b8def; --cc-shadow: 0 6px 18px rgba(20, 24, 36, 0.16); }
+.candl-controls[data-theme="dark"] { --cc-bg: #1e2128; --cc-fg: #e6e8ee; --cc-hint: #9aa1ad; --cc-border: #343944; --cc-hover: #2a2e37; --cc-ring: #7aa2ff; --cc-shadow: 0 6px 18px rgba(0, 0, 0, 0.32); }
 .candl-controls { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
 .candl-nav, .candl-pane-buttons { position: absolute; display: flex; opacity: 0; pointer-events: none; transition: opacity 120ms; }
 .candl-nav { gap: 8px; transform: translateX(-50%); }
@@ -94,6 +98,15 @@ const STYLE = `
 .candl-pane-buttons.is-compact { gap: 4px; }
 .candl-pane-buttons.is-compact button { width: 24px; height: 24px; }
 .candl-pane-buttons.is-compact svg { width: 14px; height: 14px; }
+.candl-bar-details { position: absolute; z-index: 1; min-width: 190px; padding: 8px 10px 9px; border: 1px solid var(--cc-border); border-radius: 4px; background: var(--cc-bg); color: var(--cc-fg); box-shadow: var(--cc-shadow); font: 12px/18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+.candl-bar-details[hidden] { display: none; }
+.candl-bar-details-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--cc-border); }
+.candl-bar-details-title { font-weight: 600; }
+.candl-bar-details-time, .candl-bar-details dt { color: var(--cc-hint); }
+.candl-bar-details dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 16px; margin: 0; }
+.candl-bar-details dd { margin: 0; text-align: right; }
+.candl-bar-details dd.is-up { color: var(--cc-up); }
+.candl-bar-details dd.is-down { color: var(--cc-down); }
 @media (hover: none) { .candl-controls [data-show="hover"] { display: none; } }
 @media (prefers-reduced-motion: reduce) { .candl-nav, .candl-pane-buttons { transition: none; } }
 `
@@ -144,7 +157,16 @@ export interface ControlsHost {
   indicators: IndicatorLayer
   movePane(indicatorId: string, step: -1 | 1): void
   removeIndicator(indicatorId: string): void
+  /** For the bar-details card: the bars, the bar length, the card's title and the up and down colours. */
+  candles(): readonly Candle[]
+  intervalMs(): number
+  title(): string
+  barColors(): { up: string; down: string }
 }
+
+/** How long the mouse is held on a bar before its details show, and how far it may stray meanwhile. */
+const HOLD_MS = 500
+const HOLD_SLOP_PX = 5
 
 /** The hover buttons over a chart: the main chart's, and each indicator pane's. */
 export class ChartControls {
@@ -154,6 +176,12 @@ export class ChartControls {
   private main: Resolved<MainButton, MainButtonContext>
   private pane: Resolved<PaneButton, PaneButtonContext>
   private hoveredPane: string | null = null
+  private barDetailsOn: boolean
+  private readonly details: HTMLDivElement
+  private holdTimer = 0
+  private holdStart: { x: number; y: number; id: number } | null = null
+  /** Where the card was opened: moving away from there closes it. */
+  private detailsAt: { x: number; y: number } | null = null
   private paneKey = ''
   private readonly cleanups: Array<() => void> = []
 
@@ -170,7 +198,12 @@ export class ChartControls {
     this.nav.setAttribute('role', 'toolbar')
     this.nav.setAttribute('aria-label', 'Chart view')
     this.panes = document.createElement('div')
-    this.root.append(this.panes, this.nav)
+    this.details = document.createElement('div')
+    this.details.className = 'candl-bar-details'
+    this.details.setAttribute('role', 'status')
+    this.details.hidden = true
+    this.barDetailsOn = options.barDetails !== false
+    this.root.append(this.panes, this.nav, this.details)
     container.appendChild(this.root)
     this.setTheme(theme)
     this.renderNav()
@@ -183,6 +216,19 @@ export class ChartControls {
     listen(container, 'pointerleave', () => {
       this.nav.classList.toggle('is-shown', this.main.show === 'always')
       this.showPane(null)
+      this.cancelHold()
+      this.hideDetails()
+    })
+    // Holding the mouse on a bar: its details in a card.
+    listen(container, 'pointerdown', (event) => this.onHoldStart(event))
+    listen(container, 'pointermove', (event) => {
+      if (this.holdStart && event.pointerId === this.holdStart.id && Math.hypot(event.clientX - this.holdStart.x, event.clientY - this.holdStart.y) > HOLD_SLOP_PX) this.cancelHold()
+      if (this.detailsAt && Math.hypot(event.clientX - this.detailsAt.x, event.clientY - this.detailsAt.y) > HOLD_SLOP_PX) this.hideDetails()
+    })
+    for (const type of ['pointerup', 'pointercancel'] as const) listen(container, type, () => this.cancelHold())
+    listen(container, 'wheel', () => {
+      this.cancelHold()
+      this.hideDetails()
     })
     // A press on a button is the button's, not the start of a chart drag.
     listen(this.root, 'pointerdown', (event) => event.stopPropagation())
@@ -192,6 +238,10 @@ export class ChartControls {
   }
 
   setOptions(options: ControlsOptions): void {
+    if (options.barDetails !== undefined) {
+      this.barDetailsOn = options.barDetails !== false
+      if (!this.barDetailsOn) this.hideDetails()
+    }
     if (options.main !== undefined) this.main = resolveGroup(options.main, MAIN_BUTTONS, 'main')
     if (options.pane !== undefined) this.pane = resolveGroup(options.pane, PANE_BUTTONS, 'pane')
     this.renderNav()
@@ -212,6 +262,7 @@ export class ChartControls {
   }
 
   destroy(): void {
+    this.cancelHold()
     for (const cleanup of this.cleanups.splice(0)) cleanup()
     this.root.remove()
   }
@@ -347,6 +398,87 @@ export class ChartControls {
     }
     this.paneKey = ''
     this.renderPanes()
+  }
+
+  private onHoldStart(event: PointerEvent): void {
+    this.cancelHold()
+    this.hideDetails()
+    // The mouse (or a pen), the main button, on the chart itself: not on a button, not on a scale.
+    if (!this.barDetailsOn || event.pointerType === 'touch' || event.button !== 0) return
+    if ((event.target as Element | null)?.closest?.('.candl-controls')) return
+    const canvas = this.host.container.querySelector('canvas')
+    if (!canvas) return
+    const rect = canvas.getBoundingClientRect()
+    if (this.host.surface.axisRegionAt(event.clientX - rect.left, event.clientY - rect.top) !== null) return
+    this.holdStart = { x: event.clientX, y: event.clientY, id: event.pointerId }
+    this.holdTimer = window.setTimeout(() => {
+      const start = this.holdStart
+      this.holdStart = null
+      if (start) this.showDetails(start.x, start.y)
+    }, HOLD_MS)
+  }
+
+  private cancelHold(): void {
+    window.clearTimeout(this.holdTimer)
+    this.holdStart = null
+  }
+
+  private hideDetails(): void {
+    this.detailsAt = null
+    if (!this.details.hidden) this.details.hidden = true
+  }
+
+  /** The card for the bar (or volume bar) under the pointer, beside it and inside the chart. */
+  private showDetails(clientX: number, clientY: number): void {
+    const { container, surface, indicators } = this.host
+    const canvas = container.querySelector('canvas')
+    if (!canvas) return
+    const rect = canvas.getBoundingClientRect()
+    const target = indicators.barAt(clientX - rect.left, clientY - rect.top)
+    const bars = this.host.candles()
+    const bar = target ? bars[target.index] : undefined
+    if (!target || !bar) return
+    const previous = target.index > 0 ? bars[target.index - 1] : undefined
+    const precision = surface.getPrecision()
+    const price = (value: number): string => formatPrice(value, precision)
+    const signed = (value: number, text: string): string => (value > 0 ? `+${text}` : text)
+    const percent = (value: number, base: number): string => (base !== 0 ? `${signed(value, ((value / Math.abs(base)) * 100).toFixed(2))}%` : '—')
+    const up = bar.close >= bar.open
+    const rows: Array<[string, string, ('up' | 'down')?]> = []
+    if (target.volume) {
+      rows.push(['Volume', bar.volume.toLocaleString(undefined, { maximumFractionDigits: 8 }), up ? 'up' : 'down'])
+      if (Math.abs(bar.volume) >= 1000) rows.push(['Compact', formatCompact(bar.volume)])
+      if (previous) {
+        const change = bar.volume - previous.volume
+        rows.push(['vs previous', previous.volume > 0 ? percent(change, previous.volume) : '—', change >= 0 ? 'up' : 'down'])
+      }
+      rows.push(['Bar', up ? 'Up (close ≥ open)' : 'Down (close < open)', up ? 'up' : 'down'])
+    } else {
+      rows.push(['Open', price(bar.open)], ['High', price(bar.high)], ['Low', price(bar.low)], ['Close', price(bar.close), up ? 'up' : 'down'])
+      const base = previous?.close ?? bar.open
+      const change = bar.close - base
+      rows.push([previous ? 'Change' : 'Change (from open)', `${signed(change, price(change))} (${percent(change, base)})`, change >= 0 ? 'up' : 'down'])
+      rows.push(['Range', `${price(bar.high - bar.low)} (${percent(bar.high - bar.low, bar.low)})`.replace('(+', '(')])
+      rows.push(['Volume', formatCompact(bar.volume)])
+    }
+    const time = formatFullTime(bar.time, this.host.intervalMs(), surface.timeStyle())
+    const title = target.volume ? 'Volume' : this.host.title()
+    this.details.innerHTML = `<div class="candl-bar-details-head"><span class="candl-bar-details-title">${escapeHtml(title)}</span><span class="candl-bar-details-time">${escapeHtml(time)}</span></div>`
+      + `<dl>${rows.map(([name, value, tone]) => `<dt>${escapeHtml(name)}</dt><dd${tone ? ` class="is-${tone}"` : ''}>${escapeHtml(value)}</dd>`).join('')}</dl>`
+    const colors = this.host.barColors()
+    this.details.style.setProperty('--cc-up', colors.up)
+    this.details.style.setProperty('--cc-down', colors.down)
+    this.details.hidden = false
+    // Beside the pointer, kept inside the chart.
+    const box = container.getBoundingClientRect()
+    const card = this.details.getBoundingClientRect()
+    let left = clientX - box.left + 16
+    let top = clientY - box.top + 16
+    if (left + card.width > box.width - surface.priceAxisWidth() - 4) left = clientX - box.left - card.width - 16
+    if (top + card.height > box.height - surface.timeAxisHeight() - 4) top = clientY - box.top - card.height - 16
+    this.details.style.left = `${Math.max(4, left)}px`
+    this.details.style.top = `${Math.max(4, top)}px`
+    this.detailsAt = { x: clientX, y: clientY }
   }
 
   private run(action: () => void): void {

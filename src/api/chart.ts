@@ -12,7 +12,7 @@ import { Feed } from './feed'
 import { defineCustomIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
 import { periodMs } from './period'
 import { applyStyles, initialSettings, REBINNED_TYPES, stylesOf, type ChartStyles, type ChartStylesInput, type ChartType } from './styles'
-import type { ChartSettings } from '../chart/themes'
+import { resolvedColors, type ChartSettings } from '../chart/themes'
 import type { ChartType as EngineChartType } from '../chart/chart-types'
 import type { ChartOptions, ChartTheme, DataLoader, BarData, Period, SymbolInfo } from './types'
 
@@ -105,6 +105,19 @@ export class Chart {
       indicators,
       movePane: (id, step) => this.movePane(id, step),
       removeIndicator: (id) => void this.removeIndicator(id),
+      candles: () => candles.data,
+      intervalMs: () => {
+        const period = this.feed.getPeriod()
+        return (period ? periodMs(period) : null) ?? 60_000
+      },
+      title: () => {
+        const symbol = this.feed.getSymbol()
+        return (typeof symbol?.name === 'string' && symbol.name) || symbol?.ticker || ''
+      },
+      barColors: () => {
+        const colors = resolvedColors(this.theme, this.settings)
+        return { up: colors.up, down: colors.down }
+      },
     }, options.controls, this.theme)
     const placeControls = (): void => this.controls.layout()
     indicators.onLegendLayoutChange(placeControls)

@@ -273,6 +273,7 @@ chart.setControls({
 - Built-in main buttons: `zoomOut`, `zoomIn`, `scrollLeft`, `scrollRight`, `reset`. Built-in pane buttons: `moveUp`, `moveDown`, `remove`, `collapse`, `maximize`.
 - A button of your own is `{ icon, title, onClick }`. `icon` is SVG markup drawn in the buttons' colour (`currentColor`) and inserted as it is, so only pass markup you wrote. `onClick` gets `{ chart }` on the main bar and `{ chart, indicatorId }` on a pane.
 - In `setControls`, a group you leave out stays as it was. Touch screens don't show hover buttons; `'always'` ones still show.
+- Holding the mouse on a bar for half a second (without moving) shows its details in a card beside the pointer: open, high, low, close, change, range and volume, or on a volume bar its volume and change from the bar before. Moving away, clicking or scrolling closes it. `controls: { barDetails: false }` (or `setControls({ barDetails: false })`) turns it off.
 
 ## Built-in indicators
 

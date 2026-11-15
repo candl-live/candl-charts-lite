@@ -169,7 +169,7 @@ Everything the chart can be told is in [Configuration](docs/configuration.md).
 
 ## Running the demo
 
-The demo (`demo/index.html` and `demo/main.js`) shows a chart with every option written out, four indicators and the drawing sidebar.
+The demo (`demo/index.html` and `demo/main.js`) shows a chart with every option written out and four indicators. Set `drawings.toolbar` to `true` in `demo/main.js` to show the drawing sidebar.
 
 **From the source** (changes show at once):
 
@@ -196,6 +196,8 @@ Then serve the `candl-charts` folder itself, not `demo/`, because the demo loads
 |---|---|
 | `?theme=dark` or `?theme=light` | Sets the theme; without it the demo follows your system |
 | `?live` | A made-up market on 1-minute bars that ticks every second, in place of the sample data |
+
+**As a folder to host anywhere:** `npm run demo:site` builds the package and writes `demo-site/`, the demo with the library beside it, ready for any static host.
 
 The sample data is `demo/sample-ohlcv.json`. In the browser console, `chart` is the demo's chart, so you can try calls such as `chart.createIndicator('MACD')`.
 

@@ -27,7 +27,8 @@
     "test": "vitest run",
     "test:browser": "npm run build && playwright test",
     "load-times": "npm run build && node test/browser/load-times.mjs",
-    "soak": "npm run build && node test/browser/soak.mjs"
+    "soak": "npm run build && node test/browser/soak.mjs",
+    "demo:site": "npm run build && node scripts/build-demo-site.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",

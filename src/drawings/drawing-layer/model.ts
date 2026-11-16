@@ -18,6 +18,15 @@ export const TOUCH_HANDLE_HIT_RADIUS = 22
 
 export const HISTORY_LIMIT = 100
 
+/** How long (ms) a change waits before it is written to storage: a held slider or arrow key writes once. */
+export const SAVE_DELAY_MS = 250
+
+/** The most drawings one instrument's saved set is read with; the rest are left out. */
+export const MAX_DRAWINGS = 5000
+
+/** The longest saved set (characters of JSON) that is read at all. */
+export const MAX_DRAWINGS_JSON = 16_000_000
+
 /** Screen travel (px) between the points a 'stroke' placement (the brush) keeps. */
 export const STROKE_MIN_STEP = 3
 
@@ -33,6 +42,8 @@ export interface DragState {
   original: Drawing
   /** Present when a multi-selection is body-dragged: id → pre-drag clone. */
   group?: Map<string, Drawing>
+  /** Whether the drag has changed anything yet: a press that never moves is a click. */
+  moved?: boolean
   /** A ⌘-drag's copies: the drawings as they were before the copies
    *  were made. Esc puts this back; letting go keeps the copies as one step. */
   clone?: DrawingHistoryState
@@ -53,7 +64,7 @@ export interface DrawingHistoryState {
   drawings: Drawing[]
   selectedId: string | null
   extraSelectedIds?: string[]
-  /** Its place among all undo steps (src/ui/history-order.ts): when it was
+  /** Its place among all undo steps (core/history-order.ts): when it was
    *  made, or for one waiting to be redone, when it was taken back. */
   step?: number
 }
@@ -74,6 +85,12 @@ export interface SettingsSession {
  *  next save from a stale window wrote deleted drawings back. */
 export interface DrawingBook {
   drawings: Drawing[]
+  /** Counts every change to the drawings: what was painted for an older count is out of date. */
+  version: number
+  /** The drawings as the last undo snapshot copied them, by id (see historySnapshot). */
+  snapshotCache: Map<string, { json: string; copy: Drawing }>
+  /** A write to storage waiting to be made (see persist). */
+  saveTimer: ReturnType<typeof setTimeout> | null
   undoStack: DrawingHistoryState[]
   redoStack: DrawingHistoryState[]
   lastHistoryMergeKey: string | null
@@ -92,6 +109,8 @@ export interface DrawingLayerOptions {
   onSelectionChange?: (drawing: Drawing | null) => void
   onToolAutoReset?: () => void
   onDrawingsChange?: (count: number) => void
+  /** The drawings could not be written to storage (full, or blocked): they stay usable in this session only. */
+  onStorageFailure?: (error: unknown) => void
   /** Shows a ⊕ beside the crosshair's price tag; a click on it adds an alert at that price. */
   onAddAlert?: (price: number) => void
   /** The indicator pane under canvas y, if any: its bounds and the value at y

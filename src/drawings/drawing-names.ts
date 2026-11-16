@@ -78,3 +78,23 @@ export function copyName(drawing: Pick<Drawing, 'kind' | 'name'>, drawings: read
   if (own && !isAutoName(drawing)) return own
   return nextDrawingName(drawings, drawing.kind)
 }
+
+/**
+ * copyName for many copies landing on `drawings` at once: each tool's highest
+ * number there is found once and counted on from, so naming n copies among m
+ * drawings reads the m once, not n times.
+ */
+export function copyNamer(drawings: readonly Pick<Drawing, 'kind' | 'name'>[]): (drawing: Pick<Drawing, 'kind' | 'name'>) => string {
+  const highest = new Map<DrawingKind, number>()
+  for (const drawing of drawings) {
+    const number = autoNumber(drawing.name, drawing.kind)
+    if (number !== null && number > (highest.get(drawing.kind) ?? 0)) highest.set(drawing.kind, number)
+  }
+  return (drawing) => {
+    const own = drawing.name?.trim()
+    if (own && !isAutoName(drawing)) return own
+    const next = (highest.get(drawing.kind) ?? 0) + 1
+    highest.set(drawing.kind, next)
+    return `${toolLabel(drawing.kind)} ${next}`
+  }
+}

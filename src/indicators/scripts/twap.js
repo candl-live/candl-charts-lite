@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Time Weighted Average Price
 //@short     TWAP
 //@placement overlay
@@ -7,9 +7,9 @@
 // The standard "Time-weighted average price":
 // the running mean of the source (ohlc4 by default) since the start of the
 // current anchor period, restarting on the period's first bar
-// (timeframe.change(anchor)). The chart's first bar starts a period too.
-// The original's anchor is any timeframe; these are its common choices.
-// Periods follow UTC, as the original's do for 24h crypto markets: days start
+// (a change of the anchor's period). The chart's first bar starts a period too.
+// The anchor could be any timeframe; these are the common choices.
+// Periods follow UTC, as is usual for 24h crypto markets: days start
 // 00:00 UTC, weeks Monday 00:00, intraday periods count from midnight. An
 // anchor shorter than the chart's bars restarts on every bar.
 const anchor = input.select('anchor', 'Anchor Period', ['1 day', '1 week', '1 month', '1 hour', '2 hours', '4 hours', '12 hours', '3 months', '6 months', '12 months'], '1 day')

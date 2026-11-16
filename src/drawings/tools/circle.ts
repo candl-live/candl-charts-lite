@@ -14,7 +14,7 @@ import {
 } from './shapes-shared'
 import type { DrawingToolModule } from './types'
 
-/** Centre and radius on screen: round at any zoom, as the classic version drew it. */
+/** Centre and radius on screen: round at any zoom. */
 export function circleGeometry(drawing: CircleDrawing, frame: Parameters<DrawingToolModule['render']>[1]) {
   const centre = toXY(frame, drawing.a)
   const edge = toXY(frame, drawing.b)

@@ -15,7 +15,7 @@ const chart = init('chart', {
   controls: { priceAxis: { show: 'hover', buttons: ['auto', 'log'] } },
   drawings: { toolbar: true, magnet: 'weak' },
   styles: { candle: { type: 'candles' } },
-})
+})!
 ```
 
 Every option is optional. What you leave out keeps its default, and a key the chart doesn't know is named in a console warning.
@@ -142,6 +142,5 @@ How the chart looks. Every style, its values and the light and dark defaults are
 | `name` | The legend's title, in place of the ticker | the ticker |
 | `exchange` (or `market`) | After the period in the legend's title | none |
 | `pricePrecision` | Decimals on the price axis, the legend and the last-price tag | `2` |
-| `volumePrecision` | Decimals of the volume | `0` |
 
 Any other field you add is kept and handed back to your data loader.

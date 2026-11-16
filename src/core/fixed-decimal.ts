@@ -3,8 +3,8 @@
  *
  * Business values stay as integer units plus a decimal scale until the final
  * projection into the chart's numeric render model. This prevents values that
- * differ by one tick from being merged by IEEE-754 rounding and gives replay
- * detection a canonical, formatting-independent identity.
+ * differ by one tick from being merged by IEEE-754 rounding and gives a value
+ * a canonical, formatting-independent identity to be told apart by.
  */
 
 export const MAX_FIXED_DECIMAL_INPUT_LENGTH = 64

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SurfaceFrame } from '../../surface/types'
-import { DrawingLayer, isPersistedDrawing, normalizeDrawing, STROKE_MIN_STEP } from '../drawing-layer'
+import { DrawingLayer, isPersistedDrawing, normalizeDrawing, STROKE_MIN_STEP, flushDrawingWrites } from '../drawing-layer'
 import { TOOLBAR_GROUPS } from '../toolbar-groups'
 import type { BrushDrawing, DrawingKind, PolylineDrawing, RectangleDrawing } from '../types'
 import { isFilledDrawing } from '../types'
@@ -221,7 +221,9 @@ describe('shape fills', () => {
     expect(layer.getSelected()).toMatchObject({ background: true })
     layer.redo()
     const placed = layer.getSelected() as RectangleDrawing
-    const saved = JSON.parse([...storage.values()][0]) as unknown[]
+    flushDrawingWrites()
+    // The drawings' own entry (the tool's style is kept beside it).
+    const saved = JSON.parse([...storage].find(([key]) => key.startsWith('candl-charts-drawings:'))![1]) as unknown[]
     expect(saved).toHaveLength(1)
     expect(saved[0]).toMatchObject({ kind: 'rectangle', fillColor: '#00ff00', fillOpacity: 0.4, background: false })
     expect(isPersistedDrawing(saved[0])).toBe(true)

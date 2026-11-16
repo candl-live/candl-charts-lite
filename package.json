@@ -3,6 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "description": "Financial charts on canvas: init a chart, give it a data loader, and it draws.",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/candl-live/candl-charts.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "type": "module",
   "sideEffects": false,
   "main": "./dist/candl-charts.umd.cjs",
@@ -10,10 +17,16 @@
   "types": "./dist/types/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/types/index.d.ts",
-      "import": "./dist/candl-charts.js",
-      "require": "./dist/candl-charts.umd.cjs"
-    }
+      "import": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/candl-charts.js"
+      },
+      "require": {
+        "types": "./dist/types-cjs/index.d.cts",
+        "default": "./dist/candl-charts.umd.cjs"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -21,7 +34,7 @@
   ],
   "scripts": {
     "dev": "vite --config vite.demo.config.ts",
-    "build": "vite build && vite build -c vite.umd.config.ts && node scripts/check-entry.mjs && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build -c vite.umd.config.ts && node scripts/finish-dist.mjs && node scripts/check-entry.mjs && tsc -p tsconfig.build.json && node scripts/build-types.mjs",
     "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

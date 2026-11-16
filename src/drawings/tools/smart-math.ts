@@ -249,9 +249,17 @@ export function valueArea(rows: ArrayLike<number>, poc: number, percent: number)
  */
 export function averageTrueRange(candles: readonly Candle[], index: number, period = 14): number | null {
   if (index < period - 1 || index >= candles.length) return null
-  const upTo = candles.slice(0, index + 1)
-  return atr(upTo.map((candle) => candle.high), upTo.map((candle) => candle.low), upTo.map((candle) => candle.close), period)[index] ?? null
+  // Wilder's average forgets: a bar ATR_WARMUP periods back weighs under one
+  // part in 10^30 of the value, so the bars before it change nothing a
+  // number can show. Starting there keeps this about a thousand bars' work
+  // however long the history is.
+  const from = Math.max(0, index + 1 - period * ATR_WARMUP)
+  const upTo = candles.slice(from, index + 1)
+  return atr(upTo.map((candle) => candle.high), upTo.map((candle) => candle.low), upTo.map((candle) => candle.close), period)[index - from] ?? null
 }
+
+/** How many periods of bars before `index` the ATR is worked out from (see averageTrueRange). */
+export const ATR_WARMUP = 72
 
 /** Fewest n-bar moves the history must have for σ and a percentile to mean anything. */
 export const MIN_MOVES = 30

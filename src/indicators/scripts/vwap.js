@@ -1,21 +1,21 @@
-//@version   4
+//@version   5
 //@name      Volume Weighted Average Price
 //@short     VWAP
 //@placement overlay
 //@category  Volume
 //@needs     volume
 
-// The original's VWAP (the original v6, "Volume-weighted average price"):
+// The standard "Volume-weighted average price":
 //   vwap = Σ(src × volume) / Σ(volume), summed since the start of the current
 //   anchor period, which restarts the sums on its first bar (as ta.vwap does
 //   when its anchor is true). The chart's first bar always starts a period.
 //   The bands are vwap ± multiplier × basis, the basis being the volume-
 //   weighted standard deviation sqrt(Σ(v·src²)/Σv − vwap²) in "Standard
 //   Deviation" mode, or 1% of vwap in "Percentage" mode.
-// Periods follow UTC, as the original's do for 24h crypto markets: Session is
+// Periods follow UTC, as is usual for 24h crypto markets: Session is
 // the day, Week starts Monday 00:00. Earnings, Dividends and Splits need
 // corporate-event data no crypto feed has, so they never restart the sums.
-// As in the original, only the anchor period shows in the legend.
+// Only the anchor period shows in the legend.
 const hideOnDWM = input.bool('hideOnDWM', 'Hide VWAP on 1D or Above', false, { legend: false })
 const anchor = input.select('anchor', 'Anchor Period', ['Session', 'Week', 'Month', 'Quarter', 'Year', 'Decade', 'Century', 'Earnings', 'Dividends', 'Splits'], 'Session')
 const src = input.source('source', 'Source', 'hlc3')
@@ -37,7 +37,7 @@ for (let i = 1; i < Math.min(bar_count, 200); i++) {
   if (gap > 0 && gap < barMs) barMs = gap
 }
 
-// timeframe.change(...): the first bar of a new day / week / month / … (UTC).
+// A change of period: the first bar of a new day / week / month / … (UTC).
 const periodOf = (t) => {
   const d = new Date(t)
   const year = d.getUTCFullYear()
@@ -66,7 +66,7 @@ if (!hidden) {
   let sumSrcSrcVol = 0
   for (let i = 0; i < bar_count; i++) {
     const p = periodOf(time[i])
-    // A new period, or the chart's first bar (the original: na(src[1]) starts one too,
+    // A new period, or the chart's first bar (na(src[1]) starts one too,
     // except for the event anchors, which only reset on their own events).
     const isNewPeriod = period === null || (p !== period && anchor !== 'Earnings' && anchor !== 'Dividends' && anchor !== 'Splits')
     period = p

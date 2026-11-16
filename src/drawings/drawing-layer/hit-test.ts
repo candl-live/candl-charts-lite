@@ -7,6 +7,7 @@ import type { ToolHandle } from '../tools/types'
 import type { DrawingLayer } from './index'
 import type { HandleHit } from './model'
 import { inMain } from './drawing-utils'
+import { mayShow, shownTimes } from './render'
 
 /** The drawing at canvas (x, y), if any, locked or not (a right-click picks it). */
 export function drawingAt(layer: DrawingLayer, x: number, canvasY: number): string | null {
@@ -126,9 +127,9 @@ export function hitDrawing(layer: DrawingLayer, x: number, y: number): Drawing |
   const picked = layer.pickDrawing(frame, x, y)
   if (picked !== undefined) return picked
   const data = { candles: layer.getCandles() }
-  for (let index = layer.drawings.length - 1; index >= 0; index -= 1) {
-    const drawing = layer.drawings[index]
-    if (!layer.inActivePane(drawing) || !layer.isVisibleNow(drawing)) continue
+  const drawings = layer.paneDrawings(layer.activePane)
+  for (let index = drawings.length - 1; index >= 0; index -= 1) {
+    const drawing = drawings[index]
     if (toolForDrawing(drawing).hitTest(drawing, frame, x, y, data)) return drawing
   }
   return null
@@ -149,12 +150,19 @@ export function pickDrawing(layer: DrawingLayer, frame: SurfaceFrame, x: number,
     buffer = created
     layer.picks.set(pane ?? '', buffer)
   }
-  const drawings = layer.drawings.filter((drawing) => layer.inActivePane(drawing) && layer.isVisibleNow(drawing))
-  buffer.reset(layer.pickKey(frame, drawings), frame.plotWidth, frame.plotHeight, (paint) => {
-    for (const drawing of drawings) paint(drawing.id, (ctx) => layer.drawDrawing(ctx, frame, drawing, true))
+  const drawings = layer.paneDrawings(pane)
+  buffer.reset(layer.pickKey(frame, drawings, buffer.readsCandles), frame.plotWidth, frame.plotHeight, (paint) => {
+    // Painting them all again says afresh whether any reads the candles.
+    layer.pickReadCandles = false
+    const shown = shownTimes(frame)
+    for (const drawing of drawings) {
+      // One scrolled out of sight is numbered (the order is the colour) but not painted.
+      paint(drawing.id, mayShow(shown, drawing) ? (ctx) => layer.drawDrawing(ctx, frame, drawing, true) : null)
+    }
+    return layer.pickReadCandles
   })
   const id = buffer.pick(x, y, linesOnly)
-  return id === null ? null : drawings.find((drawing) => drawing.id === id) ?? null
+  return id === null ? null : layer.findDrawing(id)
 }
 
 /**
@@ -170,13 +178,25 @@ export function onFillOnly(layer: DrawingLayer, drawing: Drawing, x: number, y: 
   return byLine !== undefined && byLine?.id !== drawing.id
 }
 
-/** Everything the pane's paint depends on: the same key, the same picture. */
-export function pickKey(layer: DrawingLayer, frame: SurfaceFrame, drawings: readonly Drawing[]): string {
-  const candles = layer.getCandles()
-  // The middle price tells a log scale from a linear one over the same range;
-  // the last candle moves the tools drawn from the data (VWAP, volume…).
-  return JSON.stringify([
+/**
+ * Everything the pane's paint depends on: the same key, the same picture.
+ * The drawings stand in it as the count of their changes (see
+ * DrawingLayer.touch), and the candles only where a drawing on the pane
+ * reads them (`readsCandles`: a VWAP, a volume profile), so a tick or a pointer
+ * move over a pane of plain lines keeps what was painted.
+ */
+export function pickKey(layer: DrawingLayer, frame: SurfaceFrame, drawings: readonly Drawing[], readsCandles = true): string {
+  // The middle price tells a log scale from a linear one over the same range.
+  const view = JSON.stringify([
     frame.plotWidth, frame.plotHeight, frame.ts.view, frame.yToPrice(0), frame.yToPrice(frame.plotHeight / 2), frame.yToPrice(frame.plotHeight),
-    layer.selectedId, [...layer.extraSelectedIds], layer.labelPrecision(), candles.length, candles[candles.length - 1], drawings,
+    layer.selectedId, [...layer.extraSelectedIds], layer.labelPrecision(),
   ])
+  let data = ''
+  if (readsCandles) {
+    // The last candle moves the tools drawn from the data.
+    const candles = layer.getCandles()
+    const last = candles[candles.length - 1]
+    data = last ? `${candles.length}:${last.time}:${last.open}:${last.high}:${last.low}:${last.close}:${last.volume}` : '0'
+  }
+  return `${layer.book.version}|${layer.currentIntervalMs}|${drawings.length}|${view}|${data}`
 }

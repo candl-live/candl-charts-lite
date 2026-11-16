@@ -1,6 +1,6 @@
 import { parse } from 'acorn'
 import { describe, expect, it } from 'vitest'
-import { candlesToColumns, compileScript, runScript, scriptLineOffset } from './engine'
+import { IMPORT_REFUSED, candlesToColumns, compileScript, runScript, scriptLineOffset } from './engine'
 import { ScriptError, describeScriptError, lineCountOf, ownPosition, stackPosition, userPosition } from './script-error'
 import { syntaxErrorPosition } from './syntax-locate'
 
@@ -49,7 +49,7 @@ describe('a run-time error', () => {
 
   it('reads the line of the first line as 1, and a long script\'s last line as its own', () => {
     expect(failure('null.x\n').position).toEqual({ line: 1, column: 6 })
-    const long = `${'plot(close)\n'.repeat(199)}missing`
+    const long = `plot(close)\n${'nz(0)\n'.repeat(198)}missing`
     expect(failure(long).position?.line).toBe(200)
   })
 })
@@ -162,7 +162,7 @@ describe('a syntax error', () => {
   })
 })
 
-describe('import() in a script', () => {
+describe('the word import in a script', () => {
   it('is refused where it is written', () => {
     let caught: unknown
     try {
@@ -171,8 +171,8 @@ describe('import() in a script', () => {
       caught = error
     }
     expect(caught).toBeInstanceOf(ScriptError)
-    expect(caught).toMatchObject({ line: 2, column: 11, reason: "Scripts can't use import()." })
-    expect((caught as Error).message).toBe("Line 2, column 11: Scripts can't use import().")
+    expect(caught).toMatchObject({ line: 2, column: 11, reason: IMPORT_REFUSED })
+    expect((caught as Error).message).toBe(`Line 2, column 11: ${IMPORT_REFUSED}`)
   })
 })
 

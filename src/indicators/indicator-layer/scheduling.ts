@@ -12,6 +12,7 @@ export function setCandles(layer: IndicatorLayer, candles: readonly Candle[]): v
   layer.candles = candles
   if (layer.instances.length === 0 && !layer.customPreview) {
     layer.candlesDirty = 'full'
+    layer.runs.newSeries()
     return
   }
   // Only a live tick (the newest bar changes, or one is added) waits for
@@ -25,9 +26,13 @@ export function setCandles(layer: IndicatorLayer, candles: readonly Candle[]): v
   if (!tick || candles !== previous) layer.candlesDirty = 'full'
   else if (layer.candlesDirty === 'none') layer.candlesDirty = 'tail'
   if (!tick) {
+    // What is running or waiting was asked for on the candles before: it is not drawn over these.
+    layer.pool?.cancel(layer)
+    layer.runs.newSeries()
     const sameEnd = previous.length > 0 && candles.length > 0 && previous[previous.length - 1].time === candles[candles.length - 1].time
     if (!sameStart && !sameEnd) {
       layer.results.clear()
+      layer.runs.clearResults()
       layer.publish()
     }
     if (layer.timer !== null) {
@@ -58,10 +63,10 @@ export function setInstances(layer: IndicatorLayer, instances: readonly Indicato
     hidden: instance.hidden === true,
   }))
   if (layer.selectedUid !== null && !layer.instances.some((instance) => instance.uid === layer.selectedUid)) layer.select(null)
-  // Only the look changed (a colour, a style, what shows where): drawn
-  // again from the last run, at once, without running the scripts again.
+  // Only the look changed (a colour, a style, what shows where): drawn again from the last run, at once. The
+  // pass runs no script whose result is still good; one shown again after resting hidden runs on today's candles.
   if (layer.results.size > 0 && computeKey(layer.instances) === before) {
-    layer.publish()
+    layer.recompute(false)
     return
   }
   if (layer.timer !== null) {
@@ -102,7 +107,7 @@ export function alertConditions(layer: IndicatorLayer): ChartAlertCondition[] {
     if (!source) continue
     const script = { name: result.label, source, params: { ...instance.params } }
     for (const condition of result.alerts ?? []) conditions.push({ ...condition, uid: instance.uid, indicator: result.label, script })
-    // A strategy's order fills are one more, as the original offers on a strategy.
+    // A strategy's order fills are one more.
     if (result.strategy) {
       const symbol = layer.requestHost?.chart()?.symbol ?? ''
       if (layer.runtime) conditions.push({ ...layer.runtime.orderFillsCondition(result.strategy.fills, layer.candles.length, result.label, symbol), uid: instance.uid, indicator: result.label, script })

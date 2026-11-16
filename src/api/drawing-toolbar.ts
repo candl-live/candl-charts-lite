@@ -5,6 +5,7 @@ import type { DrawingKind, DrawingTool } from '../drawings/types'
 
 /** The sidebar's width (px): the chart draws to its right. */
 import { TOOLBAR_WIDTH } from './toolbar-width'
+import { escapeHtml } from './html'
 export { TOOLBAR_WIDTH }
 
 /** What the sidebar works on. */
@@ -52,10 +53,6 @@ function ensureStyle(): void {
   style.id = STYLE_ID
   style.textContent = STYLE
   document.head.appendChild(style)
-}
-
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 }
 
 const POINTER_LABELS: Record<string, string> = { crosshair: 'Cross', arrow: 'Arrow', measure: 'Measure' }

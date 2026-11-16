@@ -3,8 +3,9 @@ import type { Candle } from '../../core/types'
 import { getIndicator } from '../index'
 import { defaultParams } from '../runtime'
 import { sma, stdev } from './stdlib/ta'
+import { boxedOutputs } from '../__fixtures__/series'
 
-// Options of oscillators ported from the original that the golden files (which run
+// Options of oscillators that the golden files (which run
 // the defaults) don't reach.
 
 const candles: Candle[] = Array.from({ length: 80 }, (_, i) => {
@@ -14,7 +15,7 @@ const candles: Candle[] = Array.from({ length: 80 }, (_, i) => {
 
 function run(id: string, params: Record<string, number> = {}) {
   const def = getIndicator(id)!
-  const outputs = def.compute(candles, { ...defaultParams(def), ...params })
+  const outputs = boxedOutputs(def.compute(candles, { ...defaultParams(def), ...params }))
   return Object.fromEntries(outputs.map((output) => [output.name, output.values]))
 }
 

@@ -2,20 +2,22 @@ import type { Candle } from '../../core/types'
 import { PriceScale, formatPaneValue, formatPrice } from '../../chart/scales'
 import { DEFAULT_CHART_SETTINGS, type ChartSettings } from '../../chart/themes'
 import type { Layer, PaneScaleHandle, PriceExtents, SurfaceFrame } from '../../surface/types'
-import { customScriptId, type CustomIndicatorScript, type CustomIndicatorStatus } from '../custom-ids'
+import type { CustomIndicatorScript, CustomIndicatorStatus } from '../custom-ids'
 import { definedIndicator, onDefinedIndicatorsChange } from '../extras'
 import { presetRuntime, type ScriptRuntime } from '../script-runtime-slot'
-import { effectivePlacement, indicatorLabel, isOnInterval, paneSideOf, type ComputedIndicator, type IndicatorInstance } from '../runtime'
+import { effectivePlacement, isOnInterval, paneSideOf, type ComputedIndicator, type IndicatorInstance } from '../runtime'
 import { dividersOf, layoutPanes, sequenceOf, type PaneLayout } from '../../panes/pane-layout'
-import type { RunContext, ScriptDataset, ScriptPool } from '../scripting/pool'
+import type { ScriptDataset, ScriptPool } from '../scripting/pool'
 import type { ScriptRequestHost } from '../request-host'
-import { type IndicatorDef, type IndicatorPlacement, type IndicatorResult, type IndicatorStrategy } from '../types'
+import { type IndicatorDef, type IndicatorPlacement, type IndicatorStrategy } from '../types'
 import { type StyledParts } from '../style'
-import { DRAG_TO_MOVE, NEW_PANE_STRIP, PLOT_HIT_RADIUS, PREVIEW_UID, TOUCH_PLOT_HIT_RADIUS } from './constants'
+import { DRAG_TO_MOVE, NEW_PANE_STRIP, PLOT_HIT_RADIUS, TOUCH_PLOT_HIT_RADIUS } from './constants'
 import { applyInstanceColor } from './instance-style'
 import { plotNear } from './hit-test'
 import type { ChartAlertCondition, IndicatorLayerEntry, IndicatorLegendRow, IndicatorPaneRegion, IndicatorReadings, PaneControl, ScaleAdjust } from './types'
 import * as scheduling from './scheduling'
+import * as runs from './runs'
+import { RunBook } from './runs'
 import * as frameDraw from './frame-draw'
 import * as panes from './panes'
 import * as legend from './legend'
@@ -43,10 +45,8 @@ export class IndicatorLayer implements Layer {
   /** @internal */ drawnPanes: IndicatorPaneRegion[] = []
   /** The market's price decimals: readings of indicators drawn in prices use them. */
   private pricePrecision = 2
-  /** Script runs that went over the time budget, by uid: not restarted for the same code and inputs. */
-  private stalledRuns = new Map<string, { key: string; message: string }>()
-  /** The last failure each indicator logged, so the console hears it once. */
-  private loggedFailures = new Map<string, string>()
+  /** Which runs are on their way, and what each result was computed for (runs.ts). */
+  /** @internal */ readonly runs = new RunBook()
   /** Each pane's height (px) by uid, as the user left it; absent: the default. */
   /** @internal */ paneHeightMap = new Map<string, number>()
   /** Panes folded to a strip for their legend, by uid. */
@@ -69,7 +69,6 @@ export class IndicatorLayer implements Layer {
   /** @internal */ enabled = true
   /** @internal */ customScripts = new Map<string, CustomIndicatorScript>()
   /** @internal */ customPreview: CustomIndicatorScript | null = null
-  private customGeneration = 0
   private customStatusChanged: ((status: CustomIndicatorStatus) => void) | null = null
   /** The chart's interval: indicators set to show on some intervals only follow it. */
   /** @internal */ currentIntervalMs = 0
@@ -85,10 +84,10 @@ export class IndicatorLayer implements Layer {
   /** @internal */ drag: { uid: string; startX: number; startY: number; y: number; active: boolean } | null = null
   /** What runs built-in indicators and scripts: the chart hands it over once loaded (attachRuntime); until then only indicators defined at run time compute. */
   /** @internal */ runtime: ScriptRuntime | null = null
-  private pool: ScriptPool | null = null
+  /** @internal */ pool: ScriptPool | null = null
   private poolReleased = false
-  private dataset: ScriptDataset | null = null
-  private destroyed = false
+  /** @internal */ dataset: ScriptDataset | null = null
+  /** @internal */ destroyed = false
   /** Where request() gets the other markets and time frames a script asks for. */
   /** @internal */ requestHost: ScriptRequestHost | null = null
   /** What changed in the candles since the dataset was last built: only
@@ -97,10 +96,9 @@ export class IndicatorLayer implements Layer {
    *  nothing. Instance or script changes rerun on the same candles, so
    *  workers keep their copy. */
   /** @internal */ candlesDirty: 'none' | 'tail' | 'full' = 'full'
-  /** An edit saved or reverted, or a script's declare pass landed: rerun on the same candles. */
-  /** An indicator defined or redefined (a script edit, a declare pass, a run-time definition): rerun on the same candles. */
+  /** An indicator defined or redefined (a script edit, a declare pass, a run-time definition): the ones it changes run again, on the same candles. */
   private readonly definitionsChanged = (): void => {
-    if (this.instances.length > 0 || this.customPreview) this.recompute()
+    if (this.instances.length > 0 || this.customPreview) this.recompute(false)
   }
   private offDefinitions: () => void = onDefinedIndicatorsChange(this.definitionsChanged)
   /** Give the layer what runs built-in indicators and scripts; what's on it computes again. */
@@ -144,6 +142,10 @@ export class IndicatorLayer implements Layer {
     this.customStatusChanged = callback
   }
 
+  /** @internal */ emitCustomStatus(status: CustomIndicatorStatus): void {
+    this.customStatusChanged?.(status)
+  }
+
   setCandles(candles: readonly Candle[]): void {
     scheduling.setCandles(this, candles)
   }
@@ -163,13 +165,13 @@ export class IndicatorLayer implements Layer {
 
   setCustomScripts(scripts: readonly CustomIndicatorScript[]): void {
     this.customScripts = new Map(scripts.map((script) => [script.id, { ...script }]))
-    this.recompute()
+    this.recompute(false)
   }
 
   setCustomPreview(script: CustomIndicatorScript | null): void {
     this.customPreview = script ? { ...script } : null
     if (!script) this.customStatusChanged?.({ scriptId: '', state: 'idle', message: 'Preview stopped' })
-    this.recompute()
+    this.recompute(false)
   }
 
   setEnabled(enabled: boolean): void {
@@ -186,6 +188,7 @@ export class IndicatorLayer implements Layer {
     this.instances = []
     this.computed = []
     this.results.clear()
+    this.runs.clear()
     this.destroyed = true
     this.offDefinitions()
     this.pool?.cancel(this)
@@ -196,7 +199,6 @@ export class IndicatorLayer implements Layer {
     }
     this.customScripts.clear()
     this.customPreview = null
-    this.customGeneration += 1
     this.repaint = null
     this.paneCountChanged = null
     this.customStatusChanged = null
@@ -248,7 +250,9 @@ export class IndicatorLayer implements Layer {
     if (this.selectedUid !== null && !this.instances.some((instance) => instance.uid === this.selectedUid && this.isShown(instance))) this.select(null)
     this.paneCountChanged?.(this.enabled ? this.paneCount() : 0)
     this.legendLayoutListener?.()
-    this.repaint?.()
+    // One that shows on this interval and rested while it didn't runs now; the pass repaints.
+    if (this.instances.length > 0) this.recompute(false)
+    else this.repaint?.()
   }
 
   onSelect(listener: (uid: string | null) => void): void {
@@ -338,7 +342,7 @@ export class IndicatorLayer implements Layer {
     return y > line || y < frame.plotTop ? 'pane' : 'overlay'
   }
 
-  /** The picked indicator's plot carries small square handles, as the usual does. */
+  /** The picked indicator's plot carries small square handles. */
   /** @internal */ drawSelection(ctx: CanvasRenderingContext2D, frame: SurfaceFrame, from: number, to: number): void {
     frameDraw.drawSelection(this, ctx, frame, from, to)
   }
@@ -464,64 +468,9 @@ export class IndicatorLayer implements Layer {
     return true
   }
 
-  /** @internal */ recompute(): void {
-    this.lastCompute = performance.now()
-    const generation = ++this.customGeneration
-    const source = this.candles as Candle[]
-    // Queued script runs from the previous pass are now stale.
-    this.pool?.cancel(this)
-    // Without the runtime there's no dataset: it's built whole when the runtime comes.
-    if (this.candlesDirty !== 'none' && this.dataset) {
-      if (this.candlesDirty === 'tail') this.dataset.updateTail(source)
-      else this.dataset.update(source)
-      this.candlesDirty = 'none'
-    }
-    const live = new Set<string>()
-    for (const instance of this.instances) {
-      live.add(instance.uid)
-      const scriptId = customScriptId(instance.id)
-      if (scriptId) {
-        const script = this.customScripts.get(scriptId)
-        if (script && this.runtime) this.runScript(this.runtime.customIndicatorDefinition(script), script.name, script.source, instance, generation, null)
-        else this.results.delete(instance.uid)
-        continue
-      }
-      const definition = this.definitionOf(instance.id)
-      if (!definition) {
-        this.results.delete(instance.uid)
-        continue
-      }
-      const label = indicatorLabel(definition, instance.params)
-      if (definition.needsVolume && !this.hasVolume()) {
-        // Feeds without real volume (some forex and index sources) would give
-        // a flat or meaningless line; say so instead, as the original does.
-        this.results.set(instance.uid, { instance, definition, label, outputs: [], notice: 'No volume data' })
-        continue
-      }
-      if (definition.script && this.pool) {
-        this.runScript(definition, label, definition.script.source, instance, generation, null, definition.script.hash)
-        continue
-      }
-      try {
-        const result = definition.run ? definition.run(source, instance.params) : { outputs: definition.compute(source, instance.params), levels: [], levelFills: [] }
-        this.results.set(instance.uid, { instance, definition, label, ...result, bars: source.length })
-      } catch (error) {
-        this.results.delete(instance.uid)
-        console.warn(`[candl] indicator ${definition.id} failed`, error)
-      }
-    }
-    if (this.customPreview && this.runtime) {
-      const script = this.customPreview
-      live.add(PREVIEW_UID)
-      this.customStatusChanged?.({ scriptId: script.id, state: 'running', message: 'Compiling live preview…' })
-      this.runScript(this.runtime.customIndicatorDefinition(script), script.name, script.source, {
-        uid: PREVIEW_UID,
-        id: `custom:${script.id}`,
-        params: {},
-      }, generation, script)
-    }
-    for (const uid of this.results.keys()) if (!live.has(uid)) this.results.delete(uid)
-    this.publish()
+  /** One pass over the indicators on the chart (runs.ts); `takeCandles` false: on the candles the last pass saw. */
+  /** @internal */ recompute(takeCandles = true): void {
+    runs.recompute(this, takeCandles)
   }
 
   /**
@@ -550,123 +499,6 @@ export class IndicatorLayer implements Layer {
       if (color) return color
     }
     return null
-  }
-
-  /**
-   * Runs a script in the worker pool and publishes its result as soon as it
-   * arrives, so one slow script doesn't hold up the rest. `preview` is the
-   * custom script being edited, which reports status to the editor.
-   */
-  private runScript(
-    definition: IndicatorDef,
-    label: string,
-    source: string,
-    instance: IndicatorInstance,
-    generation: number,
-    preview: CustomIndicatorScript | null,
-    hash?: string,
-  ): void {
-    const runtime = this.runtime
-    const dataset = this.dataset
-    if (!this.pool || !runtime || !dataset) {
-      if (preview) this.customStatusChanged?.({ scriptId: preview.id, state: 'error', message: 'Custom indicators are unavailable in this browser.' })
-      this.results.delete(instance.uid)
-      return
-    }
-    // A run that went over the time budget isn't started again for the same
-    // code and inputs: every candle tick restarted it (a worker spinning at
-    // 100% while the editor said "Compiling…" for ever). New code runs.
-    const runKey = `${hash ?? source}|${JSON.stringify(instance.params)}`
-    const stalled = this.stalledRuns.get(instance.uid)
-    if (stalled && stalled.key === runKey) {
-      if (preview) this.customStatusChanged?.({ scriptId: preview.id, state: 'error', message: stalled.message })
-      else this.results.set(instance.uid, { instance, definition, label, outputs: [], notice: stalled.message, failed: true })
-      return
-    }
-    const bars = this.candles.length
-    const failed = (error: unknown): void => {
-      const message = error instanceof Error ? error.message : 'Indicator script failed.'
-      // Where in the script it was, for the editor to mark.
-      const place = error instanceof runtime.ScriptError && error.line !== undefined ? { line: error.line, column: error.column ?? 1 } : {}
-      // Over budget: remembered even when a newer pass has started meanwhile,
-      // so that pass (and the next tick's) doesn't start it again.
-      const overBudget = message.startsWith('Stopped: took more than')
-      if (overBudget) this.stalledRuns.set(instance.uid, { key: runKey, message: `${message} Change the code to run it again.` })
-      if (generation !== this.customGeneration && !overBudget) return
-      if (preview) {
-        if (this.customPreview?.id === preview.id && this.customPreview.source === preview.source) {
-          this.customStatusChanged?.({ scriptId: preview.id, state: 'error', message: overBudget ? `${message} Change the code to run it again.` : message, ...place })
-        }
-      } else {
-        // The failure shows in the indicator's legend row; the console hears it once.
-        this.results.set(instance.uid, { instance, definition, label, outputs: [], notice: `Error: ${message}`, failed: true })
-        if (this.loggedFailures.get(instance.uid) !== message) {
-          this.loggedFailures.set(instance.uid, message)
-          console.warn(`[candl] indicator ${instance.id} failed: ${message}`)
-        }
-      }
-      this.publish()
-    }
-    const pool = this.pool
-    // A script that calls request() runs twice: once to say what it asks for, once with those series lined up
-    // with the chart's bars (the others are fetched in between, on this side of the worker).
-    const runWithRequests = async (): Promise<{ result: IndicatorResult; problems: string[] }> => {
-      const chart = this.requestHost?.chart()
-      const context: RunContext = chart ? { symbol: chart.symbol, interval: chart.interval } : {}
-      const version = dataset.version
-      const first = await pool.run(this, source, instance.params, dataset, hash, context)
-      if (!first.requests || first.requests.length === 0 || !this.requestHost) return { result: first, problems: [] }
-      const found = await this.requestHost.resolve(first.requests, dataset.columns.time)
-      // The bars changed while the others were fetched: a run for the new ones is already on its way.
-      if (dataset.version !== version || generation !== this.customGeneration) throw new runtime.CancelledError()
-      const second = await pool.run(this, source, instance.params, dataset, hash, { ...context, resolved: found.series })
-      return { result: second, problems: Object.values(found.problems) }
-    }
-    runWithRequests().then(({ result, problems }) => {
-      this.stalledRuns.delete(instance.uid)
-      if (generation !== this.customGeneration) return
-      const outputs = result.outputs
-      this.results.set(instance.uid, {
-        instance, definition, label, outputs, levels: result.levels, levelFills: result.levelFills, shapes: result.shapes, bars,
-        ...(problems.length > 0 ? { notice: problems[0] } : {}),
-        ...(result.alerts ? { alerts: result.alerts } : {}),
-        ...(result.strategy ? { strategy: result.strategy } : {}),
-      })
-      if (preview) {
-        const shapeCount = result.shapes ? result.shapes.markers.length + result.shapes.lines.length + result.shapes.labels.length + result.shapes.boxes.length : 0
-        const empty = outputs.length === 0 && result.levels.length === 0 && shapeCount === 0
-        this.customStatusChanged?.(empty
-          ? { scriptId: preview.id, state: 'error', message: 'No output. Call plot(), histogram(), fill(), hline() or a shape function.' }
-          : {
-              scriptId: preview.id,
-              state: 'ready',
-              message: `Live preview · ${outputs.length} ${outputs.length === 1 ? 'output' : 'outputs'}${shapeCount > 0 ? ` · ${shapeCount} shapes` : ''}`,
-              outputCount: outputs.length,
-            })
-      }
-      this.publish()
-    }, (error: unknown) => {
-      if (error instanceof runtime.CancelledError) return
-      // A script that doesn't parse never ran, so nothing says where its mistake is: it's parsed here to find the place.
-      if (error instanceof runtime.ScriptError && error.kind === 'SyntaxError' && error.line === undefined) {
-        void import('../scripting/syntax-locate').then(({ locateSyntaxError }) => locateSyntaxError(source)).then(
-          (position) => failed(error.at(position)),
-          () => failed(error),
-        )
-        return
-      }
-      failed(error)
-    })
-  }
-
-  /** Whether the loaded candles carry real volume (some feeds report none). */
-  private hasVolume(): boolean {
-    const candles = this.candles
-    if (candles.length === 0) return true // nothing loaded yet: don't claim there's no volume
-    for (let i = candles.length - 1, seen = 0; i >= 0 && seen < 500; i--, seen++) {
-      if (candles[i].volume > 0) return true
-    }
-    return false
   }
 
   /** The visible pane indicators that get a pane: none while the price chart

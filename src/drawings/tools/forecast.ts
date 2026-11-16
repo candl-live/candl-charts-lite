@@ -7,6 +7,7 @@ import { dropInvalidFields, isColorString, isRecordOf } from './optional-fields'
 import { drawTag, type TagStyle } from './patterns-shared'
 import { barsBetween, moveAB } from './projection-shared'
 import { drawSegment, isPoint, LINE_HIT_RADIUS, pointsDistance, pointSegmentDistance, setLineStyle } from './shared'
+import { lowerBound } from './smart-math'
 import type { DrawingToolModule, SettingsField, SettingsRow } from './types'
 
 /** Which of the usual labels a colour belongs to. */
@@ -42,8 +43,11 @@ export function forecastTagStyle(drawing: ForecastDrawing, label: ForecastLabel)
 export function forecastStatus(drawing: ForecastDrawing, candles: readonly Candle[]): 'success' | 'failure' | 'pending' {
   if (drawing.b.time <= drawing.a.time || candles.length === 0) return 'pending'
   const up = drawing.b.price >= drawing.a.price
-  for (const candle of candles) {
-    if (candle.time <= drawing.a.time) continue
+  // From the first candle after a: found by halving, not by walking the history.
+  let start = lowerBound(candles, drawing.a.time)
+  while (start < candles.length && candles[start].time <= drawing.a.time) start += 1
+  for (let index = start; index < candles.length; index += 1) {
+    const candle = candles[index]
     if (candle.time > drawing.b.time) break
     if (up ? candle.high >= drawing.b.price : candle.low <= drawing.b.price) return 'success'
   }

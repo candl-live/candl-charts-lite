@@ -1,4 +1,4 @@
-//@version   2
+//@version   3
 //@name      Ghost Pivots
 //@short     Ghost Pivots
 //@placement overlay
@@ -6,15 +6,15 @@
 
 // Ghost pivots.
 // On every bar it marks the pivot (hlc3 = (high + low + close) / 3) of the
-// whole 4-hour, day, week and month that bar belongs to. The original reads
-// those from the symbol's higher-timeframe bars with lookahead, so on past
+// whole 4-hour, day, week and month that bar belongs to. They are read
+// from the whole period, ahead of the bar itself, so on past
 // bars each mark is the finished period's pivot, and in the current period
 // it's the pivot so far. Here the periods are built from the chart's own
 // candles, in UTC (weeks start on Monday). A period that started before the
 // chart's first candle is incomplete, so it gets no mark, and a period
 // shorter than the chart's bars has none either.
-// The original draws each mark as a character (8, d, w, m); here they're dots.
-// As in the original's script, the 4-hour mark follows the "Show Next Day
+// Each mark is a dot.
+// The 4-hour mark follows the "Show Next Day
 // (8 HR) Pivot" switch, and "Show Next 4 HR Pivot" changes nothing.
 const show4h = input.bool('show4h', 'Show Next 4 HR Pivot', true)
 const showDay = input.bool('showDay', 'Show Next Day (8 HR) Pivot', true)

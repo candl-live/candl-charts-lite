@@ -4,9 +4,14 @@
  * and instances for the whole page.
  *
  * Bootstrap order matters: the module imports (engine, ta) evaluate first and
- * capture what the runtime needs, then lockdown() removes network access,
- * code-eval paths and messaging from user reach, then the message handler
+ * capture what the runtime needs, then lockdown() (lockdown.ts) leaves only the
+ * language's own globals within reach and freezes them, then the message handler
  * starts. No user source runs before lockdown().
+ *
+ * An answer is posted from a task of its own, after whatever the script left
+ * to run once it returned (a promise's callbacks, an async function's rest) has
+ * run: work that never ends keeps the answer back, so the run that left it is
+ * the one stopped for taking too long, not the next script on this worker.
  *
  * Protocol v1 (main → worker):
  *   {v:1, type:'data',    datasetId, version, columns}
@@ -35,11 +40,58 @@ import {
   type ScriptContext,
 } from './engine'
 import { rerunTracked } from './call-locate'
+import { lockdown } from './lockdown'
 import { ScriptError, lineCountOf, ownPosition, stackPosition, userPosition } from './script-error'
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
 const post = scope.postMessage.bind(scope)
 const listen = scope.addEventListener.bind(scope)
+const later = scope.setTimeout.bind(scope)
+/** Posts an answer once the tasks a script queued behind its run are done (see the top of the file). */
+const reply = (answer: Record<string, unknown>, transfer: Transferable[] = []): void => {
+  later(() => post(answer, transfer), 0)
+}
+
+/** The longest text an answer carries in one field: what the page keeps of the longest (an error, 500) and no more. */
+const TEXT_MAX = 500
+/** The fields the page reads of each thing a script draws (validate.ts, validate-shapes.ts); nothing else is sent. */
+const OUTPUT_FIELDS = ['name', 'color', 'style', 'lineWidth', 'lineStyle', 'upColor', 'downColor', 'signed', 'fillOpacity', 'offset'] as const
+const LEVEL_FIELDS = ['value', 'dash', 'name', 'color'] as const
+const FILL_FIELDS = ['from', 'to', 'color', 'opacity'] as const
+const SHAPE_FIELDS = {
+  markers: ['index', 'position', 'price', 'shape', 'color', 'text', 'textColor', 'tip', 'char'],
+  lines: ['i1', 'p1', 'i2', 'p2', 'color', 'width', 'dash', 'extend'],
+  labels: ['index', 'price', 'text', 'color', 'textColor', 'anchor'],
+  boxes: ['i1', 'p1', 'i2', 'p2', 'border', 'fill', 'fillOpacity', 'text', 'textColor'],
+} as const
+
+/** A number, a true/false or a text (cut to TEXT_MAX) as it is; anything else a script put there is left out. */
+function plainValue(value: unknown): number | boolean | string | undefined {
+  if (typeof value === 'number' || typeof value === 'boolean') return value
+  if (typeof value === 'string') return value.length > TEXT_MAX ? value.slice(0, TEXT_MAX) : value
+  return undefined
+}
+
+/** `entry`'s known fields, each a plain value. */
+function pick(entry: unknown, fields: readonly string[]): Record<string, unknown> {
+  const plain: Record<string, unknown> = {}
+  if (!entry || typeof entry !== 'object') return plain
+  for (const field of fields) {
+    const value = plainValue((entry as Record<string, unknown>)[field])
+    if (value !== undefined) plain[field] = value
+  }
+  return plain
+}
+
+/** A color for each bar: the texts (a color's name is short), null for anything else. */
+function plainColors(colors: unknown[]): (string | null)[] {
+  const out = new Array<string | null>(colors.length)
+  for (let i = 0; i < colors.length; i++) {
+    const color = colors[i]
+    out[i] = typeof color === 'string' && color.length <= 64 ? color : null
+  }
+  return out
+}
 
 const compiled = new Map<string, CompiledScript>()
 /** A copy of a chart's candles: `columns` are views of `length` bars over `backing`, which has room for more. */
@@ -62,7 +114,8 @@ function compiledFor(hash: string, source: string): CompiledScript {
 }
 
 function message(error: unknown): string {
-  return error && typeof (error as Error).message === 'string' ? (error as Error).message : String(error)
+  const text = error && typeof (error as Error).message === 'string' ? (error as Error).message : String(error)
+  return text.slice(0, TEXT_MAX)
 }
 
 /**
@@ -73,7 +126,7 @@ function message(error: unknown): string {
 function failure(error: unknown, source: string): { error: string; kind: string; line?: number; column?: number } {
   if (error instanceof ScriptError) return { error: error.reason, kind: error.kind, ...(error.line !== undefined ? { line: error.line, column: error.column } : {}) }
   const position = userPosition(stackPosition((error as { stack?: string } | null)?.stack) ?? ownPosition(error), scriptLineOffset(), lineCountOf(source))
-  const kind = error && typeof (error as Error).name === 'string' ? (error as Error).name : 'Error'
+  const kind = error && typeof (error as Error).name === 'string' ? (error as Error).name.slice(0, 60) : 'Error'
   return { error: message(error), kind, ...(position ? { line: position.line, column: position.column } : {}) }
 }
 
@@ -145,10 +198,10 @@ function handle(data: Record<string, unknown>): void {
     if (data.type === 'declare') {
       rerun = (compiled) => { declareScript(source, compiled) }
       if (tracked !== null) {
-        post({ v: 1, requestId, ok: true, located: locate(tracked, rerun) })
+        reply({ v: 1, requestId, ok: true, located: locate(tracked, rerun) })
         return
       }
-      post({ v: 1, requestId, ok: true, declaration: declareScript(source, compiledFor(hash, source)) })
+      reply({ v: 1, requestId, ok: true, declaration: declareScript(source, compiledFor(hash, source)) })
       return
     }
     if (data.type === 'run') {
@@ -159,15 +212,15 @@ function handle(data: Record<string, unknown>): void {
       const context = contextOf(data.context)
       rerun = (compiled) => { runScript(compiled, params, columns, context) }
       if (tracked !== null) {
-        post({ v: 1, requestId, ok: true, located: locate(tracked, rerun) })
+        reply({ v: 1, requestId, ok: true, located: locate(tracked, rerun) })
         return
       }
       const raw = runScript(compiledFor(hash, source), params, columns, context)
       // Ship series as Float64Arrays (NaN = no value) and transfer them, which
       // is far cheaper than cloning 50k-element arrays of number|null.
       const transfer: ArrayBuffer[] = []
-      const pack = (series: unknown): unknown => {
-        if (!Array.isArray(series) && !(series instanceof Float64Array)) return series
+      const pack = (series: unknown): Float64Array | null => {
+        if (!Array.isArray(series) && !(series instanceof Float64Array)) return null
         const packed = new Float64Array(series.length)
         for (let i = 0; i < series.length; i++) {
           const v = series[i]
@@ -176,25 +229,19 @@ function handle(data: Record<string, unknown>): void {
         transfer.push(packed.buffer)
         return packed
       }
-      const plainOf = (entry: Record<string, unknown>): Record<string, unknown> => {
-        const plain: Record<string, unknown> = {}
-        for (const key of Object.keys(entry)) {
-          const value = entry[key]
-          if (typeof value !== 'function' && typeof value !== 'symbol') plain[key] = value
-        }
-        return plain
-      }
+      // Only the fields the page reads go, as plain values: a script can put anything in its options.
       const outputs = raw.outputs.map((output) => {
-        const plain = plainOf(output)
+        const plain = pick(output, OUTPUT_FIELDS)
         plain.values = pack(output.values)
-        if ('fillTo' in output) plain.fillTo = pack(output.fillTo)
+        if (output.fillTo !== undefined) plain.fillTo = pack(output.fillTo)
+        if (Array.isArray(output.colors)) plain.colors = plainColors(output.colors)
         return plain
       })
       const shapes = {
-        markers: raw.shapes.markers.map(plainOf),
-        lines: raw.shapes.lines.map(plainOf),
-        labels: raw.shapes.labels.map(plainOf),
-        boxes: raw.shapes.boxes.map(plainOf),
+        markers: raw.shapes.markers.map((shape) => pick(shape, SHAPE_FIELDS.markers)),
+        lines: raw.shapes.lines.map((shape) => pick(shape, SHAPE_FIELDS.lines)),
+        labels: raw.shapes.labels.map((shape) => pick(shape, SHAPE_FIELDS.labels)),
+        boxes: raw.shapes.boxes.map((shape) => pick(shape, SHAPE_FIELDS.boxes)),
       }
       // The conditions: one byte a bar. The strategy's equity goes as a Float64Array like the plots do.
       const alerts = raw.alerts.map((alert) => {
@@ -206,7 +253,7 @@ function handle(data: Record<string, unknown>): void {
       const strategy = raw.strategy
         ? { config: raw.strategy.config, stats: raw.strategy.stats, trades: raw.strategy.trades, open: raw.strategy.open, fills: raw.strategy.fills, equity: pack(raw.strategy.equity) }
         : undefined
-      post({ v: 1, requestId, ok: true, outputs, levels: raw.levels.map(plainOf), fills: raw.fills.map(plainOf), shapes, requests: raw.requests, alerts, ...(strategy ? { strategy } : {}) }, transfer)
+      reply({ v: 1, requestId, ok: true, outputs, levels: raw.levels.map((level) => pick(level, LEVEL_FIELDS)), fills: raw.fills.map((fill) => pick(fill, FILL_FIELDS)), shapes, requests: raw.requests, alerts, ...(strategy ? { strategy } : {}) }, transfer)
       return
     }
     throw new Error(`Unknown request type ${String(data.type)}.`)
@@ -215,7 +262,7 @@ function handle(data: Record<string, unknown>): void {
     // No place for it (an error inside a built-in, in Safari's engine): the page
     // can send the script back with its calls marked, to find the call.
     const locatable = failed.line === undefined && failed.kind !== 'SyntaxError' && rerun !== null
-    post({ v: 1, requestId, ok: false, ...failed, ...(locatable ? { locatable: true } : {}) })
+    reply({ v: 1, requestId, ok: false, ...failed, ...(locatable ? { locatable: true } : {}) })
   }
 }
 
@@ -231,61 +278,8 @@ function locate(tracked: string, rerun: (compiled: CompiledScript) => void): { c
   return { call: found.call, ownWords: found.error instanceof TypeError && ownPosition(found.error) === null && stackPosition((found.error as Error).stack) === null }
 }
 
-/** Remove network, eval and messaging paths, and freeze the intrinsics. */
-function lockdown(): void {
-  const blocked = [
-    'fetch', 'XMLHttpRequest', 'WebSocket', 'WebTransport', 'EventSource', 'importScripts', 'indexedDB',
-    'caches', 'BroadcastChannel', 'Worker', 'SharedWorker', 'postMessage', 'addEventListener',
-    'removeEventListener', 'dispatchEvent', 'onmessage', 'onmessageerror', 'onerror', 'close',
-    'eval', 'Function', 'setTimeout', 'setInterval', 'EventTarget', 'Request', 'navigator', 'location',
-  ]
-  const global = scope as unknown as Record<string, unknown>
-  // Captured before the loop below removes the global `Function`.
-  const fnProtos = [
-    Function.prototype,
-    Object.getPrototypeOf(async function () {}),
-    Object.getPrototypeOf(function* () {}),
-    Object.getPrototypeOf(async function* () {}),
-  ]
-  for (const name of blocked) {
-    // Delete what's deletable along the prototype chain (fetch lives on
-    // WorkerGlobalScope.prototype), then pin an undefined own property so the
-    // name can't be reached or restored.
-    for (let target: object | null = global; target; target = Object.getPrototypeOf(target)) {
-      const descriptor = Object.getOwnPropertyDescriptor(target, name)
-      if (descriptor?.configurable) {
-        try { delete (target as Record<string, unknown>)[name] } catch { /* non-deletable */ }
-      }
-    }
-    try {
-      Object.defineProperty(global, name, { value: undefined, writable: false, configurable: false })
-    } catch { /* already non-configurable */ }
-  }
-  // Every function's .constructor leads to a code-compiling constructor
-  // (Function, AsyncFunction, GeneratorFunction, AsyncGeneratorFunction).
-  for (const proto of fnProtos) {
-    Object.defineProperty(proto, 'constructor', { value: undefined, writable: false, configurable: false })
-  }
-  // Freeze the intrinsics so a script can't patch Array.prototype.map (or
-  // similar) and change what the next script on this worker computes.
-  const typedArray = Object.getPrototypeOf(Float64Array)
-  const intrinsics: unknown[] = [
-    Object, Array, String, Number, Boolean, Symbol, BigInt, Math, JSON, Reflect, Promise, Map, Set, WeakMap, WeakSet,
-    RegExp, Date, Error, TypeError, RangeError, SyntaxError, ArrayBuffer, DataView, typedArray, Float64Array,
-    Float32Array, Int32Array, Uint32Array, Int16Array, Uint16Array, Int8Array, Uint8Array, Uint8ClampedArray,
-    Atomics, Intl, ...fnProtos,
-  ]
-  for (const intrinsic of intrinsics) {
-    if (!intrinsic) continue
-    Object.freeze(intrinsic)
-    const proto = (intrinsic as { prototype?: unknown }).prototype
-    if (proto && typeof proto === 'object') Object.freeze(proto)
-  }
-  try { Object.freeze(scope) } catch { /* engines may refuse to freeze the global */ }
-}
-
 listen('message', (event: MessageEvent<Record<string, unknown>>) => handle(event.data))
-lockdown()
+lockdown(scope)
 // Loaded and locked down: the pool starts a run's clock from here, not from
 // the worker's start (a cold one on a busy device can take a while).
 post({ v: 1, type: 'ready' })

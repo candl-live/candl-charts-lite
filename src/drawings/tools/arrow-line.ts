@@ -7,10 +7,10 @@ import { drawSegment, extendedSegment, isPoint, LINE_HIT_RADIUS, pointsDistance,
 import { dropInvalid, LINE_EXTRA_CHECKS, pointInPolygon, TEXT_FIELD_CHECKS, toXY, tracePath, type XY } from './shapes-shared'
 import type { DrawingToolModule, SettingsField } from './types'
 
-/** Half the arrowhead's opening, in radians (about 24°, as the classic version drew it). */
+/** Half the arrowhead's opening, in radians (about 24°). */
 const HEAD_SPREAD = 0.42
 
-/** The head's length on screen: it grows with the line, as the classic version's did. */
+/** The head's length on screen: it grows with the line. */
 export function arrowHeadSize(lineWidth: number): number {
   return 6 + Math.max(1, lineWidth) * 3
 }

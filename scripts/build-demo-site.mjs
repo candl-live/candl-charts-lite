@@ -15,13 +15,11 @@ if (!page.includes('"../dist/candl-charts.js"')) throw new Error('demo/index.htm
 fs.writeFileSync(path.join(out, 'index.html'), page.replace('"../dist/candl-charts.js"', '"./lib/candl-charts.js"'))
 for (const file of ['main.js', 'sample-ohlcv.json']) fs.copyFileSync(path.join(root, 'demo', file), path.join(out, file))
 
-// The library, without its source maps.
-const withoutMap = (code) => code.replace(/\n\/\/# sourceMappingURL=.*\n?$/, '\n')
-fs.writeFileSync(path.join(out, 'lib', 'candl-charts.js'), withoutMap(fs.readFileSync(path.join(root, 'dist', 'candl-charts.js'), 'utf8')))
-for (const file of fs.readdirSync(path.join(root, 'dist', 'chunks'))) {
-  if (file.endsWith('.js')) fs.writeFileSync(path.join(out, 'lib', 'chunks', file), withoutMap(fs.readFileSync(path.join(root, 'dist', 'chunks', file), 'utf8')))
-}
+// The library as a site serves it: minified, without source maps (dist/browser, which the build makes).
+const browser = path.join(root, 'dist', 'browser')
+if (!fs.existsSync(path.join(browser, 'candl-charts.js'))) throw new Error('dist/browser is missing: run `npm run build` first')
+fs.cpSync(browser, path.join(out, 'lib'), { recursive: true })
 // Served as it is: no site generator in between.
 fs.writeFileSync(path.join(out, '.nojekyll'), '')
 const size = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((sum, entry) => sum + (entry.isDirectory() ? size(path.join(dir, entry.name)) : fs.statSync(path.join(dir, entry.name)).size), 0)
-console.log(`demo-site/: ${Math.round(size(out) / 1024)} KB`)
+console.log(`demo-site/: ${Math.round(size(out) / 1000)} kB`)

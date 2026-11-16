@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Aroon
 //@short     Aroon
 //@placement pane
@@ -7,7 +7,7 @@
 
 // The standard "Aroon".
 // Aroon Up = 100·(n − bars since the highest high)/n over the last n + 1 bars;
-// Aroon Down is the same for the lowest low. Ties go to the newest bar (the original).
+// Aroon Down is the same for the lowest low. Ties go to the newest bar.
 const length = input.int('length', 'Length', 14, { min: 1, max: 5000 })
 
 const hb = ta.highestbars(high, length + 1)

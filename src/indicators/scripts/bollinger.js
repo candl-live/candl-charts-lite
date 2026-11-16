@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      Bollinger Bands
 //@short     BB
 //@placement overlay
@@ -8,7 +8,7 @@
 // basis = MA(source, length) of the chosen type (SMA by default);
 // upper/lower = basis ± k × stdev(source, length). The deviation is always
 // the population standard deviation around the SMA (ta.stdev), even
-// when the basis is another MA type, exactly as the original computes it.
+// when the basis is another MA type, as it is usually computed.
 const period = input.int('period', 'Length', 20, { min: 1, max: 5000 })
 const maType = input.ma('maType', 'Basis MA Type', 'SMA')
 const src = input.source('source', 'Source', 'close')

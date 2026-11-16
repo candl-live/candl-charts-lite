@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Relative Vigor Index
 //@short     RVGI
 //@placement pane
@@ -7,7 +7,7 @@
 // The standard "Relative vigor index".
 // RVGI = Σ swma(close − open) / Σ swma(high − low) over n, where swma is the
 // symmetric 4-bar 1-2-2-1 weighted average. Signal = swma(RVGI). A zero
-// range sum divides by zero, which the original leaves as na.
+// range sum divides by zero, which leaves no value.
 const length = input.int('length', 'Length', 10, { min: 1, max: 500 })
 const offset = input.int('offset', 'Offset', 0, { min: -500, max: 500, legend: false })
 

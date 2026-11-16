@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      Auto Fib Extension
 //@short     Auto Fib Ext
 //@placement overlay
@@ -62,7 +62,7 @@ const LEVELS = [
 const UPPER = 0.236
 const LOWER = 1
 
-// The original's `depth / 2` is fractional for an odd depth; the bar offset truncates
+// `depth / 2` is fractional for an odd depth; the bar offset truncates
 // while the window runs the full 2 · (depth / 2) = depth bars.
 const len = Math.floor(depth / 2)
 function pivotAt(src, t, isHigh) {

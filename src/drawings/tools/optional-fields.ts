@@ -1,4 +1,4 @@
-import { isFibonacciLevel } from '../fibonacci'
+import { isFibonacciLevel, MAX_FIBONACCI_LEVELS } from '../fibonacci'
 import { isColor } from '../../core/color'
 
 // The settings fields the Fibonacci, pattern and projection tools added are
@@ -15,7 +15,7 @@ export const isLineStyleValue: FieldCheck = (value) => value === 'solid' || valu
 export const isLineWidth: FieldCheck = (value) => isFiniteNumber(value) && (value as number) >= 1 && (value as number) <= 4
 export const isHAlign: FieldCheck = (value) => value === 'left' || value === 'center' || value === 'right'
 export const isVAlign: FieldCheck = (value) => value === 'top' || value === 'middle' || value === 'bottom'
-export const isLevelTable: FieldCheck = (value) => Array.isArray(value) && value.length <= 48 && value.every(isFibonacciLevel)
+export const isLevelTable: FieldCheck = (value) => Array.isArray(value) && value.length <= MAX_FIBONACCI_LEVELS && value.every(isFibonacciLevel)
 
 /** A number within [min, max]. */
 export function inRange(min: number, max: number): FieldCheck {
@@ -32,7 +32,8 @@ export function isRecordOf(checks: Record<string, FieldCheck>): FieldCheck {
   return (value) => {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
     const record = value as Record<string, unknown>
-    return Object.keys(record).every((key) => key in checks && (record[key] === undefined || checks[key](record[key])))
+    // Its own keys only: "constructor" or "__proto__" in a save names no check.
+    return Object.keys(record).every((key) => Object.hasOwn(checks, key) && (record[key] === undefined || checks[key](record[key])))
   }
 }
 
@@ -40,7 +41,7 @@ export function isRecordOf(checks: Record<string, FieldCheck>): FieldCheck {
 export function dropInvalidFields<D extends object>(drawing: D, checks: Record<string, FieldCheck>): D {
   const record = drawing as Record<string, unknown>
   for (const [key, check] of Object.entries(checks)) {
-    if (key in record && record[key] !== undefined && !check(record[key])) delete record[key]
+    if (Object.hasOwn(record, key) && record[key] !== undefined && !check(record[key])) delete record[key]
   }
   return drawing
 }

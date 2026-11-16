@@ -462,7 +462,7 @@ export const QTY_PRECISION_OPTIONS: readonly SettingsOption[] = [
 ]
 
 /**
- * The usual Long / Short Position dialog, as far as the the default box goes: the
+ * The usual Long / Short Position dialog, as far as the default box goes: the
  * sizing inputs, the three prices (moving the entry carries the target and
  * stop with it, as is usual: it keeps their distances in ticks), and the
  * lines, colours, zones and stats.

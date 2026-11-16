@@ -201,8 +201,8 @@ function drawMarker(ctx: CanvasRenderingContext2D, marker: IndicatorMarker, fram
 /** A filled tag with a pointer toward its point (the usual label style). */
 function drawLabel(ctx: CanvasRenderingContext2D, label: IndicatorLabel, x: number, y: number, background: string): void {
   ctx.font = SMALL_FONT
-  const lines = label.text.split('\n').slice(0, 6)
-  const width = Math.max(...lines.map((line) => ctx.measureText(line).width)) + 10
+  const { lines, textWidth } = labelLayout(ctx, label.text)
+  const width = textWidth + 10
   const lineHeight = 13
   const height = lines.length * lineHeight + 6
   const pointer = label.anchor === 'center' ? 0 : 5
@@ -227,8 +227,51 @@ function drawLabel(ctx: CanvasRenderingContext2D, label: IndicatorLabel, x: numb
   ctx.fill()
   // The tag may be see-through (Auto Fib's are fully clear): read the text
   // against the tag as it looks over the chart.
-  ctx.fillStyle = ensureContrast(label.textColor, blend(label.color, background, 1))
+  ctx.fillStyle = labelTextColor(label.textColor, label.color, background)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
   lines.forEach((line, k) => ctx.fillText(line, left + width / 2, top + 3 + k * lineHeight))
+}
+
+/** How many label texts and colour pairs are remembered before the oldest half is let go. */
+const LABEL_CACHE = 2_000
+
+/** Everything of a Map past `LABEL_CACHE` entries but its newest half. */
+function trim<V>(cache: Map<string, V>): void {
+  if (cache.size <= LABEL_CACHE) return
+  let drop = cache.size - LABEL_CACHE / 2
+  for (const key of cache.keys()) {
+    if (drop-- <= 0) break
+    cache.delete(key)
+  }
+}
+
+const labelLayouts = new Map<string, { lines: string[]; textWidth: number }>()
+
+/** A label's lines (six at most) and the width of its widest, measured once per text: labels are drawn every frame, their text rarely changes. */
+function labelLayout(ctx: CanvasRenderingContext2D, text: string): { lines: string[]; textWidth: number } {
+  let layout = labelLayouts.get(text)
+  if (!layout) {
+    const lines = text.split('\n').slice(0, 6)
+    let textWidth = 0
+    for (const line of lines) textWidth = Math.max(textWidth, ctx.measureText(line).width)
+    layout = { lines, textWidth }
+    labelLayouts.set(text, layout)
+    trim(labelLayouts)
+  }
+  return layout
+}
+
+const labelTextColors = new Map<string, string>()
+
+/** The text colour that reads on a tag of `color` over `background`, worked out once per combination. */
+function labelTextColor(textColor: string, color: string, background: string): string {
+  const key = `${textColor}|${color}|${background}`
+  let found = labelTextColors.get(key)
+  if (found === undefined) {
+    found = ensureContrast(textColor, blend(color, background, 1))
+    labelTextColors.set(key, found)
+    trim(labelTextColors)
+  }
+  return found
 }

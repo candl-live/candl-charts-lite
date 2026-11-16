@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { openHarness, probe } from './support'
+import { openHarness, probe, steady } from './support'
 
 test.describe('a chart', () => {
   test('mounts a canvas in its element and loads 10,000 bars', async ({ page }) => {
     const watch = await openHarness(page)
     const count = await page.evaluate(async () => {
       window.makeChart('chart', { count: 10_000 })
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await window.settled()
       return window.chart.getDataList().length
     })
     expect(await page.locator('#chart canvas').count()).toBeGreaterThan(0)
@@ -18,12 +18,12 @@ test.describe('a chart', () => {
     await openHarness(page)
     const [before, after] = await page.evaluate(async () => {
       window.makeChart('chart')
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await window.settled()
       const width = () => document.querySelector('#chart canvas')!.getBoundingClientRect().width
       const before = width()
       document.getElementById('chart')!.style.right = '400px'
       window.chart.resize()
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await window.drawn()
       return [before, width()]
     })
     expect(Math.round(before - after)).toBe(400)
@@ -33,7 +33,7 @@ test.describe('a chart', () => {
     await openHarness(page)
     await page.evaluate(async () => {
       window.makeChart('chart')
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await window.settled()
     })
     const asked = await page.evaluate(() => {
       const before = (window as unknown as { __probe: { snapshot(): { rafRequested: number } } }).__probe.snapshot().rafRequested
@@ -58,17 +58,15 @@ test.describe('a chart', () => {
     await openHarness(page)
     await page.evaluate(async () => {
       window.makeChart('chart')
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await window.settled()
     })
     const axis = { x: 1130, y: 0, width: 70, height: 640 }
     const time = { x: 300, y: 640, width: 500, height: 60 }
     await page.mouse.move(5, 5)
-    await page.waitForTimeout(150)
-    const [axisBefore, timeBefore] = [await page.screenshot({ clip: axis }), await page.screenshot({ clip: time })]
+    const [axisBefore, timeBefore] = [await steady(page, axis), await steady(page, time)]
     await page.mouse.move(600, 300)
-    await page.waitForTimeout(150)
-    expect((await page.screenshot({ clip: axis })).equals(axisBefore)).toBe(false)
-    expect((await page.screenshot({ clip: time })).equals(timeBefore)).toBe(false)
+    await expect.poll(async () => (await page.screenshot({ clip: axis })).equals(axisBefore)).toBe(false)
+    await expect.poll(async () => (await page.screenshot({ clip: time })).equals(timeBefore)).toBe(false)
   })
 
   test('drops bars that are not bars, from the loader and live, without throwing', async ({ page }) => {
@@ -77,7 +75,7 @@ test.describe('a chart', () => {
       const good = window.makeBars(200)
       const bars = [...good.slice(0, 50), { ...good[50], open: NaN }, { timestamp: 1, open: 1 }, null, { ...good[51], timestamp: 'x' }, { ...good[52], close: Infinity }, ...good.slice(53)]
       window.makeChart('chart', { bars })
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await window.settled()
       const loaded = window.chart.getDataList().length
       for (const junk of [{ timestamp: NaN, open: 1, high: 1, low: 1, close: 1 }, null, { open: 'x' }, undefined]) window.push(junk)
       const after = window.chart.getDataList()

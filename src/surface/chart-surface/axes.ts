@@ -4,16 +4,61 @@ import { PriceScale, formatPrice, computeTimeTicks, formatTimeTickLabel, formatP
 import { PRICE_AXIS_W } from '../layout'
 import type { ChartSurface } from './index'
 
+/** The widest of the price axis's two end labels, as last measured for each surface. */
+const axisTextWidths = new WeakMap<ChartSurface, { key: string; widest: number }>()
+
+export function forgetAxisTextWidth(surface: ChartSurface): void {
+  axisTextWidths.delete(surface)
+}
+
+interface TagBand { top: number; bottom: number }
+
+/** Where the layers' tags sit on the price axis, as each last drew them. */
+function axisTagBands(surface: ChartSurface): TagBand[] {
+  return [
+    ...surface.layers.map((entry) => entry.layer.axisTagBand?.() ?? null).filter((band): band is TagBand => band !== null),
+    ...surface.layers.flatMap((entry) => entry.layer.axisTagBands?.() ?? []),
+  ]
+}
+
+const bandsKey = (bands: readonly TagBand[]): string => bands.map((band) => `${Math.round(band.top)}:${Math.round(band.bottom)}`).join(',')
+
+/** The tag places the axis labels of each surface's last paint gave way to, and the ones of the paint before it. */
+const labelBands = new WeakMap<ChartSurface, { used: string; before: string | null }>()
+
+/**
+ * Whether the tags moved in the paint just done. The axis labels are drawn before the layers, so they gave way
+ * to where the tags were a paint ago: a label would stay hidden beside a tag that left (or show under one that
+ * came) until something else painted the chart. True asks for one more paint, which puts them right.
+ *
+ * Tags that only swap between two places from one paint to the next would be chased for ever: those are left.
+ */
+export function axisTagsMoved(surface: ChartSurface): boolean {
+  const held = labelBands.get(surface)
+  if (!held) return false
+  const now = bandsKey(axisTagBands(surface))
+  return now !== held.used && now !== held.before
+}
+
 export function updateAxisWidth(surface: ChartSurface): void {
   const ctx = surface.ctx
   // The labels lie between the visible prices; the live tag only shows inside them.
   const samples = [surface.priceHi, surface.priceLo].filter((value) => Number.isFinite(value))
   if (samples.length === 0) return
-  ctx.save()
-  ctx.font = scaleFont(surface.chartSettings.scaleTextSize)
+  const font = scaleFont(surface.chartSettings.scaleTextSize)
+  const texts = samples.map((value) => formatPrice(value, surface.precision))
+  // Most frames read the same two prices as the last (a pointer move, a pan along the bars): measured once.
+  const key = `${font}\n${texts.join('\n')}`
+  const held = axisTextWidths.get(surface)
   let widest = 0
-  for (const value of samples) widest = Math.max(widest, ctx.measureText(formatPrice(value, surface.precision)).width)
-  ctx.restore()
+  if (held && held.key === key) widest = held.widest
+  else {
+    ctx.save()
+    ctx.font = font
+    for (const text of texts) widest = Math.max(widest, ctx.measureText(text).width)
+    ctx.restore()
+    axisTextWidths.set(surface, { key, widest })
+  }
   // Labels start 8px past the plot: wider only once the longest wouldn't fit.
   const needed = Math.max(PRICE_AXIS_W, Math.ceil(widest) + 9)
   if (needed > surface.axisWidth || needed < surface.axisWidth - 8) {
@@ -71,10 +116,8 @@ export function drawAxisLabels(
   ctx.textAlign = 'left'
   // Labels the live price tag (and its countdown) would half cover give way
   // to it, rather than peeking out from under it.
-  const tagBands = [
-    ...surface.layers.map((entry) => entry.layer.axisTagBand?.() ?? null).filter((band): band is { top: number; bottom: number } => band !== null),
-    ...surface.layers.flatMap((entry) => entry.layer.axisTagBands?.() ?? []),
-  ]
+  const tagBands = axisTagBands(surface)
+  labelBands.set(surface, { used: bandsKey(tagBands), before: labelBands.get(surface)?.used ?? null })
   const labelled = (ticks: readonly number[]): number[] => ticks.filter((v) => {
     const y = scale.priceToY(v)
     if (y < plotTop + 8 || y > plotTop + plotHeight - 34) return false

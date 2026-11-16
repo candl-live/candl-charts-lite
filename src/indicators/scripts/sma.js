@@ -1,11 +1,11 @@
-//@version   4
+//@version   5
 //@name      Simple Moving Average
 //@short     SMA
 //@placement overlay
 //@category  Moving averages
 
 // The standard "Simple moving average".
-// The SMA of the source over Length bars, plus the original's optional
+// The SMA of the source over Length bars, plus an optional
 // "Smoothing" block: a second moving average of the SMA itself (off by
 // default), optionally with Bollinger Bands around it.
 const period = input.int('period', 'Length', 9, { min: 1, max: 500 })
@@ -18,7 +18,7 @@ const bbMult = input.float('bbMult', 'BB StdDev', 2, { min: 0.001, max: 50, step
 const out = ta.sma(src, period)
 plot(out, { name: 'sma', color: '#EF6C00', offset })
 
-// The smoothing lines take no offset in the original either.
+// The smoothing lines take no offset.
 if (maType !== 'None') {
   const isBB = maType === 'SMA + Bollinger Bands'
   // "SMA + Bollinger Bands" smooths with an SMA too; VWMA weights by the bar's volume.

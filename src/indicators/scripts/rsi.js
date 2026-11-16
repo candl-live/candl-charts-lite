@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      Relative Strength Index
 //@short     RSI
 //@placement pane
@@ -9,7 +9,7 @@
 // Wilder's RSI: source-to-source gains and losses, each smoothed with RMA
 // (seeded with the SMA of the first `period` changes), then
 // RSI = 100 − 100 / (1 + up / down). A window with no losses reads 100, one
-// with no gains reads 0. As in the original, an SMA(14) of the RSI is drawn by
+// with no gains reads 0. An SMA(14) of the RSI is drawn by
 // default ("Smoothing"), optionally with Bollinger Bands around it, and regular
 // divergences can be marked.
 const period = input.int('period', 'RSI Length', 14, { min: 1 })
@@ -34,7 +34,7 @@ hline(50, { name: 'Middle Band', color: '#787B8680' })
 hline(30, { name: 'Lower Band', color: '#787B86' })
 bgfill(70, 30, { color: '#7E57C2', opacity: 0.1 })
 
-// The original shades the RSI above 70 green and below 30 red with a gradient;
+// The RSI above 70 is shaded green and below 30 red;
 // this runtime has no gradient fills, so it is a flat tint over the same area.
 const overbought = rsi.map((v) => (v !== null && v > 70 ? v : null))
 const oversold = rsi.map((v) => (v !== null && v < 30 ? v : null))
@@ -57,8 +57,8 @@ if (maType !== 'None') {
   }
 }
 
-// Divergence (off by default), as the original's RSI: pivots on the RSI with 5
-// bars each side; at each pivot low the previous pivot low is the original
+// Divergence (off by default): pivots on the RSI with 5
+// bars each side; at each pivot low the previous pivot low is compared
 // if it was confirmed 5–60 bars earlier (barssince(plFound[1])). Bull: RSI
 // higher low with a price lower low; Bear mirrors it on pivot highs.
 if (calculateDivergence) {

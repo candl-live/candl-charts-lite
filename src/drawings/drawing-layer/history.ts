@@ -3,7 +3,11 @@ import { rememberToolStyle, styleOf } from '../tool-defaults'
 import { movedStep, newStep, stillRedoable } from '../../core/history-order'
 import type { DrawingLayer } from './index'
 import { HISTORY_LIMIT, type DrawingHistoryState, type SettingsSession } from './model'
-import { cloneDrawing, cloneHistoryState } from './drawing-utils'
+import type { Drawing } from '../types'
+import { cloneDrawing } from './drawing-utils'
+
+/** How long (ms) after an edit another with the same merge key still joins its undo step. */
+const MERGE_WINDOW_MS = 750
 
 export function undo(layer: DrawingLayer): boolean {
   const previous = layer.book.undoStack.pop()
@@ -70,7 +74,8 @@ export function beginSettingsSession(layer: DrawingLayer): SettingsSession | nul
     drawingId: drawing.id,
     before: layer.historySnapshot(),
     undoTop: layer.book.undoStack.at(-1) ?? null,
-    redo: layer.book.redoStack.map(cloneHistoryState),
+    // Snapshots are never changed once taken, so the steps themselves are shared.
+    redo: layer.book.redoStack.map((entry) => ({ ...entry })),
   }
 }
 
@@ -85,7 +90,7 @@ export function commitSettingsSession(layer: DrawingLayer, session: SettingsSess
   // What Ok keeps is the tool's style from now on (what Cancel puts back is not).
   if (now && then && styleOf(now) !== styleOf(then)) rememberToolStyle(now)
   if (now && then && JSON.stringify(now) !== JSON.stringify(then)) {
-    layer.book.undoStack.push({ ...cloneHistoryState(session.before), step: newStep() })
+    layer.book.undoStack.push({ ...session.before, step: newStep() })
     if (layer.book.undoStack.length > HISTORY_LIMIT) layer.book.undoStack.shift()
     layer.book.redoStack = []
   } else {
@@ -122,23 +127,56 @@ export function dropSessionHistory(layer: DrawingLayer, session: SettingsSession
   layer.book.lastHistoryMergeAt = 0
 }
 
+/**
+ * Everything as it is now, for an undo step to put back. A snapshot's
+ * drawings are copies nothing may change afterwards: one that is the same as
+ * in the snapshot before is that snapshot's own copy again, so a hundred
+ * steps of a thousand drawings hold each drawing once per change to it, not a
+ * hundred times.
+ */
 export function historySnapshot(layer: DrawingLayer): DrawingHistoryState {
+  const known = layer.book.snapshotCache
+  const next = new Map<string, { json: string; copy: Drawing }>()
+  const drawings = layer.drawings.map((drawing) => {
+    const json = JSON.stringify(drawing)
+    const last = known.get(drawing.id)
+    const entry = last && last.json === json ? last : { json, copy: JSON.parse(json) as Drawing }
+    next.set(drawing.id, entry)
+    return entry.copy
+  })
+  layer.book.snapshotCache = next
   return {
-    drawings: layer.drawings.map((drawing) => cloneDrawing(drawing)),
+    drawings,
     selectedId: layer.selectedId,
     extraSelectedIds: [...layer.extraSelectedIds],
   }
 }
 
-export function recordHistory(layer: DrawingLayer, state: DrawingHistoryState, mergeKey?: string): void {
-  const now = Date.now()
+/** Whether an edit with `mergeKey` made now joins the undo step before it (a held slider, an arrow key held down). */
+export function mergesWithLast(layer: DrawingLayer, mergeKey: string | undefined): boolean {
   const book = layer.book
-  const merge = mergeKey !== undefined
+  return mergeKey !== undefined
     && mergeKey === book.lastHistoryMergeKey
-    && now - book.lastHistoryMergeAt < 750
+    && book.undoStack.length > 0
+    && Date.now() - book.lastHistoryMergeAt < MERGE_WINDOW_MS
+}
+
+/** The snapshot an edit with `mergeKey` records, taken before it: none (null) when it joins the step before. */
+export function snapshotForEdit(layer: DrawingLayer, mergeKey?: string): DrawingHistoryState | null {
+  return mergesWithLast(layer, mergeKey) ? null : layer.historySnapshot()
+}
+
+/**
+ * Records an edit: `state` is everything as it was before it (a snapshot the
+ * caller no longer uses), or null for an edit that joins the step before it
+ * (see snapshotForEdit).
+ */
+export function recordHistory(layer: DrawingLayer, state: DrawingHistoryState | null, mergeKey?: string): void {
+  const book = layer.book
+  const merge = state === null || mergesWithLast(layer, mergeKey)
   const step = newStep()
-  if (!merge) {
-    book.undoStack.push({ ...cloneHistoryState(state), step })
+  if (!merge && state) {
+    book.undoStack.push({ ...state, step })
     if (book.undoStack.length > HISTORY_LIMIT) book.undoStack.shift()
   } else {
     // The run of merged steps (nudges) now ends here.
@@ -147,7 +185,7 @@ export function recordHistory(layer: DrawingLayer, state: DrawingHistoryState, m
   }
   book.redoStack = []
   book.lastHistoryMergeKey = mergeKey ?? null
-  book.lastHistoryMergeAt = now
+  book.lastHistoryMergeAt = Date.now()
 }
 
 export function restoreHistory(layer: DrawingLayer, state: DrawingHistoryState): void {

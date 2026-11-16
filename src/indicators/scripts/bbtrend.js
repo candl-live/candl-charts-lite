@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      BBTrend
 //@short     BBTrend
 //@placement pane
@@ -10,7 +10,7 @@
 // Columns: strong green when positive and not falling, weak green when
 // positive and falling, weak red when negative and rising, strong red when
 // negative and not rising. Anything else (zero, or no previous value to
-// compare with) is weak green, as the original's switch falls through to it.
+// compare with) is weak green.
 const shortLength = input.int('short', 'Short BB Length', 20, { min: 1, max: 5000 })
 const longLength = input.int('long', 'Long BB Length', 50, { min: 1, max: 5000 })
 const mult = input.float('mult', 'StdDev', 2, { min: 0.001, max: 50, step: 0.25 })
@@ -36,7 +36,7 @@ for (let i = 0; i < bar_count; i++) {
   const lLo = lMid[i] - mult * lDev[i]
   const v = ((Math.abs(sLo - lLo) - Math.abs(sUp - lUp)) / sMid[i]) * 100
   trend[i] = v
-  // The original compares against bbTrend[1]; with no previous value both tests are false.
+  // Compared against the bar before; with no previous value both tests are false.
   const p = i > 0 ? trend[i - 1] : null
   colors[i] = p === null ? WEAK_UP
     : v > 0 && v >= p ? STRONG_UP

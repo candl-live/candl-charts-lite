@@ -12,7 +12,7 @@ function closes(): number[] {
     out.push(price)
     if (random() < 0.1) out.push(price)
   }
-  // Down into 80,678.9, then 80,678.9 again (the deck's alert at 01:49:02).
+  // Down into 80,678.9, then 80,678.9 again.
   out.push(80_700.3, 80_678.9, 80_678.9)
   return out
 }
@@ -28,15 +28,16 @@ describe('ta.sma over a long history', () => {
     for (let i = 1; i < close.length; i++) if (close[i] === close[i - 1]) expect(crosses[i]).toBe(false)
   })
 
-  it('adds a short window up fresh, and a long one as before', () => {
+  it('adds a short window up fresh, and keeps a running total of a long one that never drifts far', () => {
     const close = closes()
     expect(sum(close, 3).at(-1)).toBe(80_700.3 + 80_678.9 + 80_678.9)
     const long = sma(close, 50)
-    let running = 0
-    for (let i = 0; i < close.length; i++) {
-      running += close[i]!
-      if (i >= 50) running -= close[i - 50]!
+    // The window's own values added up from scratch: the running total is worked out again every 50 bars, so it
+    // stays within a few bars' rounding of this however long the history.
+    for (let i = 49; i < close.length; i += 37) {
+      let fresh = 0
+      for (let j = i - 49; j <= i; j++) fresh += close[j]!
+      expect(Math.abs((long[i] as number) - fresh / 50)).toBeLessThan(1e-9)
     }
-    expect(long.at(-1)).toBe(running / 50)
   })
 })

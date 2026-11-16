@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DrawingLayer, listWorkspaceDrawings, removeScopeDrawings } from './drawing-layer'
+import { DrawingLayer, listWorkspaceDrawings, removeScopeDrawings, flushDrawingWrites } from './drawing-layer'
 import { newLayer } from './tools/test-support'
 import type { Drawing, DrawingKind, TrendLineDrawing } from './types'
 
@@ -151,6 +151,7 @@ describe('drawings made before names were numbered, and the market list', () => 
     expect(listWorkspaceDrawings().map((market) => market.scope)).toEqual(['example futures:btcusdt'])
     removeScopeDrawings('example futures:btcusdt')
     expect(live.listDrawings()).toEqual([])
+    flushDrawingWrites()
     expect(storage.get(keyOf('Example Futures:BTCUSDT'))).toBe('[]')
     expect(live.undo()).toBe(true)
     expect(live.listDrawings()).toHaveLength(2)

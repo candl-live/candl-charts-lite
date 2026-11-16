@@ -60,7 +60,7 @@ export function buildPriceScale(surface: ChartSurface, plotTop: number, plotHeig
     const span = (logMax - logMin) / fill
     logMin -= span * bottom
     logMax += span * top
-    // Replay fit floor is a final (already padded) band — union it after
+    // The fit floor is a final (already padded) band — union it after
     // padding so re-fitting reproduces it exactly. See the linear branch.
     if (surface.priceFitFloor !== null && surface.priceFitFloor.min > 0) {
       logMin = Math.min(logMin, Math.log(surface.priceFitFloor.min))
@@ -73,10 +73,10 @@ export function buildPriceScale(surface: ChartSurface, plotTop: number, plotHeig
   const span = (max - min) / fill
   min -= span * bottom
   max += span * top
-  // Replay cut: never fit tighter than the band visible at the moment of
-  // the cut. The floor is a final (already padded) band, so it must be
-  // unioned after padding — the confirm click then changes nothing, while
-  // new extremes printed during playback still expand the scale naturally.
+  // A series cut short at its end: never fit tighter than the band visible
+  // at the moment of the cut. The floor is a final (already padded) band, so
+  // it must be unioned after padding: setting it then changes nothing, while
+  // new extremes among the bars that follow still expand the scale naturally.
   if (surface.priceFitFloor !== null) {
     min = Math.min(min, surface.priceFitFloor.min)
     max = Math.max(max, surface.priceFitFloor.max)

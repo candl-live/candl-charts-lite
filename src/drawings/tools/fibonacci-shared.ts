@@ -5,6 +5,7 @@ import {
   createDefaultFibonacciTimeExtensionLevels,
   createDefaultFibonacciTimeZoneLevels,
   isFibonacciLevel,
+  MAX_FIBONACCI_LEVELS,
 } from '../fibonacci'
 import type {
   Drawing,
@@ -94,5 +95,5 @@ export function applyLevelsPatch(drawing: FibonacciLevelsDrawing, patch: Drawing
 /** A stored `multicolor` / `levels` pair is well formed. */
 export function hasValidLevels(value: Record<string, unknown>): boolean {
   return (value.multicolor === undefined || typeof value.multicolor === 'boolean')
-    && (value.levels === undefined || (Array.isArray(value.levels) && value.levels.every(isFibonacciLevel)))
+    && (value.levels === undefined || (Array.isArray(value.levels) && value.levels.length <= MAX_FIBONACCI_LEVELS && value.levels.every(isFibonacciLevel)))
 }

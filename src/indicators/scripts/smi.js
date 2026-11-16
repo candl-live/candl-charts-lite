@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Stochastic Momentum Index
 //@short     SMI
 //@placement pane
@@ -9,7 +9,7 @@
 // Close relative to the midpoint of the %K-bar high/low range, double-EMA
 // smoothed, over the double-EMA smoothed range:
 //   SMI = 200 · ema(ema(close − (hh + ll)/2, d), d) / ema(ema(hh − ll, d), d)
-// A smoothed range of 0 divides by zero, which the original leaves as na (a gap).
+// A smoothed range of 0 divides by zero, which leaves no value (a gap).
 // Signal = EMA(SMI, EMA length).
 const kLen = input.int('kLength', '%K Length', 10, { min: 1, max: 15000 })
 const dLen = input.int('dLength', '%D Length', 3, { min: 1, max: 4999 })

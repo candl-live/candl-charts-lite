@@ -1,11 +1,11 @@
-//@version   3
+//@version   4
 //@name      Ulcer Index
 //@short     Ulcer Index
 //@placement pane
 //@category  Volatility
 
-// The standard "Ulcer index", which uses
-// ulcerIndex() from the standard ta library.
+// The standard "Ulcer index".
+//
 // Ulcer Index = sqrt(Σ drawdown² / n) over n bars (the RMS), where drawdown is
 // the percent the source sits below its n-bar high: 100 · (src − highest) / highest.
 const src = input.source('source', 'Source', 'close')

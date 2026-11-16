@@ -72,7 +72,7 @@ export interface DrawingStylePatch {
   degree?: WaveDegree
   intervalVisibility?: IntervalVisibility
   resolutionVisibility?: ResolutionVisibility
-  /** earlier port: shapes — a shape's fill on or off (ShapeFill.background). */
+  /** A shape's fill on or off (ShapeFill.background). */
   background?: boolean
   textColor?: string
   fontSize?: number

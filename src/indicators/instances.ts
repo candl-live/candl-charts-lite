@@ -12,7 +12,7 @@ import type { IndicatorDef } from './types'
 export const INSTANCE_PALETTE = ['#5b8def', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6', '#84cc16']
 let instanceCounter = 0
 
-/** The most indicators one chart carries (the original's own limit). */
+/** The most indicators one chart carries. */
 export const MAX_INDICATORS_PER_CHART = 25
 
 /** What a chart says when a 26th indicator is asked for. */

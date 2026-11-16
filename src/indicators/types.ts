@@ -19,11 +19,17 @@ export type PlotStyle = 'line' | 'stepline' | 'area' | 'histogram' | 'columns' |
 /** An output that is a color for each bar (the candles', the background's), not values to draw or read. */
 export const isColorsOnly = (style: PlotStyle | undefined): boolean => style === 'barcolor' || style === 'bgcolor'
 
+/**
+ * One value a bar. A plain array marks a bar without a value with null; a Float64Array (what a script's run
+ * comes back as) marks it with NaN. Readers take a value only when it is a finite number, which covers both.
+ */
+export type Series = readonly (number | null)[] | Float64Array
+
 export interface IndicatorOutput {
   name: string // e.g. "basis", "upper", "signal"
   /** Aligned 1:1 with the candles; a positive offset may extend it past the
    *  last candle (Ichimoku's cloud), and the renderer draws into future bars. */
-  values: (number | null)[]
+  values: Series
   color: string // CSS color (line stroke / histogram fill) — the default
   style?: PlotStyle // default 'line'
   lineWidth?: number // line plots; defaults to 1.5 when absent
@@ -39,7 +45,7 @@ export interface IndicatorOutput {
    *  custom plot recolor by bar (regime shading, gradient lines, etc.). */
   colors?: (string | null)[]
   /** style:'fill' — the opposite edge of the band (filled between `values` and this). */
-  fillTo?: (number | null)[]
+  fillTo?: Series
   /** style:'fill' — fill opacity 0–1 (default 0.15). */
   fillOpacity?: number
   /** line / stepline / area: join the points either side of a gap (no value)

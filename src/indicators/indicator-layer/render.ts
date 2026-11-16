@@ -187,19 +187,24 @@ export function drawIndicatorOutput(
     const r = Math.max(1.5, Math.min(3, frame.ts.barSpacing() * 0.25))
     ctx.save()
     ctx.lineWidth = output.lineWidth ?? 1.5
+    // The colour is set when it changes, not on every mark.
+    let current: string | null = null
     for (let index = Math.max(0, from); index <= end; index += 1) {
       const value = output.values[index]
       if (!valid(value)) continue
       const x = frame.ts.centerX(index)
       const y = scale.priceToY(value)
       const color = output.colors?.[index] ?? output.color
-      if (style === 'circles') {
+      if (color !== current) {
+        current = color
         ctx.fillStyle = color
+        ctx.strokeStyle = color
+      }
+      if (style === 'circles') {
         ctx.beginPath()
         ctx.arc(x, y, r, 0, Math.PI * 2)
         ctx.fill()
       } else {
-        ctx.strokeStyle = color
         ctx.beginPath()
         ctx.moveTo(x - r, y)
         ctx.lineTo(x + r, y)
@@ -214,10 +219,12 @@ export function drawIndicatorOutput(
   if (style === 'columns') {
     const width = Math.max(1, Math.floor(frame.ts.barSpacing() * 0.8))
     const bottom = scale.bottom
+    let current: string | null = null
     for (let index = Math.max(0, from); index <= end; index += 1) {
       const value = output.values[index]
       if (!valid(value)) continue
-      ctx.fillStyle = output.colors?.[index] ?? output.color
+      const color = output.colors?.[index] ?? output.color
+      if (color !== current) ctx.fillStyle = current = color
       fillBar(ctx, frame.ts.centerX(index) - width / 2, width, Math.min(bottom, scale.priceToY(value)), bottom, true)
     }
     return
@@ -252,10 +259,27 @@ export function drawIndicatorOutput(
     const zero = Math.min(Math.max(scale.priceToY(0), scale.top), scale.bottom)
     const upColor = output.upColor ?? output.color
     const downColor = output.downColor ?? output.color
-    for (let index = Math.max(0, from); index <= end; index += 1) {
+    const first = Math.max(0, from)
+    const colors = output.colors
+    if (!colors && upColor !== downColor) {
+      // Bars don't overlap, so all the ones above zero go in one colour, then all the ones below in the other:
+      // two colour changes a frame, not one a bar.
+      for (const up of [true, false]) {
+        ctx.fillStyle = up ? upColor : downColor
+        for (let index = first; index <= end; index += 1) {
+          const value = output.values[index]
+          if (!valid(value) || (value >= 0) !== up) continue
+          fillBar(ctx, frame.ts.centerX(index) - width / 2, width, scale.priceToY(value), zero, up)
+        }
+      }
+      return
+    }
+    let current: string | null = null
+    for (let index = first; index <= end; index += 1) {
       const value = output.values[index]
       if (!valid(value)) continue
-      ctx.fillStyle = output.colors?.[index] ?? (value >= 0 ? upColor : downColor)
+      const color = colors?.[index] ?? (value >= 0 ? upColor : downColor)
+      if (color !== current) ctx.fillStyle = current = color
       fillBar(ctx, frame.ts.centerX(index) - width / 2, width, scale.priceToY(value), zero, value >= 0)
     }
     return
@@ -272,15 +296,19 @@ export function drawIndicatorOutput(
   const step = style === 'stepline'
   // A segment takes the color of the bar it ends on; runs of one color share a path.
   let pathColor: string | null = null
-  let prev: { x: number; y: number } | null = null
+  // The point before, as two numbers (no object a point a frame).
+  let joined = false
+  let prevX = 0
+  let prevY = 0
   ctx.beginPath()
   for (let index = start; index <= last; index += 1) {
     const value = output.values[index]
     if (!valid(value)) {
-      if (!bridge) prev = null
+      if (!bridge) joined = false
       continue
     }
-    const point = { x: frame.ts.centerX(index), y: scale.priceToY(value) }
+    const x = frame.ts.centerX(index)
+    const y = scale.priceToY(value)
     const color = output.colors?.[index] ?? output.color
     if (color !== pathColor) {
       if (pathColor !== null) {
@@ -289,14 +317,16 @@ export function drawIndicatorOutput(
       }
       ctx.beginPath()
       pathColor = color
-      if (prev) ctx.moveTo(prev.x, prev.y)
+      if (joined) ctx.moveTo(prevX, prevY)
     }
-    if (prev) {
+    if (joined) {
       // stepline: hold the previous value until this bar, then jump.
-      if (step) ctx.lineTo(point.x, prev.y)
-      ctx.lineTo(point.x, point.y)
-    } else ctx.moveTo(point.x, point.y)
-    prev = point
+      if (step) ctx.lineTo(x, prevY)
+      ctx.lineTo(x, y)
+    } else ctx.moveTo(x, y)
+    joined = true
+    prevX = x
+    prevY = y
   }
   if (pathColor !== null) {
     ctx.strokeStyle = pathColor
@@ -316,17 +346,16 @@ export function drawAreaShade(ctx: CanvasRenderingContext2D, output: IndicatorOu
   ctx.globalAlpha = AREA_SHADE
   ctx.fillStyle = output.color
   const bottom = scale.bottom
-  let run: Array<{ x: number; y: number }> = []
+  // A run is drawn as it goes: down from its first point's foot, along its points, and closed at its last point's foot.
+  let points = 0
+  let lastX = 0
   const flush = (): void => {
-    if (run.length > 1) {
-      ctx.beginPath()
-      ctx.moveTo(run[0].x, bottom)
-      for (const point of run) ctx.lineTo(point.x, point.y)
-      ctx.lineTo(run[run.length - 1].x, bottom)
+    if (points > 1) {
+      ctx.lineTo(lastX, bottom)
       ctx.closePath()
       ctx.fill()
     }
-    run = []
+    points = 0
   }
   for (let index = start; index <= last; index += 1) {
     const value = output.values[index]
@@ -334,7 +363,15 @@ export function drawAreaShade(ctx: CanvasRenderingContext2D, output: IndicatorOu
       if (!bridge) flush()
       continue
     }
-    run.push({ x: frame.ts.centerX(index), y: scale.priceToY(value) })
+    const x = frame.ts.centerX(index)
+    const y = scale.priceToY(value)
+    if (points === 0) {
+      ctx.beginPath()
+      ctx.moveTo(x, bottom)
+    }
+    ctx.lineTo(x, y)
+    points += 1
+    lastX = x
   }
   flush()
   ctx.restore()

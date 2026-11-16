@@ -1,4 +1,4 @@
-//@version   2
+//@version   3
 //@name      Technical Ratings
 //@short     Technicals
 //@placement pane
@@ -19,9 +19,9 @@
 // The columns run from −1 (strong sell) to +1 (strong buy); their colour
 // fades from sell red through neutral grey to buy blue, and grows more
 // opaque while the rating keeps strengthening (up to five bars).
-// The ratings use the chart's timeframe: the original's "Indicator Timeframe",
+// The ratings use the chart's timeframe: an "Indicator Timeframe",
 // "Plot confirmed ratings only" (which only matters on a higher timeframe)
-// and its multi-timeframe table need other timeframes' data, which charts
+// and a multi-timeframe table need other timeframes' data, which charts
 // here don't have.
 const ratingSignal = input.select('ratingSignal', 'Rating is based on', ['MAs', 'Oscillators', 'All'], 'All')
 
@@ -33,7 +33,7 @@ const COL_STRONG_SELL = [244, 67, 54] // #f44336
 const LEVEL_WEAK = 0.1
 
 const n = bar_count
-// Series as plain numbers with NaN for na: like the original, any comparison with na is false.
+// Series as plain numbers with NaN for na: any comparison with na is false.
 const num = (series) => Array.from({ length: n }, (_, i) => (typeof series[i] === 'number' && Number.isFinite(series[i]) ? series[i] : NaN))
 const prev = (series, i, k = 1) => (i - k >= 0 ? series[i - k] : NaN)
 
@@ -47,7 +47,7 @@ const base = midpoint(26)
 const lead1 = avg2(con, base)
 const lead2 = midpoint(52)
 
-// Full Stochastic 14/3/3 and Stochastic RSI 14/14/3/3 (the library's stochFull / stochRsi).
+// Full Stochastic 14/3/3 and Stochastic RSI 14/14/3/3 (full and RSI).
 const kStoch = num(ta.sma(ta.stoch(close, high, low, 14), 3))
 const dStoch = num(ta.sma(kStoch.map((x) => (Number.isNaN(x) ? null : x)), 3))
 const rsiSeries = ta.rsi(close, 14)
@@ -186,7 +186,7 @@ for (let i = 0; i < n; i++) {
 
 const rating = ratingSignal === 'MAs' ? ratingMA : ratingSignal === 'Oscillators' ? ratingOther : ratingTotal
 
-// The library's countRising(): 1–5 while the rating's size keeps growing
+// How long it has been rising: 1–5 while the rating's size keeps growing
 // (or holding), stepping back on a weaker bar, 0 when there's no signal.
 function countRising(values) {
   const out = new Array(n).fill(0)

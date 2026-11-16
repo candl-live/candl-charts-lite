@@ -7,6 +7,8 @@ import type { ChartOptions } from './api/types'
 
 export { Chart }
 export type { ChartIndicator, CreateIndicatorOptions } from './api/chart'
+export type { ChartErrorEvent, ChartEventHandler, ChartEventMap, ChartEventName, ChartPointerEvent, DataLoadedEvent, VisibleRange } from './api/events'
+export type { IndicatorColors, IndicatorParams, UpdateIndicatorOptions } from './api/indicator-update'
 export type { CrosshairOptions, CrosshairParts, LegendOptions, LegendParts } from './api/options'
 export type { ChartStyles, ChartStylesInput, ChartType, LineStyle } from './api/styles'
 export type { ControlGroup, ControlsOptions, ControlsShow, CustomButton, IndicatorButton, MainButton, PriceAxisButton, MainButtonContext, PaneButton, PaneButtonContext } from './api/controls'
@@ -43,33 +45,54 @@ export function getDefaultStyles(theme: 'light' | 'dark' = 'light'): ChartStyles
   return defaultStyles(theme === 'dark' ? 'dark' : 'light')
 }
 
-export const version = '0.0.0'
+declare const __CANDL_CHARTS_VERSION__: string
 
-const charts = new Map<HTMLElement, Chart>()
+/** The package's version, as package.json has it. */
+export const version: string = typeof __CANDL_CHARTS_VERSION__ === 'string' ? __CANDL_CHARTS_VERSION__ : '0.0.0'
 
-function containerOf(target: string | HTMLElement): HTMLElement | null {
+// Weakly held: a container taken off the page (and its chart) can be collected even if dispose() was never called.
+const charts = new WeakMap<HTMLElement, Chart>()
+
+/** An element from this page or from a frame of it (whose HTMLElement is another one), also where there is no DOM at all. */
+function isElement(value: unknown): value is HTMLElement {
+  return typeof value === 'object' && value !== null && (value as Node).nodeType === 1 && typeof (value as HTMLElement).appendChild === 'function'
+}
+
+function containerOf(target: unknown): HTMLElement | null {
   if (typeof target === 'string') return typeof document === 'undefined' ? null : document.getElementById(target)
-  return target instanceof HTMLElement ? target : null
+  return isElement(target) ? target : null
 }
 
 /**
  * Put a chart in a container, given as an element or its id. Returns null when
- * there's no such container. A container that already holds a chart returns it.
+ * there's no such container. A container that already holds a chart returns
+ * that chart as it is: the options given are not applied to it (dispose() it
+ * first for a new one).
  */
 export function init(container: string | HTMLElement, options?: ChartOptions): Chart | null {
   const element = containerOf(container)
   if (!element) return null
   const existing = charts.get(element)
-  if (existing && !existing.isDisposed()) return existing
+  if (existing && !existing.isDisposed()) {
+    if (options !== undefined) console.warn('[candl-charts] init: this container already holds a chart, which is returned as it is; the options given were not applied (call dispose() first for a new chart)')
+    return existing
+  }
   const chart = new Chart(element, options)
   charts.set(element, chart)
+  chart.onDestroy(() => {
+    if (charts.get(element) === chart) charts.delete(element)
+  })
   return chart
 }
 
-/** Remove a chart, given as the chart, its container or the container's id. */
+/** Remove a chart, given as the chart, its container or the container's id. A chart already removed is left alone. */
 export function dispose(target: Chart | string | HTMLElement): void {
-  const element = target instanceof Chart ? target.container : containerOf(target)
+  if (target instanceof Chart) {
+    // The chart itself, not whichever chart its container holds by now.
+    target.destroy()
+    return
+  }
+  const element = containerOf(target)
   if (!element) return
   charts.get(element)?.destroy()
-  charts.delete(element)
 }

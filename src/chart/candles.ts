@@ -30,6 +30,39 @@ export interface CandleStyle {
   byPrevClose: boolean
 }
 
+/** The rectangles waiting to be filled, by colour: x, y, width, height, one after the other. */
+type Fills = Map<string, number[]>
+
+// A canvas takes a run of rectangles in one colour in its stride; changing the
+// colour between every two is what costs. So a pass collects its candles'
+// parts by colour, the wicks, the bodies and the borders apart, and fills
+// each colour's in one run: the wicks first, the bodies over them, the borders
+// over those, as each candle on its own is drawn.
+const wickFills: Fills = new Map()
+const bodyFills: Fills = new Map()
+const borderFills: Fills = new Map()
+/** An indicator's bar colours can be many: past this the lists start over. */
+const MOST_COLOURS = 64
+
+function put(fills: Fills, colour: string, x: number, y: number, w: number, h: number): void {
+  let list = fills.get(colour)
+  if (!list) {
+    list = []
+    fills.set(colour, list)
+  }
+  list.push(x, y, w, h)
+}
+
+function fill(ctx: CanvasRenderingContext2D, fills: Fills): void {
+  for (const [colour, list] of fills) {
+    if (list.length === 0) continue
+    ctx.fillStyle = colour
+    for (let i = 0; i < list.length; i += 4) ctx.fillRect(list[i], list[i + 1], list[i + 2], list[i + 3])
+    list.length = 0
+  }
+  if (fills.size > MOST_COLOURS) fills.clear()
+}
+
 export function drawCandles(
   ctx: CanvasRenderingContext2D,
   candles: Candle[],
@@ -61,32 +94,30 @@ export function drawCandles(
     const top = Math.min(yO, yC)
     const bodyH = Math.max(1, Math.abs(yC - yO))
     if (!style) {
-      ctx.fillStyle = color
-      ctx.fillRect(wx, yH, 1, Math.max(1, yL - yH))
+      put(wickFills, color, wx, yH, 1, Math.max(1, yL - yH))
       // fill only — stroking the body with its own fill colour was a redundant
       // second pass per candle (and widened bodies by 1px)
-      ctx.fillRect(bx, top, bodyW, bodyH)
+      put(bodyFills, color, bx, top, bodyW, bodyH)
       continue
     }
     if (style.wick) {
       // Above and below the body only: with the body off, no wick runs through it.
-      ctx.fillStyle = override ?? (up ? style.wickUp : style.wickDown)
-      if (top > yH) ctx.fillRect(wx, yH, 1, top - yH)
-      if (yL > top + bodyH) ctx.fillRect(wx, top + bodyH, 1, yL - top - bodyH)
+      const wick = override ?? (up ? style.wickUp : style.wickDown)
+      if (top > yH) put(wickFills, wick, wx, yH, 1, top - yH)
+      if (yL > top + bodyH) put(wickFills, wick, wx, top + bodyH, 1, yL - top - bodyH)
     }
-    if (style.body) {
-      ctx.fillStyle = color
-      ctx.fillRect(bx, top, bodyW, bodyH)
-    }
+    if (style.body) put(bodyFills, color, bx, top, bodyW, bodyH)
     const border = override ?? (up ? style.borderUp : style.borderDown)
     if (style.borders && (!style.body || border !== color)) {
-      ctx.fillStyle = border
       if (bodyW >= 3 && bodyH >= 3) {
-        ctx.fillRect(bx, top, bodyW, 1)
-        ctx.fillRect(bx, top + bodyH - 1, bodyW, 1)
-        ctx.fillRect(bx, top, 1, bodyH)
-        ctx.fillRect(bx + bodyW - 1, top, 1, bodyH)
-      } else ctx.fillRect(bx, top, bodyW, bodyH)
+        put(borderFills, border, bx, top, bodyW, 1)
+        put(borderFills, border, bx, top + bodyH - 1, bodyW, 1)
+        put(borderFills, border, bx, top, 1, bodyH)
+        put(borderFills, border, bx + bodyW - 1, top, 1, bodyH)
+      } else put(borderFills, border, bx, top, bodyW, bodyH)
     }
   }
+  fill(ctx, wickFills)
+  fill(ctx, bodyFills)
+  fill(ctx, borderFills)
 }

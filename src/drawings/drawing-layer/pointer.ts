@@ -1,9 +1,9 @@
 // Pointer input: hover, press, move, release and cancel.
-import type { DrawingKind } from '../types'
+import type { Drawing, DrawingKind } from '../types'
 import { isDrawingKind } from '../types'
 import { toolFor, toolForDrawing } from '../tools'
 import type { DrawingLayer } from './index'
-import { HANDLE_HIT_RADIUS, TOUCH_HANDLE_HIT_RADIUS, type DragState, CLONE_DRAG_PX } from './model'
+import { HANDLE_HIT_RADIUS, TOUCH_HANDLE_HIT_RADIUS, type DragState, type DrawingHistoryState, CLONE_DRAG_PX } from './model'
 import { cloneDrawing, inMain } from './drawing-utils'
 
 export function cancelDraft(layer: DrawingLayer): void {
@@ -38,6 +38,7 @@ export function hoverAt(layer: DrawingLayer, x: number, y: number): string | nul
   const frame = layer.frame
   if (!frame || x < 0 || y < 0 || x > frame.plotWidth || y > frame.contentHeight) {
     layer.hoverPos = null
+    layer.hoveredId = null
     layer.pointerPos = null
     return null
   }
@@ -48,10 +49,13 @@ export function hoverAt(layer: DrawingLayer, x: number, y: number): string | nul
   if (pane === null || !layer.enterPane(pane)) {
     // Between panes, or a pane drawn too small: the crosshair runs on, nothing to pick.
     layer.hoverPos = layer.showsCrosshair() ? { x, y } : null
+    layer.hoveredId = null
     return null
   }
   // hoverPos stays in canvas rows (the crosshair's); points and hits use the pane's.
   const ly = y - layer.activeTop
+  // Nothing is hovered while a measure or a new drawing follows the pointer.
+  if (layer.measure?.active || (layer.draft && isDrawingKind(layer.tool))) layer.hoveredId = null
   if (layer.measure?.active) {
     const point = layer.pointFromXY(x, ly, true)
     if (point) layer.measure.b = point
@@ -67,11 +71,14 @@ export function hoverAt(layer: DrawingLayer, x: number, y: number): string | nul
     return 'crosshair'
   }
   layer.hoverPos = layer.showsCrosshair() ? { x, y } : null
+  // The drawing under the pointer is found here, once a move, in its own pane's
+  // rows: every drawing that paints differently when hovered just compares ids.
+  const drawing = layer.hitDrawing(x, ly)
+  layer.hoveredId = layer.hoverPos ? drawing?.id ?? null : null
   if (pane === undefined && layer.onAddAlertButton(x)) return 'pointer'
   if (isDrawingKind(layer.tool) || layer.tool === 'measure') return 'crosshair'
   const handle = layer.hitHandle(x, ly, HANDLE_HIT_RADIUS)
   if (handle) return handle.drawing.locked ? 'pointer' : 'grab'
-  const drawing = layer.hitDrawing(x, ly)
   if (drawing && !(!layer.selectionIds().includes(drawing.id) && layer.onFillOnly(drawing, x, ly))) return drawing.locked ? 'pointer' : 'move'
   return layer.hoverTarget(x, y) ?? (layer.tool === 'arrow' ? 'default' : 'crosshair')
 }
@@ -208,7 +215,7 @@ export function pointerDown(layer: DrawingLayer, x: number, canvasY: number, poi
       start,
       original: cloneDrawing(handle.drawing),
     }
-    layer.dragHistory = layer.historySnapshot()
+    // No snapshot yet: a press that never moves is a click (see completeDrag).
     return true
   }
 
@@ -229,7 +236,6 @@ export function pointerDown(layer: DrawingLayer, x: number, canvasY: number, poi
     ? new Map(members.map((entry) => [entry.id, cloneDrawing(entry)]))
     : undefined
   layer.drag = { drawingId: drawing.id, role: 'body', start, original: cloneDrawing(drawing), group }
-  layer.dragHistory = layer.historySnapshot()
   return true
 }
 
@@ -294,6 +300,7 @@ export function pointerMove(layer: DrawingLayer, x: number, canvasY: number): vo
   if (!point) return
   layer.updateDrag(point)
   layer.hoverPos = { x, y: canvasY }
+  layer.hoveredId = layer.drag.drawingId
   layer.repaint?.()
 }
 
@@ -381,7 +388,7 @@ export function pointerUp(layer: DrawingLayer, x: number, canvasY: number): void
  */
 export function startCloneDrag(layer: DrawingLayer, press: { id: string; x: number; y: number }, x: number, y: number): void {
   layer.modPress = null
-  const pressed = layer.drawings.find((drawing) => drawing.id === press.id)
+  const pressed = layer.findDrawing(press.id)
   const start = layer.pointFromXY(press.x, press.y, false)
   if (!pressed || !start) return
   const targets = layer.selectionIds().includes(pressed.id)
@@ -390,6 +397,7 @@ export function startCloneDrag(layer: DrawingLayer, press: { id: string; x: numb
   const before = layer.historySnapshot()
   const copies = layer.copiesOf(targets)
   layer.drawings.push(...copies)
+  layer.touch()
   const primary = copies[targets.indexOf(pressed)] ?? copies[0]
   layer.selectedId = primary.id
   layer.extraSelectedIds = new Set(copies.filter((copy) => copy !== primary).map((copy) => copy.id))
@@ -407,18 +415,32 @@ export function startCloneDrag(layer: DrawingLayer, press: { id: string; x: numb
   if (point) layer.updateDrag(point)
 }
 
+/** The drawings a drag moves, as they were before it: by id. */
+function dragOriginals(drag: DragState): Map<string, Drawing> {
+  return drag.group ?? new Map([[drag.drawingId, drag.original]])
+}
+
+/**
+ * Everything as it was before `drag`: taken now it's over, with the drawings
+ * it moved put back as the copies made of them at the press. So a press that
+ * never changes anything (a click picks a drawing) costs no snapshot at all.
+ */
+function preDragSnapshot(layer: DrawingLayer, drag: DragState): DrawingHistoryState {
+  const snapshot = layer.historySnapshot()
+  const originals = dragOriginals(drag)
+  snapshot.drawings = snapshot.drawings.map((drawing) => originals.get(drawing.id) ?? drawing)
+  return snapshot
+}
+
 export function completeDrag(layer: DrawingLayer, drag: DragState): void {
   // A copy is a change wherever it was let go, even where it started.
-  const changed = drag.clone !== undefined || (drag.group
-    ? [...drag.group].some(([memberId, memberOriginal]) => (
-      JSON.stringify(layer.drawings.find((entry) => entry.id === memberId)) !== JSON.stringify(memberOriginal)
-    ))
-    : JSON.stringify(layer.drawings.find((drawing) => drawing.id === drag.drawingId))
-      !== JSON.stringify(drag.original))
-  if (changed && layer.dragHistory) layer.recordHistory(layer.dragHistory)
+  const changed = drag.clone !== undefined || (drag.moved === true
+    && [...dragOriginals(drag)].some(([id, original]) => JSON.stringify(layer.findDrawing(id)) !== JSON.stringify(original)))
+  if (changed) layer.recordHistory(layer.dragHistory ?? preDragSnapshot(layer, drag))
   layer.drag = null
   layer.dragHistory = null
-  layer.persist()
+  // A press let go where it began changed nothing: nothing to save or to tell of.
+  if (changed) layer.persist()
   layer.notifySelection()
   layer.repaint?.()
 }
@@ -450,15 +472,13 @@ export function pointerCancel(layer: DrawingLayer): void {
     layer.strokeAt = null
   }
   if (layer.drag) {
-    if (layer.drag.group) {
-      for (const [memberId, memberOriginal] of layer.drag.group) {
-        const index = layer.drawings.findIndex((drawing) => drawing.id === memberId)
-        if (index >= 0) layer.drawings[index] = memberOriginal
-      }
-    } else {
-      const index = layer.drawings.findIndex((drawing) => drawing.id === layer.drag?.drawingId)
-      if (index >= 0) layer.drawings[index] = layer.drag.original
-    }
+    // Back as they were at the press, in one pass over the list.
+    const originals = dragOriginals(layer.drag)
+    layer.drawings.forEach((drawing, index) => {
+      const original = originals.get(drawing.id)
+      if (original) layer.drawings[index] = original
+    })
+    layer.touch()
     layer.drag = null
     layer.dragHistory = null
     layer.notifySelection()
@@ -469,6 +489,7 @@ export function pointerCancel(layer: DrawingLayer): void {
 
 export function leave(layer: DrawingLayer): void {
   layer.hoverPos = null
+  layer.hoveredId = null
   layer.pointerPos = null
   layer.reportCrosshair()
   layer.repaint?.()

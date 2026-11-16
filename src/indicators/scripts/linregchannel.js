@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Linear Regression Channel
 //@short     LinReg
 //@placement overlay
@@ -8,9 +8,9 @@
 // to the last `count` bars only (drawn as line shapes, not a series). The
 // bands sit ± dev × the residuals' standard deviation (divided by count − 1),
 // or at the largest high/low deviation when "Use Upper/Lower Deviation" is
-// off. A label at the channel's start shows Pearson's R. As in the original,
-// the base line is red and both band lines blue. The original also shades
-// between the lines (linefill); this runtime has no line fill, so it doesn't.
+// off. A label at the channel's start shows Pearson's R.
+// The base line is red and both band lines blue. The space between
+// the lines is not shaded: this runtime has no fill between lines.
 const count = input.int('count', 'Length', 100, { min: 1, max: 5000 })
 const src = input.source('source', 'Source', 'close')
 const useUpper = input.bool('useUpperDev', 'Use Upper Deviation', true)
@@ -71,7 +71,7 @@ if (count > 1 && last - count + 1 >= 0) {
     line(i1, startPrice + up, last, endPrice + up, { color: '#2196F3', width: 1, extend })
     line(i1, startPrice - dn, last, endPrice - dn, { color: '#2196F3', width: 1, extend })
     if (showPearson) {
-      // The original's "#.################": up to 16 decimals, trailing zeros dropped.
+      // Up to 16 decimals, trailing zeros dropped.
       const text = pearsonR.toFixed(16).replace(/0+$/, '').replace(/\.$/, '')
       label(i1, startPrice - dn, text, { color: 'rgba(255,255,255,0)', textColor: '#2196F3', anchor: 'below' })
     }

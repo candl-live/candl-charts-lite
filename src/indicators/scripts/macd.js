@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      MACD
 //@short     MACD
 //@placement pane
@@ -9,7 +9,7 @@
 //   signal    = MA(macd, signal)                      (EMA or SMA)
 //   histogram = macd − signal
 // The EMAs seed with the SMA of their first `length` values, so the signal
-// starts once it has `signal` MACD values. The histogram has the original's
+// starts once it has `signal` MACD values. The histogram has the usual
 // four colors: dark green / light green above zero (rising / not), light red /
 // red below zero (rising / not).
 const src = input.source('source', 'Source', 'close')

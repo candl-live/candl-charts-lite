@@ -4,24 +4,24 @@
   "hash": "24fd73md1j2ik"
  },
  "sma": {
-  "version": 4,
-  "hash": "1gajmw94f5q1f3"
+  "version": 5,
+  "hash": "3b0bg01vcg1e4"
  },
  "ema": {
-  "version": 4,
-  "hash": "15gqop3bdz01ht"
+  "version": 5,
+  "hash": "1mqad8th8vy1gu"
  },
  "wma": {
   "version": 4,
   "hash": "2cwnqrtvln7dn"
  },
  "hma": {
-  "version": 4,
-  "hash": "ajrutwo3kll3"
+  "version": 5,
+  "hash": "2c46tka2gnrkf"
  },
  "bollinger": {
-  "version": 4,
-  "hash": "1uc23fgogcwzt"
+  "version": 5,
+  "hash": "24zvv589tt6zj"
  },
  "keltner": {
   "version": 4,
@@ -32,28 +32,28 @@
   "hash": "2aow9fund42mk"
  },
  "supertrend": {
-  "version": 4,
-  "hash": "ugexo57gsx1xd"
+  "version": 5,
+  "hash": "7m2ef47qur1vu"
  },
  "vwap": {
-  "version": 4,
-  "hash": "zskvvfs4yi3vt"
+  "version": 5,
+  "hash": "1j8bucvuntf3tt"
  },
  "rsi": {
-  "version": 4,
-  "hash": "prjrlriyz646d"
+  "version": 5,
+  "hash": "1906qq8zzvt44c"
  },
  "macd": {
-  "version": 4,
-  "hash": "bhvrxbxq4m1ip"
+  "version": 5,
+  "hash": "13ggxppdt911ik"
  },
  "stochastic": {
-  "version": 4,
-  "hash": "1cuqq8yfmrus2"
+  "version": 5,
+  "hash": "1wgg6v28075rr"
  },
  "cci": {
-  "version": 4,
-  "hash": "v78vay3vxo1lm"
+  "version": 5,
+  "hash": "1qcsih7nmkx1kp"
  },
  "williamsr": {
   "version": 4,
@@ -64,28 +64,28 @@
   "hash": "2a4la6zszvedk"
  },
  "mfi": {
-  "version": 4,
-  "hash": "m87ql1r0751ap"
+  "version": 5,
+  "hash": "l0hc7b6fsn1aa"
  },
  "ao": {
-  "version": 4,
-  "hash": "xcwck2paeiw6"
+  "version": 5,
+  "hash": "1o2vx6za62evh"
  },
  "adx": {
-  "version": 4,
-  "hash": "1r43dmr7sda1fo"
+  "version": 5,
+  "hash": "1wzn4alm2061ek"
  },
  "atr": {
   "version": 4,
   "hash": "2a1qudsxb5gju"
  },
  "obv": {
-  "version": 4,
-  "hash": "1j4zhod22b61gw"
+  "version": 5,
+  "hash": "17q9uzgphyp1gc"
  },
  "cvd": {
-  "version": 4,
-  "hash": "7tjzo885zn3ay"
+  "version": 5,
+  "hash": "1lkhi9owc0w36h"
  },
  "adl": {
   "version": 3,
@@ -108,40 +108,40 @@
   "hash": "u149naimj6i7"
  },
  "aroon": {
-  "version": 3,
-  "hash": "hz429l3u43iz"
+  "version": 4,
+  "hash": "b97f48llapik"
  },
  "aroonosc": {
-  "version": 3,
-  "hash": "p616z42efv159"
+  "version": 4,
+  "hash": "26l0z265xhk13w"
  },
  "autofib": {
   "version": 4,
   "hash": "18n6126e5vr51c"
  },
  "autofibext": {
-  "version": 4,
-  "hash": "1sryguwfi805o0"
+  "version": 5,
+  "hash": "ncjqy0p26s5nl"
  },
  "autopitchfork": {
   "version": 4,
   "hash": "ri37z24yq5hy"
  },
  "bbpercentb": {
-  "version": 3,
-  "hash": "wndvuumaqv120"
+  "version": 4,
+  "hash": "b52yxu4zl0112"
  },
  "bbtrend": {
-  "version": 3,
-  "hash": "22vvzht36og1ly"
+  "version": 4,
+  "hash": "7bryyal70s1kf"
  },
  "bbw": {
   "version": 3,
   "hash": "jle0p1ovjrw0"
  },
  "bop": {
-  "version": 3,
-  "hash": "13e00u5jvewg6"
+  "version": 4,
+  "hash": "dlyd5egtkmfq"
  },
  "bullbear": {
   "version": 1,
@@ -156,32 +156,32 @@
   "hash": "1prbx75uvbesg"
  },
  "chandelier": {
-  "version": 3,
-  "hash": "1lp7t4orcg5ts"
+  "version": 4,
+  "hash": "22ek5u3tb7ks0"
  },
  "chop": {
   "version": 3,
   "hash": "vxqur1l41zud"
  },
  "chopzone": {
-  "version": 3,
-  "hash": "f38lvdliru163"
+  "version": 4,
+  "hash": "29jshk3cmi315t"
  },
  "cmf": {
-  "version": 3,
-  "hash": "zl4cebk5oepo"
+  "version": 4,
+  "hash": "pgzjd74f3got"
  },
  "cmo": {
   "version": 1,
   "hash": "173quxmqfhvnv"
  },
  "connorsrsi": {
-  "version": 3,
-  "hash": "16g94lmty0y1qo"
+  "version": 4,
+  "hash": "19sjpd16ko71q5"
  },
  "coppock": {
-  "version": 3,
-  "hash": "26j27m99qu1ko"
+  "version": 4,
+  "hash": "vbifhogti1ke"
  },
  "dema": {
   "version": 1,
@@ -204,64 +204,64 @@
   "hash": "28gkul9bb0jrc"
  },
  "eom": {
-  "version": 3,
-  "hash": "4x4lrg9w8vkz"
+  "version": 4,
+  "hash": "tcpy3p8bhakp"
  },
  "fisher": {
-  "version": 3,
-  "hash": "1rb1uaorlk714d"
+  "version": 4,
+  "hash": "2biy6obrm7p13o"
  },
  "fractal": {
   "version": 4,
   "hash": "13c2vokmt0x16e"
  },
  "gaps": {
-  "version": 2,
-  "hash": "13o602gkf3ca"
+  "version": 3,
+  "hash": "2wslteo27g38f"
  },
  "ghostpivots": {
-  "version": 2,
-  "hash": "2ba2gvuyadj2j7"
+  "version": 3,
+  "hash": "24kuzpq6cdx2ga"
  },
  "hv": {
-  "version": 3,
-  "hash": "kissq6by47u1"
+  "version": 4,
+  "hash": "calhytnz5dt8"
  },
  "ichimoku": {
   "version": 3,
   "hash": "1s36e7ng0p71wu"
  },
  "kama": {
-  "version": 3,
-  "hash": "zquvtnm7th149"
+  "version": 4,
+  "hash": "22w6gr5tw9x12w"
  },
  "klinger": {
-  "version": 3,
-  "hash": "17w3nqi4mjkx5"
+  "version": 4,
+  "hash": "pt70gvsn2jv9"
  },
  "kst": {
   "version": 3,
   "hash": "1jtrgz3d0j414z"
  },
  "linregchannel": {
-  "version": 3,
-  "hash": "24fzr44gz2d2qz"
+  "version": 4,
+  "hash": "2fytjmy15l82ow"
  },
  "lsma": {
   "version": 3,
   "hash": "3kttcrxpiogi"
  },
  "ma2linecross": {
-  "version": 3,
-  "hash": "jue1klfhcq13w"
+  "version": 4,
+  "hash": "u12ljqrpc413a"
  },
  "macross": {
   "version": 2,
   "hash": "1qbe56weypyn3"
  },
  "maribbon": {
-  "version": 3,
-  "hash": "13vc0tdc0ftv9"
+  "version": 4,
+  "hash": "2ed9mk44vwctr"
  },
  "massindex": {
   "version": 3,
@@ -276,52 +276,52 @@
   "hash": "mma30hw9t4nd"
  },
  "median": {
-  "version": 3,
-  "hash": "o4rrxr77i822y"
+  "version": 4,
+  "hash": "19u5nmiipop1tm"
  },
  "momentum": {
-  "version": 3,
-  "hash": "u1t23f60o29y"
+  "version": 4,
+  "hash": "19sa25g9axg9o"
  },
  "moonphases": {
   "version": 4,
   "hash": "112hvwkjwc73eu"
  },
  "mtpc": {
-  "version": 2,
-  "hash": "146m2w5phwm3p9"
+  "version": 3,
+  "hash": "1nr5wnfv1l53le"
  },
  "netvolume": {
-  "version": 3,
-  "hash": "1kbmv6ph7w41qe"
+  "version": 4,
+  "hash": "1hgsqemqi361od"
  },
  "nvi": {
   "version": 3,
   "hash": "1rbm90gt76uva"
  },
  "pivotpoints": {
-  "version": 2,
-  "hash": "10a9lrd3xd56yz"
+  "version": 3,
+  "hash": "237f96svjdb6ue"
  },
  "pivotshl": {
   "version": 4,
   "hash": "102u0k2wpra1n0"
  },
  "pmo": {
-  "version": 3,
-  "hash": "27rh88ptl4a16r"
+  "version": 4,
+  "hash": "1iuk34uks46155"
  },
  "powerlaw": {
   "version": 1,
   "hash": "opfe6db55a22h"
  },
  "ppo": {
-  "version": 3,
-  "hash": "1fmgok7pr9l1h0"
+  "version": 4,
+  "hash": "aocydodkj81gp"
  },
  "prings": {
-  "version": 3,
-  "hash": "1eha0di2q1v14q"
+  "version": 4,
+  "hash": "1bjnar7m3yr139"
  },
  "psar": {
   "version": 4,
@@ -332,16 +332,16 @@
   "hash": "kdanbztftgva"
  },
  "pvo": {
-  "version": 3,
-  "hash": "am1wlgjxe31fk"
+  "version": 4,
+  "hash": "2avtdpntwrh1f5"
  },
  "pvt": {
   "version": 3,
   "hash": "87b7oxhzskix"
  },
  "rci": {
-  "version": 3,
-  "hash": "21e55n6axy2qk"
+  "version": 4,
+  "hash": "12ryscc2mbd2pz"
  },
  "rciribbon": {
   "version": 3,
@@ -352,20 +352,20 @@
   "hash": "28sn4893uua3bt"
  },
  "rvgi": {
-  "version": 3,
-  "hash": "1qno6rlbjg7sn"
+  "version": 4,
+  "hash": "13lxuq9bxszsd"
  },
  "rvi": {
-  "version": 3,
-  "hash": "j7pz48l19d26s"
+  "version": 4,
+  "hash": "24df4tiws0w24j"
  },
  "smi": {
-  "version": 3,
-  "hash": "1p0o00ifn1v173"
+  "version": 4,
+  "hash": "5mjkifx7n116t"
  },
  "smii": {
-  "version": 2,
-  "hash": "sqvh2ld3cwiq"
+  "version": 3,
+  "hash": "u7st536sgdi0"
  },
  "smio": {
   "version": 1,
@@ -380,20 +380,20 @@
   "hash": "1fj7vq4rsjvtv"
  },
  "techratings": {
-  "version": 2,
-  "hash": "1eoqtaptjh77zo"
+  "version": 3,
+  "hash": "upig42i4vz7y5"
  },
  "tema": {
   "version": 1,
   "hash": "mh7ohk2n5van"
  },
  "tradingsessions": {
-  "version": 5,
-  "hash": "17ivgli37tv64t"
+  "version": 6,
+  "hash": "12t4oofibx564i"
  },
  "trendstrength": {
-  "version": 3,
-  "hash": "15to433cka5mx"
+  "version": 4,
+  "hash": "mrn7wv0vqnmi"
  },
  "trix": {
   "version": 1,
@@ -404,32 +404,32 @@
   "hash": "r7oq43amurko"
  },
  "twap": {
-  "version": 3,
-  "hash": "1lkqz0u6hz01m9"
+  "version": 4,
+  "hash": "1d80y5rksnm1m2"
  },
  "ulcer": {
-  "version": 3,
-  "hash": "1yghd37wus4tr"
+  "version": 4,
+  "hash": "1ojjcivoyr9s9"
  },
  "uo": {
   "version": 3,
   "hash": "dymw6u9n72zm"
  },
  "updownvolume": {
-  "version": 2,
-  "hash": "14s38q48nv420x"
+  "version": 3,
+  "hash": "a5rzdouj6w1yp"
  },
  "vol24h": {
-  "version": 3,
-  "hash": "hi7snomw9v1m0"
+  "version": 4,
+  "hash": "7pyel6cm751lf"
  },
  "volstop": {
   "version": 3,
   "hash": "sml1tkru391bs"
  },
  "volumedelta": {
-  "version": 2,
-  "hash": "134loouilgw22s"
+  "version": 3,
+  "hash": "k84ulyaipp20g"
  },
  "vortex": {
   "version": 3,
@@ -440,11 +440,11 @@
   "hash": "62o7x66fwgec"
  },
  "woodiescci": {
-  "version": 3,
-  "hash": "201blga5lst14m"
+  "version": 4,
+  "hash": "1u80yoyeq27149"
  },
  "zigzag": {
-  "version": 4,
-  "hash": "1fe6m8dj4y06d4"
+  "version": 5,
+  "hash": "lwvb8e899e6bf"
  }
 }

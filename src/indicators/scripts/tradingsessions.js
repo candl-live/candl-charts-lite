@@ -1,4 +1,4 @@
-//@version   5
+//@version   6
 //@name      Trading Sessions
 //@short     Sessions
 //@placement overlay
@@ -71,7 +71,7 @@ function offset(zone, t) {
 }
 const minutes = (hhmm) => Math.floor(hhmm / 100) * 60 + (hhmm % 100)
 
-// The original's input colours: the box and fill at 85% transparency, lines and text opaque.
+// The input colours: the box and fill at 85% transparency, lines and text opaque.
 const SESSIONS = [
   { zone: 'tokyo', name: 'Tokyo', start: minutes(tokyoStart), end: minutes(tokyoEnd), color: '#2962FF', on: showTokyo },
   { zone: 'london', name: 'London', start: minutes(londonStart), end: minutes(londonEnd), color: '#FF9800', on: showLondon },

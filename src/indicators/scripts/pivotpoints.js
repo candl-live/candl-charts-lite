@@ -1,4 +1,4 @@
-//@version   2
+//@version   3
 //@name      Pivot Points Standard
 //@short     Pivots
 //@placement overlay
@@ -18,18 +18,18 @@
 //   DM           X = 2H+L+C (C > O), H+2L+C (C < O) or H+L+2C; P = X/4, R1 = X/2−L, S1 = X/2−H
 //   Camarilla    P = (H+L+C)/3, R/S n = C ± 1.1·(H−L)/12, /6, /4, /2 for n = 1..4,
 //                R5 = R4 + 1.168(R4−R3), S5 = S4 − 1.168(S3−S4)
-// The original takes each period from the symbol's own higher-timeframe bars
-// (request.security). Here the periods are built from the chart's candles,
+// The periods are not taken from the symbol's own higher-timeframe bars:
+// they are built from the chart's candles,
 // in UTC, as the VWAP anchors are: a day starts at 00:00 UTC, a week on
-// Monday, not at the exchange session's start. "Auto" picks the period as
-// The original does: a day on charts of 15 minutes or less, a week on other
+// Monday, not at the exchange session's start. "Auto" picks the period:
+// a day on charts of 15 minutes or less, a week on other
 // intraday charts, a month on daily charts and a year above that.
-// With "Use daily-based values" on (the original's default) a period's levels
+// With "Use daily-based values" on, a period's levels
 // come from the whole previous period; the chart's first period is usually
 // only partly loaded, so it gets no successor levels. With it off, the
-// levels come from the chart's own bars, as the original's then do.
+// levels come from the chart's own bars.
 // The last candle is treated as still open, so the next period's levels are
-// not drawn ahead of time (the original only does that once a period's last
+// not drawn ahead of time (that waits until a period's last
 // bar has closed).
 const pivotType = input.select('type', 'Type', ['Traditional', 'Fibonacci', 'Woodie', 'Classic', 'DM', 'Camarilla'], 'Traditional')
 const anchor = input.select('timeframe', 'Pivots timeframe', ['Auto', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Biyearly', 'Triyearly', 'Quinquennially', 'Decennially'], 'Auto')
@@ -165,7 +165,7 @@ function fmt(p) {
   return p.toFixed(d)
 }
 
-// The original keeps 500 lines and labels; the runtime keeps 2000 lines and
+// The runtime keeps 2000 lines and
 // 1000 labels, so the rows drawn stop short of the caps.
 const perRow = LEVELS.filter((_, k) => shown[k]).length || 1
 const capRows = Math.floor(((showLabels || showPrices) ? 1000 : 2000) / perRow)

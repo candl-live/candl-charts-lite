@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ORDER_FILLS_TITLE, orderFillsCondition } from './order-fills'
 import { compileScript, candlesToColumns, runScript } from './engine'
 
-// an alert on a strategy's order fills, as the original offers one: a condition true on each bar where an
+// an alert on a strategy's order fills: a condition true on each bar where an
 // order filled, saying what filled and the position after it.
 
 describe('a strategy’s order fills as an alert condition', () => {

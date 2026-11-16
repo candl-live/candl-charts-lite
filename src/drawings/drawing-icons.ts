@@ -43,7 +43,7 @@ export function icon(name: string): string {
     'theme-midnight': '<path d="M12 4a6 6 0 0 0 8 8 8 8 0 1 1-8-8Z"/><path d="M17 5c.15 1.2.8 1.85 2 2-1.2.15-1.85.8-2 2-.15-1.2-.8-1.85-2-2 1.2-.15 1.85-.8 2-2Z" fill="currentColor"/>',
     chevron: '<path d="M9 6l6 6-6 6"/>',
     grip: '<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>',
-    // The alarm clock alerts use everywhere: the right bar's own (rightrail/right-rail.ts ICONS.alarm).
+    // The alarm clock alerts use everywhere.
     alert: '<path d="M4.5 7.5L7.5 4.5M20.5 7.5L17.5 4.5"/><circle cx="12.5" cy="13.5" r="7"/><path d="M12.5 9.5V13.5L15 15.5"/>',
     'line-width': '<path d="M3 8h18M3 13h18M3 18h18" stroke-width="1"/>',
     // Banded fill: the stack of shaded zones a Fibonacci drawing paints.

@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Historical Volatility
 //@short     HV
 //@placement pane
@@ -6,8 +6,8 @@
 
 // The standard "Historical volatility".
 // 100 · stdev(ln(close/close[1]), n) · sqrt(365 / per), where per is 1 on
-// intraday and 1D charts and 7 on anything longer (2D, weekly, …), as in
-// The original's source. The chart interval is the median bar-to-bar step.
+// intraday and 1D charts and 7 on anything longer (2D, weekly, …).
+// The chart interval is the median bar-to-bar step.
 const length = input.int('length', 'Length', 10, { min: 1, max: 500 })
 
 const steps = []

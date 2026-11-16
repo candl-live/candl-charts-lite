@@ -1,29 +1,29 @@
-//@version   4
+//@version   5
 //@name      Cumulative Volume Delta
 //@short     CVD
 //@placement pane
 //@category  Volume
 //@needs     volume
 
-// The standard "Cumulative volume delta", from
-// the standard ta library, requestVolumeDelta(lowerTimeframe, anchor):
+// The standard "Cumulative volume delta":
+//
 // the running sum of each bar's volume delta (up − down volume), restarting
-// at 0 on the first bar of every anchor period (timeframe.change(anchor)) and
+// at 0 on the first bar of every anchor period and
 // on the chart's first bar. A bar without volume leaves the sum undefined
-// until the next period, as in the library. The original draws each bar as a
+// until the next period. Each bar is usually drawn as a
 // candle from the previous CVD (0 on a new period) to this bar's; this draws
 // the close, teal when the bar's CVD rose or held and red when it fell.
 // The "1 tick" data aggregation needs tick data, which candles don't have.
 const anchor = input.select('anchor', 'Anchor period', ['1 day', '1 week', '1 month', '1 hour', '2 hours', '4 hours', '12 hours', '3 months', '6 months', '12 months'], '1 day')
-// The original splits each bar's volume into up and down volume from intrabars
+// The usual split of each bar's volume into up and down volume reads intrabars
 // of a lower timeframe (1 minute on intraday charts, 5 minutes on daily, 60
-// above), classifying each intrabar by the library's rule: up when it closed
+// above), classifying each intrabar by one rule: up when it closed
 // above its open, down when below; on an unchanged close-vs-open, up or down by
 // the close vs the previous close; otherwise the previous intrabar's side.
 // There is no intrabar data here, so the split is per chart bar ("Delta from"):
 //   Candle direction  that same rule applied to the chart's own bars, which is
-//                     what the original computes with "Use custom timeframe" set
-//                     to the chart's timeframe;
+//                     what the usual split comes to when its lower timeframe
+//                     is the chart's own;
 //   Taker buy volume  the exchange's own split, where the feed has it
 //                     (up = taker buy volume, down = the rest);
 //   Auto              taker buy volume where the feed has it, else the candle rule.
@@ -34,7 +34,7 @@ const upVol = new Array(bar_count).fill(null)
 const downVol = new Array(bar_count).fill(null)
 let isBuy = true
 for (let i = 0; i < bar_count; i++) {
-  // The library's up/down state carries from bar to bar.
+  // The up/down state carries from bar to bar.
   if (close[i] > open[i]) isBuy = true
   else if (close[i] < open[i]) isBuy = false
   else if (i > 0 && close[i] > close[i - 1]) isBuy = true
@@ -51,7 +51,7 @@ for (let i = 0; i < bar_count; i++) {
   }
 }
 const delta = upVol.map((u, i) => (u === null ? null : u + downVol[i]))
-// Periods follow UTC, as the original's do for 24h crypto markets: days start
+// Periods follow UTC, as is usual for 24h crypto markets: days start
 // 00:00 UTC, weeks Monday 00:00, intraday periods count from midnight.
 const HOUR = 3600000
 const DAY = 24 * HOUR

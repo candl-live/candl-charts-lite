@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      On-Balance Volume
 //@short     OBV
 //@placement pane
@@ -10,7 +10,7 @@
 // Running volume: added when the close rises, subtracted when it falls, held
 // on an equal close. The first bar has no change, so it adds nothing: the line
 // starts at 0 on the first loaded candle and only its shape matters.
-// The optional smoothing (off by default, as in the original) is an MA of the
+// The optional smoothing (off by default) is an MA of the
 // OBV line, with Bollinger Bands around an SMA in "SMA + Bollinger Bands" mode.
 const maType = input.select('maType', 'Type', ['None', 'SMA', 'SMA + Bollinger Bands', 'EMA', 'SMMA (RMA)', 'WMA', 'VWMA'], 'None', { legend: false })
 const maLength = input.int('maLength', 'Length', 14, { min: 1, max: 5000, legend: false })

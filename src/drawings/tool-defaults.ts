@@ -82,17 +82,6 @@ export const MAX_TOOL_DEFAULT_BYTES = 32 * 1024
 /** A document's size as stored: JSON in UTF-8. */
 export const jsonBytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length
 
-/**
- * A stored or pulled document of styles (the settings' `drawing_defaults`) without a tool's style past
- * MAX_TOOL_DEFAULT_BYTES: one kept before that limit (a build that capped only the whole document) would make the
- * account refuse every settings change sent with it, so it's neither sent nor kept. Anything else as it is.
- */
-export function withinToolDefaultLimit(raw: unknown): unknown {
-  if (!isRecord(raw)) return raw
-  const kept = Object.entries(raw).filter(([, value]) => jsonBytes(value) <= MAX_TOOL_DEFAULT_BYTES)
-  return kept.length === Object.keys(raw).length ? raw : Object.fromEntries(kept)
-}
-
 function save(defaults: ToolDefaults): boolean {
   const text = JSON.stringify(defaults)
   if (new TextEncoder().encode(text).length > MAX_DEFAULTS_BYTES) return false

@@ -68,8 +68,8 @@ export interface SurfaceInputHost {
   priceLogControlHit(x: number, y: number): boolean
   setPriceLogControlHover(hover: boolean): void
   togglePriceLog(): void
-  topmostLayers(): Layer[]
-  layers(): Layer[]
+  topmostLayers(): readonly Layer[]
+  layers(): readonly Layer[]
   clampView(): void
   /** Retire actionable layer geometry synchronously, then schedule a paint. */
   invalidateGeometry(): void
@@ -414,6 +414,10 @@ export class SurfaceInputController {
   }
 
   private onPointerMove = (e: PointerEvent): void => {
+    // This listens on the window (a drag carries on outside the canvas). A
+    // move over something else, with the pointer not on the chart and none of
+    // its own held down, is not the chart's: nothing to do, no layout read.
+    if (!this.inside && this.pointers.size === 0 && e.target instanceof Node && e.target !== this.canvas) return
     const { x, y } = this.localXY(e)
     const tracked = this.pointers.get(e.pointerId)
     if (tracked) Object.assign(tracked, { x, y })

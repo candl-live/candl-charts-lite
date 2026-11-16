@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Percentage Price Oscillator
 //@short     PPO
 //@placement pane
@@ -23,7 +23,7 @@ const ppo = f.map((x, i) => (x === null || s[i] === null || s[i] === 0 ? null : 
 const signal = ta.ma(sigType, ppo, signalLength)
 const hist = ppo.map((p, i) => (p === null || signal[i] === null ? null : p - signal[i]))
 
-// The original's four histogram shades: a strong color while the histogram
+// The four histogram shades: a strong color while the histogram
 // moves away from zero, a pale one while it moves back toward it. The first
 // bar has no previous one and counts as not rising.
 const colors = hist.map((h, i) => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DrawingLayer } from './drawing-layer'
+import { DrawingLayer, flushDrawingWrites } from './drawing-layer'
 import type { TrendLineDrawing } from './types'
 
 // Chart windows on the same instrument share one set of drawings: an edit in
@@ -55,6 +55,8 @@ function ids(layer: DrawingLayer): string[] {
 }
 
 function saved(): string[] {
+  // A change is written a moment after it's made: what's waiting is written now.
+  flushDrawingWrites()
   return (JSON.parse(storage.get(KEY) ?? '[]') as { id: string }[]).map((drawing) => drawing.id)
 }
 

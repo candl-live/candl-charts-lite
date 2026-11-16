@@ -5,7 +5,6 @@ import { isResolutionVisibility, isResolutionVisible } from '../types'
 import { toolForDrawing, toolForStoredKind } from '../tools'
 import { isIntervalVisibility, isIntervalVisible } from '../../chart/interval-visibility'
 import { isColor } from '../../core/color'
-import type { DrawingHistoryState } from './model'
 
 /** Copied drawings, shared by every tab of this browser (drawing-layer paste). */
 export const CLIPBOARD_KEY = 'candl.drawing-clipboard.v1'
@@ -110,15 +109,6 @@ export function cloneDrawing<T extends Drawing>(drawing: T): T {
 export function normalizeDrawing(drawing: Drawing): Drawing {
   const tool = toolForStoredKind(drawing.kind)
   return tool?.normalize ? tool.normalize(drawing) : drawing
-}
-
-export function cloneHistoryState(state: DrawingHistoryState): DrawingHistoryState {
-  return {
-    drawings: state.drawings.map((drawing) => cloneDrawing(drawing)),
-    selectedId: state.selectedId,
-    extraSelectedIds: state.extraSelectedIds ? [...state.extraSelectedIds] : undefined,
-    ...(state.step === undefined ? {} : { step: state.step }),
-  }
 }
 
 export function isBase(value: Record<string, unknown>): boolean {

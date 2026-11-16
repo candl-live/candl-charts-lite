@@ -2,6 +2,7 @@ import { ensureContrast, fillTextWithHalo } from '../../chart/contrast'
 import type { SurfaceFrame } from '../../surface/types'
 import type { DrawingLineStyle, DrawingPoint, ElliottWaveDrawing, ResolutionVisibility, WaveBadgeStyle } from '../types'
 import { ELLIOTT_POINT_COUNT, isResolutionVisibility, WAVE_DEGREE_BY_ID, waveLabelsFor } from '../types'
+import { pathTimeSpan } from './shapes-shared'
 import { drawSegment, isPoint, LINE_HIT_RADIUS, pointsDistance, pointSegmentDistance } from './shared'
 import type { DrawingOf, DrawingToolModule, HandleRole } from './types'
 
@@ -116,7 +117,8 @@ function drawElliottWave(ctx: CanvasRenderingContext2D, frame: SurfaceFrame, dra
     }
   }
 
-  const degreeDef = WAVE_DEGREE_BY_ID[drawing.degree]
+  // A degree that isn't one (a hand-edited save) reads as the default: it never stops the paint.
+  const degreeDef = Object.hasOwn(WAVE_DEGREE_BY_ID, drawing.degree) ? WAVE_DEGREE_BY_ID[drawing.degree] : WAVE_DEGREE_BY_ID.minor
   const labels = waveLabelsFor(drawing.kind, degreeDef.numeralStyle)
   ctx.save()
   ctx.globalAlpha = 1
@@ -266,6 +268,11 @@ export function createElliottTool<K extends ElliottWaveDrawing['kind']>(
       drawElliottWave(ctx, frame, drawing, hovered || selected)
     },
 
+    // Its labels sit a few px from its points.
+    timeSpan(drawing) {
+      return pathTimeSpan(drawing.points)
+    },
+
     handles(drawing, frame) {
       return drawing.points.map((point, index) => ({
         x: frame.timeToX(point.time),
@@ -321,6 +328,7 @@ export function createElliottTool<K extends ElliottWaveDrawing['kind']>(
       return Array.isArray(value.points)
         && value.points.length === ELLIOTT_POINT_COUNT[kind]
         && value.points.every(isPoint)
+        && (value.degree === undefined || (typeof value.degree === 'string' && Object.hasOwn(WAVE_DEGREE_BY_ID, value.degree)))
         && (value.resolutionVisibility === undefined || isResolutionVisibility(value.resolutionVisibility))
     },
 

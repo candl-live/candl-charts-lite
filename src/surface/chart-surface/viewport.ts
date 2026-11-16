@@ -39,9 +39,9 @@ export function setTimes(surface: ChartSurface, times: number[]): void {
   const prevView = surface.ts.view
   const prevTimes = surface.timesArr
   // Anchored to realtime iff the view is pinned NEAR the leading edge — not
-  // merely past it. After a replay cut the view can sit hundreds of slots
-  // beyond the new tail; sliding on every appended bar would make the chart
-  // wander until playback caught up.
+  // merely past it. After a series is cut short at its end the view can sit
+  // hundreds of slots beyond the new tail; sliding on every appended bar
+  // would make the chart wander until the bars caught up.
   const wasFollowing = surface.viewInitialised
     && prevView.end >= prevCount
     && prevView.end - prevCount <= 12
@@ -54,6 +54,15 @@ export function setTimes(surface: ChartSurface, times: number[]): void {
     const visible = Math.min(surface.restingBarCount(), times.length)
     surface.ts.view = { start: times.length - visible, end: times.length + surface.chartSettings.marginRight }
     surface.viewInitialised = true
+  } else if (prevCount === 0 && times.length > 0) {
+    // Every bar is new (another market or timeframe, loaded after the old bars
+    // were cleared). The window was placed among the old ones: left there, it
+    // could sit past the end of a shorter series and show its last few bars
+    // only. It keeps its width and goes to the latest bars.
+    const range = prevView.end - prevView.start
+    const end = times.length + surface.chartSettings.marginRight
+    surface.ts.view = { start: end - range, end }
+    surface.clampView()
   } else {
     // slide the window by the bars added ahead or dropped from the front, and by the new-bar count when following — preserves range (zoom) exactly
     const { shift } = viewShiftFor(prevTimes, times, wasFollowing)
@@ -91,7 +100,7 @@ export function clampView(surface: ChartSurface): void {
   const n = surface.ts.count
   if (n === 0) return
   // The gestures also bound zoom-out by the bar count (count + 60); that
-  // bound isn't applied here, or a shrinking count (replay cut) would force a
+  // bound isn't applied here, or a shrinking count (a series cut short) would force a
   // zoom jump. The width cap is, so no view (fit, sync, timeframe change)
   // shows more bars than the chart can draw; it keeps the right edge.
   const range = Math.max(MIN_VISIBLE_BARS, Math.min(maxVisibleBars(surface.ts.plotWidth), surface.ts.range))

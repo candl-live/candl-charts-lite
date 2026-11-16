@@ -1,11 +1,11 @@
-//@version   3
+//@version   4
 //@name      Pring's Special K
 //@short     Special K
 //@placement pane
 //@category  Oscillators
 
-// The standard "Pring's special K", which calls
-// specialK() from the standard ta library. Martin Pring's Special K is
+// The standard "Pring's special K".
+// Martin Pring's Special K is
 // a weighted sum of twelve SMA-smoothed rates of change, from short-term
 // (ROC 10) to long-term (ROC 530), weights 1-2-3-4 repeated over three cycles.
 // The signal line is smoothed twice: SMA(SMA(Special K, length 1), length 2).

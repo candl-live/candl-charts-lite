@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Candle } from '../../core/types'
 import { getIndicator } from '../index'
 import { defaultParams } from '../runtime'
+import { boxedOutputs } from '../__fixtures__/series'
 
 // The volume-delta family (Net Volume, Volume Delta, Up/Down Volume, CVD)
 // follows the usual ta library: each bar's volume is up or down by its
@@ -28,7 +29,7 @@ function bars(rows: Row[], start = T0, step = HOUR): Candle[] {
 
 function run(id: string, candles: Candle[], params: Record<string, number> = {}) {
   const def = getIndicator(id)!
-  const outputs = def.compute(candles, { ...defaultParams(def), ...params })
+  const outputs = boxedOutputs(def.compute(candles, { ...defaultParams(def), ...params }))
   return Object.fromEntries(outputs.map((output) => [output.name, output]))
 }
 

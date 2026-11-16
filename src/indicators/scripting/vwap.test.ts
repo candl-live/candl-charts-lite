@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Candle } from '../../core/types'
 import { getIndicator } from '../index'
 import { defaultParams } from '../runtime'
+import { boxedOutputs } from '../__fixtures__/series'
 
-// VWAP follows the original script: Σ(hlc3·v)/Σv since the start of the
+// VWAP: Σ(hlc3·v)/Σv since the start of the
 // anchor period (a UTC day for "Session"), restarting on its first bar; bands
 // at vwap ± k·σ, σ the volume-weighted standard deviation (or k% of vwap).
 
@@ -18,7 +19,7 @@ function bars(rows: Array<[number, number]>, start = T0, step = HOUR): Candle[] 
 
 function run(candles: Candle[], params: Record<string, number> = {}) {
   const def = getIndicator('vwap')!
-  const outputs = def.compute(candles, { ...defaultParams(def), ...params })
+  const outputs = boxedOutputs(def.compute(candles, { ...defaultParams(def), ...params }))
   const byName = Object.fromEntries(outputs.map((output) => [output.name, output.values]))
   return { names: outputs.map((output) => output.name), byName }
 }

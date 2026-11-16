@@ -1,5 +1,6 @@
 import { ensureContrast, fillTextWithHalo } from '../../chart/contrast'
 import { formatCompact, formatFullTime, formatIndexed, formatPercentChange, formatPrice } from '../../chart/scales'
+import { textWidth } from '../text-width'
 import { LEGEND_FONT, dashPattern, scaleFont, tagHeight } from '../../chart/themes'
 import type { Candle } from '../../core/types'
 import type { Layer, SurfaceFrame } from '../types'
@@ -297,7 +298,7 @@ export class CrosshairLayer implements Layer {
 
   private drawTimeTag(ctx: CanvasRenderingContext2D, frame: SurfaceFrame, slot: { time: number }, x: number, tag: number): void {
     const timeText = formatFullTime(slot.time, frame.ts.intervalMs, frame.time)
-    const width = Math.ceil(ctx.measureText(timeText).width) + 12
+    const width = Math.ceil(textWidth(ctx, timeText)) + 12
     const tagLeft = Math.max(0, Math.min(x - width / 2, frame.plotWidth - width))
     ctx.fillStyle = frame.colors.crosshairTagBg
     roundedRect(ctx, tagLeft, frame.contentHeight + 1, width, tag, 3)
@@ -330,12 +331,12 @@ export class CrosshairLayer implements Layer {
       if (row.label) {
         ctx.fillStyle = frame.colors.text
         fillTextWithHalo(ctx, row.label, x, y, frame.colors.bg)
-        x += ctx.measureText(`${row.label}  `).width
+        x += textWidth(ctx, `${row.label}  `)
       }
       if (values) {
         ctx.fillStyle = row.failed ? frame.colors.down : row.color
         fillTextWithHalo(ctx, values, x, y, frame.colors.bg)
-        x += ctx.measureText(values).width
+        x += textWidth(ctx, values)
       }
       boxes.push({ id: row.id, y: Math.round(y), right: x, hidden: row.hidden })
     }
@@ -373,18 +374,18 @@ export class CrosshairLayer implements Layer {
     ctx.textBaseline = 'middle'
     const y = frame.plotTop + LEGEND_TOP
     let x = LEGEND_LEFT
-    const titleWidth = title ? ctx.measureText(`${title}   `).width : 0
+    const titleWidth = title ? textWidth(ctx, `${title}   `) : 0
     // On a narrow chart the values make way: Vol first, then O, H and L; the close stays.
     const room = frame.plotWidth - x - titleWidth - 8
     for (const key of ['Vol', 'O', 'H', 'L', 'change']) {
-      if (parts.length <= 1 || ctx.measureText(line()).width <= room) break
+      if (parts.length <= 1 || textWidth(ctx, line()) <= room) break
       const at = parts.findIndex((part) => part.key === key)
       if (at >= 0) parts.splice(at, 1)
     }
     if (settings.legendBackground) {
       ctx.globalAlpha = settings.legendBackgroundOpacity
       ctx.fillStyle = frame.colors.bg
-      roundedRect(ctx, x - 4, y - 10, titleWidth + ctx.measureText(line()).width + 8, 20, 4)
+      roundedRect(ctx, x - 4, y - 10, titleWidth + textWidth(ctx, line()) + 8, 20, 4)
       ctx.fill()
       ctx.globalAlpha = 1
     }
@@ -399,14 +400,14 @@ export class CrosshairLayer implements Layer {
       if (part.label) {
         ctx.fillStyle = labelColor
         fillTextWithHalo(ctx, `${part.label} `, x, y, frame.colors.bg)
-        x += ctx.measureText(`${part.label} `).width
+        x += textWidth(ctx, `${part.label} `)
         ctx.fillStyle = part.color
         fillTextWithHalo(ctx, part.text, x, y, frame.colors.bg)
-        x += ctx.measureText(`${part.text}   `).width
+        x += textWidth(ctx, `${part.text}   `)
       } else {
         ctx.fillStyle = part.color
         fillTextWithHalo(ctx, piece(part), x, y, frame.colors.bg)
-        x += ctx.measureText(`${piece(part)}   `).width
+        x += textWidth(ctx, `${piece(part)}   `)
       }
     }
     ctx.restore()

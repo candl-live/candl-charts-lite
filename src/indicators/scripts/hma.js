@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      Hull Moving Average
 //@short     HMA
 //@placement overlay
@@ -6,7 +6,7 @@
 
 // The standard "Hull moving average".
 // WMA(2·WMA(src, n/2) − WMA(src, n), floor(√n)). Tracks price with much less
-// lag than a plain MA while staying smooth. As in the the original, both the half
+// lag than a plain MA while staying smooth. Both the half
 // length (integer division) and the root length round down.
 const period = input.int('period', 'Length', 9, { min: 2, max: 500 })
 const src = input.source('source', 'Source', 'close')

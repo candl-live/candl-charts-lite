@@ -95,6 +95,9 @@ export function normalizeFibonacciLevels(
     .sort((a, b) => a.value - b.value)
 }
 
+/** The most levels one table holds (what its settings let it have). */
+export const MAX_FIBONACCI_LEVELS = 48
+
 export function isFibonacciLevel(value: unknown): value is FibonacciLevel {
   if (!value || typeof value !== 'object') return false
   const level = value as Record<string, unknown>

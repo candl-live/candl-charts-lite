@@ -1,7 +1,9 @@
 // After a build: what every page downloads (the entry file and the chunks it
 // imports statically) must not hold the drawing tools, the built-in indicator
 // scripts, the script engine or its parser; those belong in chunks fetched
-// when a chart uses them. Fails the build when one is back in, or past the budget.
+// when a chart uses them. Fails the build when one is back in, or when the
+// entry, a chunk fetched later or the UMD file is past its budget.
+// Sizes are in kB (1000 bytes), gzipped, as the build and the README write them.
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
@@ -13,7 +15,15 @@ const heavy = [
   [/src\/indicators\/scripting\/(engine|worker|pool|stdlib)/, 'the script engine'],
   [/node_modules\/acorn\//, 'the script parser'],
 ]
-const BUDGET_GZIP = 110 * 1024
+/** kB gzip. */
+const ENTRY_BUDGET = 108
+/** Chunks fetched when a chart uses them, by name (without the hash); any other chunk gets OTHER_CHUNK_BUDGET. */
+const CHUNK_BUDGETS = { 'drawing-feature': 115, 'script-runtime': 115, acorn: 45 }
+const OTHER_CHUNK_BUDGET = 15
+const UMD_BUDGET = 325
+
+const gzipKb = (body) => zlib.gzipSync(body).length / 1000
+const kb = (value) => `${Math.round(value)} kB`
 
 /** The entry and every chunk reachable from it by static imports. */
 function staticGraph(file, seen = new Set()) {
@@ -26,20 +36,45 @@ function staticGraph(file, seen = new Set()) {
   return seen
 }
 
+const problems = []
 const files = [...staticGraph('candl-charts.js')]
-const found = []
 let raw = 0
 let gzip = 0
+let mapped = 0
 for (const file of files) {
   const body = fs.readFileSync(path.join(dist, file))
   raw += body.length
-  gzip += zlib.gzipSync(body).length
-  const map = JSON.parse(fs.readFileSync(path.join(dist, `${file}.map`), 'utf8'))
-  for (const source of map.sources) for (const [pattern, what] of heavy) if (pattern.test(source)) found.push(`${what}: ${source} (in ${file})`)
+  gzip += gzipKb(body)
+  // Without source maps (a build that turned them off) only the sizes are checked.
+  const mapFile = path.join(dist, `${file}.map`)
+  if (!fs.existsSync(mapFile)) continue
+  mapped += 1
+  const map = JSON.parse(fs.readFileSync(mapFile, 'utf8'))
+  for (const source of map.sources ?? []) for (const [pattern, what] of heavy) if (pattern.test(source)) problems.push(`${what} in what every page downloads: ${source} (in ${file})`)
 }
-const summary = `${files.join(' + ')}: ${Math.round(raw / 1024)} KB, ${Math.round(gzip / 1024)} KB gzip`
-if (found.length > 0 || gzip > BUDGET_GZIP) {
-  console.error(`What every page downloads is ${summary} (budget ${BUDGET_GZIP / 1024} KB gzip)${found.length ? ', and holds:\n  ' + found.slice(0, 25).join('\n  ') : ''}`)
+const summary = `${files.join(' + ')}: ${kb(raw / 1000)}, ${kb(gzip)} gzip`
+if (gzip > ENTRY_BUDGET) problems.push(`what every page downloads is ${kb(gzip)} gzip, past its ${ENTRY_BUDGET} kB budget`)
+
+const later = []
+for (const file of fs.readdirSync(path.join(dist, 'chunks'))) {
+  if (!file.endsWith('.js') || files.includes(path.join('chunks', file))) continue
+  const name = file.replace(/-[\w-]{8}\.js$/, '')
+  const budget = CHUNK_BUDGETS[name] ?? OTHER_CHUNK_BUDGET
+  const size = gzipKb(fs.readFileSync(path.join(dist, 'chunks', file)))
+  later.push(`${name} ${kb(size)}`)
+  if (size > budget) problems.push(`the ${name} chunk is ${kb(size)} gzip, past its ${budget} kB budget`)
+}
+const umdFile = path.join(dist, 'candl-charts.umd.cjs')
+let umd = ''
+if (fs.existsSync(umdFile)) {
+  const size = gzipKb(fs.readFileSync(umdFile))
+  umd = `; the UMD file: ${kb(size)} gzip`
+  if (size > UMD_BUDGET) problems.push(`the UMD file is ${kb(size)} gzip, past its ${UMD_BUDGET} kB budget`)
+}
+
+if (problems.length > 0) {
+  console.error(`The build is not as it should be (what every page downloads is ${summary}):\n  ${problems.slice(0, 30).join('\n  ')}`)
   process.exit(1)
 }
-console.log(`what every page downloads: ${summary}; no drawing tools or indicator scripts in it`)
+const checked = mapped === files.length ? 'no drawing tools or indicator scripts in it' : 'sizes only: no source maps to look inside'
+console.log(`what every page downloads: ${summary}; ${checked}\nfetched when used (gzip): ${later.join(', ')}${umd}`)

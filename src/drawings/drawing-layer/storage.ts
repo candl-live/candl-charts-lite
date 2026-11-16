@@ -5,23 +5,92 @@ import { numberDrawings } from '../drawing-names'
 import { workspaceStorage } from '../../core/storage'
 import { scopeOfStorageKey, scopedStorageKey } from '../storage-key'
 import type { DrawingLayer } from './index'
-import { LEGACY_STORAGE_KEY, STORAGE_PREFIX, type DrawingBook } from './model'
-import { createId, cloneDrawing, normalizeDrawing, isPersistedDrawing } from './drawing-utils'
+import { forgetFrames } from '../tools/annotation-shared'
+import { LEGACY_STORAGE_KEY, STORAGE_PREFIX, SAVE_DELAY_MS, MAX_DRAWINGS_JSON, type DrawingBook } from './model'
+import { createId, cloneDrawing } from './drawing-utils'
+import { parseDrawings, readDrawings, warnOnce } from './sanitize'
 
 /** Books by storage key, kept only while some layer has them open. */
 export const openBooks = new Map<string, DrawingBook>()
 
 export function createBook(drawings: Drawing[]): DrawingBook {
-  return { drawings, undoStack: [], redoStack: [], lastHistoryMergeKey: null, lastHistoryMergeAt: 0, layers: new Set() }
+  return { drawings, version: 0, snapshotCache: new Map(), saveTimer: null, undoStack: [], redoStack: [], lastHistoryMergeKey: null, lastHistoryMergeAt: 0, layers: new Set() }
+}
+
+// ----- writing ---------------------------------------------------------------
+//
+// A change is written a moment after it's made, so a run of them (a held
+// slider, an arrow key) is one write of the whole set, not one each. What's
+// waiting is written at once when its last chart closes, when the page is
+// hidden or left, and before anything reads that set from the store.
+
+interface PendingSave {
+  key: string
+  fail: (error: unknown) => void
+}
+
+const pendingSaves = new Map<DrawingBook, PendingSave>()
+let listeningForHide = false
+
+function onPageHide(): void {
+  flushDrawingWrites()
+}
+
+function listenForHide(on: boolean): void {
+  if (on === listeningForHide || typeof globalThis.addEventListener !== 'function') return
+  listeningForHide = on
+  if (on) globalThis.addEventListener('pagehide', onPageHide)
+  else globalThis.removeEventListener('pagehide', onPageHide)
+}
+
+function writeBook(book: DrawingBook): void {
+  const save = pendingSaves.get(book)
+  if (!save) return
+  dropPendingSave(book)
+  try {
+    workspaceStorage.setItem(save.key, JSON.stringify(book.drawings))
+  } catch (error) {
+    // Storage full or blocked: the drawings stay usable in this session, and
+    // the host is told the change isn't kept.
+    warnOnce(`save:${save.key}`, 'Drawings could not be saved: storage is full or unavailable.')
+    save.fail(error)
+  }
+}
+
+function dropPendingSave(book: DrawingBook): void {
+  if (book.saveTimer !== null) clearTimeout(book.saveTimer)
+  book.saveTimer = null
+  pendingSaves.delete(book)
+  if (pendingSaves.size === 0) listenForHide(false)
+}
+
+function scheduleSave(layer: DrawingLayer): void {
+  const book = layer.book
+  pendingSaves.set(book, {
+    key: layer.storageKey,
+    fail: (error) => {
+      const layers = book.layers.size > 0 ? [...book.layers] : [layer]
+      for (const each of layers) each.onStorageFailure(error)
+    },
+  })
+  if (book.saveTimer === null) book.saveTimer = setTimeout(() => writeBook(book), SAVE_DELAY_MS)
+  listenForHide(true)
+}
+
+/** Writes every change still waiting to be saved now (`key`: that set's only). */
+export function flushDrawingWrites(key?: string): void {
+  for (const [book, save] of [...pendingSaves]) {
+    if (key === undefined || save.key === key) writeBook(book)
+  }
 }
 
 /** Reads an instrument's saved drawings without a live layer — layout
  *  templates stage drawings in storage before the panes that show them exist. */
 export function loadScopedDrawings(scope: string): Drawing[] {
   try {
-    const value: unknown = JSON.parse(workspaceStorage.getItem(scopedStorageKey(scope)) ?? '[]')
-    if (!Array.isArray(value)) return []
-    return value.filter(isPersistedDrawing).map((drawing) => normalizeDrawing(cloneDrawing(drawing)))
+    const key = scopedStorageKey(scope)
+    flushDrawingWrites(key)
+    return parseDrawings(workspaceStorage.getItem(key))
   } catch {
     return []
   }
@@ -29,7 +98,10 @@ export function loadScopedDrawings(scope: string): Drawing[] {
 
 export function saveScopedDrawings(scope: string, drawings: readonly Drawing[]): boolean {
   try {
-    workspaceStorage.setItem(scopedStorageKey(scope), JSON.stringify(drawings))
+    const key = scopedStorageKey(scope)
+    // An older change still waiting must not land on top of this.
+    flushDrawingWrites(key)
+    workspaceStorage.setItem(key, JSON.stringify(drawings))
     return true
   } catch {
     return false
@@ -124,8 +196,8 @@ export interface MarketDrawings {
 }
 
 /**
- * Every market that has drawings in this store (Manage layout drawings,
- *), the one with the most first. A market open in a chart is read from
+ * Every market that has drawings in this store, the one with the most
+ * first. A market open in a chart is read from
  * the chart's own copy, the rest from storage.
  */
 export function listWorkspaceDrawings(): MarketDrawings[] {
@@ -138,7 +210,7 @@ export function listWorkspaceDrawings(): MarketDrawings[] {
     if (!key.startsWith(prefix) || found.has(key)) continue
     try {
       const value: unknown = JSON.parse(workspaceStorage.getItem(key) ?? '[]')
-      if (Array.isArray(value)) found.set(key, value.filter(isPersistedDrawing).map((drawing) => normalizeDrawing(cloneDrawing(drawing))))
+      if (Array.isArray(value)) found.set(key, readDrawings(value))
     } catch {
       // A set that can't be read isn't listed.
     }
@@ -156,7 +228,7 @@ export function removeScopeDrawings(scope: string): void {
   const key = scopedStorageKey(scope)
   const layer = openBooks.get(key)?.layers.values().next().value
   if (layer) {
-    layer.removeDrawings(layer.listDrawings().map((drawing) => drawing.id))
+    layer.removeDrawings(layer.drawingIds())
     return
   }
   try {
@@ -174,7 +246,7 @@ export function countPaneDrawings(uid: string): number {
   for (const [key, book] of openBooks) {
     if (!key.startsWith(prefix)) continue
     const [layer] = book.layers
-    count += layer ? layer.exportDrawings().filter((drawing) => drawing.pane === uid).length : 0
+    count += layer ? layer.drawings.filter((drawing) => drawing.pane === uid).length : 0
   }
   for (const key of workspaceStorage.keys()) {
     if (!key.startsWith(prefix) || openBooks.has(key)) continue
@@ -238,8 +310,10 @@ export function setStorageScope(layer: DrawingLayer, scope: string): void {
   layer.closeBook()
   layer.storageKey = nextKey
   layer.book = layer.openBook(false)
+  layer.hoveredId = null
   layer.notifySelection()
   layer.onDrawingsChange(layer.drawings.length)
+  layer.emitChange()
   layer.repaint?.()
 }
 
@@ -258,19 +332,23 @@ export function destroy(layer: DrawingLayer): void {
   layer.dragHistory = null
   layer.frame = null
   layer.baseFrame = null
+  layer.hoveredId = null
   layer.changeListeners.clear()
+  layer.selectionListeners.clear()
   layer.repaint = null
   layer.textEditListener = null
+  // What was painted for picking goes with the chart.
+  layer.picks?.clear()
+  layer.paneLists.clear()
 }
 
+/** The drawings changed: every window showing them hears of it now, and the
+ *  store gets them a moment later (see scheduleSave). */
 export function persist(self: DrawingLayer): void {
-  try {
-    workspaceStorage.setItem(self.storageKey, JSON.stringify(self.drawings))
-  } catch {
-    // Storage full or blocked: the drawing stays usable in this session, and
-    // the host is told the change isn't kept (onStorageFailure).
-  }
+  self.touch()
+  scheduleSave(self)
   self.onDrawingsChange(self.drawings.length)
+  self.emitChange()
   for (const layer of self.book.layers) if (layer !== self) layer.syncWithBook()
 }
 
@@ -282,9 +360,13 @@ export function persist(self: DrawingLayer): void {
  * False when storage holds what this tab has already.
  */
 export function reloadFromStorage(self: DrawingLayer): boolean {
+  // The store's copy is the newer one: a change of this tab's still waiting to be written gives way to it.
+  dropPendingSave(self.book)
   const stored = self.load()
   if (JSON.stringify(stored) === JSON.stringify(self.drawings)) return false
   self.book.drawings = stored
+  self.book.version += 1
+  self.book.snapshotCache.clear()
   self.book.undoStack = []
   self.book.redoStack = []
   self.book.lastHistoryMergeKey = null
@@ -305,6 +387,7 @@ export function syncWithBook(layer: DrawingLayer): void {
   }
   layer.notifySelection()
   layer.onDrawingsChange(layer.drawings.length)
+  layer.emitChange()
   layer.repaint?.()
 }
 
@@ -324,26 +407,44 @@ export function openBook(layer: DrawingLayer, allowLegacyMigration: boolean): Dr
 }
 
 export function closeBook(layer: DrawingLayer): void {
-  layer.book.layers.delete(layer)
-  if (layer.book.layers.size === 0 && openBooks.get(layer.storageKey) === layer.book) openBooks.delete(layer.storageKey)
+  const book = layer.book
+  book.layers.delete(layer)
+  if (book.layers.size > 0) return
+  // The last chart on it: what's waiting is written, and nothing of it is kept.
+  writeBook(book)
+  forgetFrames(book.drawings.map((drawing) => drawing.id))
+  if (openBooks.get(layer.storageKey) === book) openBooks.delete(layer.storageKey)
 }
 
 export function load(layer: DrawingLayer, allowLegacyMigration = false): Drawing[] {
+  let serialized: string | null
+  let migrated = false
   try {
-    let serialized = workspaceStorage.getItem(layer.storageKey)
+    serialized = workspaceStorage.getItem(layer.storageKey)
     if (serialized === null && allowLegacyMigration && layer.storageKey !== LEGACY_STORAGE_KEY) {
       serialized = workspaceStorage.getItem(LEGACY_STORAGE_KEY)
+      migrated = serialized !== null
     }
-    const value: unknown = JSON.parse(serialized ?? '[]')
-    if (!Array.isArray(value)) return []
-    const drawings = value.filter(isPersistedDrawing).map((drawing) => normalizeDrawing(cloneDrawing(drawing)))
-    // Drawings made before names were numbered get theirs once, in the order they were made.
-    const numbered = numberDrawings(drawings)
-    if (serialized !== null && (numbered || workspaceStorage.getItem(layer.storageKey) === null)) {
-      workspaceStorage.setItem(layer.storageKey, JSON.stringify(drawings))
-    }
-    return drawings
   } catch {
     return []
   }
+  if (serialized === null || serialized.length > MAX_DRAWINGS_JSON) return parseDrawings(serialized)
+  let value: unknown
+  try {
+    value = JSON.parse(serialized)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(value)) return []
+  const drawings = readDrawings(value)
+  // Drawings made before names were numbered get theirs once, in the order they were made.
+  numberDrawings(drawings)
+  try {
+    // The store keeps what was read: nothing that isn't a drawing stays in it.
+    const clean = JSON.stringify(drawings)
+    if (migrated || clean !== serialized) workspaceStorage.setItem(layer.storageKey, clean)
+  } catch {
+    // Storage full or blocked: they're still shown.
+  }
+  return drawings
 }

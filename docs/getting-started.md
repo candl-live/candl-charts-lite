@@ -11,7 +11,7 @@ Give the chart an element to live in. It fills the element and follows its size,
 ```ts
 import { init, dispose } from 'candl-charts'
 
-const chart = init('chart') // an element id, or the element itself
+const chart = init('chart')! // an element id, or the element itself; null (hence the !) when the page has no such element
 chart.setSymbol({ ticker: 'BTCUSDT', pricePrecision: 2 })
 chart.setPeriod({ span: 1, type: 'day' })
 chart.setDataLoader({
@@ -29,9 +29,9 @@ dispose('chart')
 
 The bars load once the symbol, period and loader are all set, in any order. Changing any of them loads again.
 
-- `init(container, options?)` returns the chart, or `null` when there's no such element. A second `init` on the same element returns the chart already there. `options` is everything in [Configuration](configuration.md).
-- `dispose(chart | element | id)` removes the chart and stops its live updates.
-- `chart.setSymbol({ ticker, name?, exchange?, pricePrecision?, volumePrecision? })` / `getSymbol()`. The legend at the top left reads `name` (or `ticker`) · period · `exchange` (or `market`), then the open, high, low, close, change and volume of the bar under the crosshair (the latest bar otherwise). Any other fields you add are handed back to your loader.
+- `init(container, options?)` returns the chart, or `null` when there's no such element (in TypeScript, check for it or write `init('chart')!`). A second `init` on the same element returns the chart already there, as it is: options handed to it are not applied, and a console warning says so. `options` is everything in [Configuration](configuration.md).
+- `dispose(chart | element | id)` removes the chart, stops its live updates and leaves the element as it was.
+- `chart.setSymbol({ ticker, name?, exchange?, pricePrecision? })` / `getSymbol()`. The legend at the top left reads `name` (or `ticker`) · period · `exchange` (or `market`), then the open, high, low, close, change and volume of the bar under the crosshair (the latest bar otherwise). Any other fields you add are handed back to your loader.
 - `chart.setPeriod({ span, type })` / `getPeriod()`. `type` is `second`, `minute`, `hour`, `day`, `week`, `month` or `year`.
 - `chart.setDataLoader(loader)`.
 - `chart.getDataList()`: the bars the chart holds, oldest first.
@@ -42,11 +42,27 @@ The bars load once the symbol, period and loader are all set, in any order. Chan
 
 | Function | When the chart calls it |
 |---|---|
-| `getBars({ type, timestamp, symbol, period, callback })` | `type: 'init'` for the first bars. `type: 'backward'` when the view nears the oldest bar, with that bar's `timestamp` (load bars before it), as long as your last answer said there are more. Answer with `callback(bars, more)`. |
+| `getBars({ type, timestamp, symbol, period, callback })` | `type: 'init'` for the first bars. `type: 'backward'` when the view nears the oldest bar, with that bar's `timestamp` (load bars before it), and `type: 'forward'` when it reaches the newest, with that bar's `timestamp` (load bars after it), each as long as your last answer said there are more that way. Answer with `callback(bars, more)`. |
 | `subscribeBar({ symbol, period, callback })` | Optional. After the first load. Call `callback(bar)` for each live update: a bar with the newest bar's time replaces it, a later time starts a new bar. |
 | `unsubscribeBar({ symbol, period })` | Optional. Before the symbol, period or loader changes, and on `dispose`. |
 
-`more` is `true` when there are older bars to load (`false` or left out when there aren't), or `{ backward, forward }` to say each direction. If `getBars` throws or its promise rejects, the chart logs it and stays as it was.
+`more` is `true` when there are older bars to load (`false` or left out when there aren't), or `{ backward, forward }` to say each direction. ### When a load fails
+
+If `getBars` throws or its promise rejects, the chart stays as it was, logs a warning, and tells you through its `error` event:
+
+```ts
+chart.on('error', ({ phase, error }) => {
+  // phase: 'init', 'backward' or 'forward' (a load), 'subscribe' (the live updates), 'chunk' (a part of the library)
+  showMessage(phase === 'init' ? 'The chart could not load its bars.' : 'More bars could not be loaded.')
+})
+chart.on('dataLoaded', ({ type, count, total }) => hideSpinner())
+```
+
+- A first load that fails leaves the chart empty. Calling `setDataLoader`, `setSymbol` or `setPeriod` again loads again.
+- A page of older or newer bars that fails is asked for again after a wait: 1 second, then 2, 4 and so on up to 30, and at once when a page arrives.
+- A `getBars` that never calls `callback` and never fails keeps that load open: no more pages are asked for until the symbol, period or loader changes.
+
+Every event and what its handler gets is in the [API reference](api.md#events).
 
 ## Next
 

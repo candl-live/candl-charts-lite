@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>candl-charts: the UMD build</title>
+    <link rel="icon" href="data:," />
+    <style>html, body { margin: 0; height: 100% } #chart { position: absolute; inset: 0 }</style>
+  </head>
+  <body>
+    <div id="chart"></div>
+    <!-- The one-file build, as a page without modules loads it. -->
+    <script src="/dist/candl-charts.umd.js"></script>
+    <script>
+      const bars = []
+      let price = 100
+      for (let i = 0; i < 400; i++) {
+        const open = price
+        price += Math.sin(i / 17) * 0.6
+        bars.push({ timestamp: Date.UTC(2026, 0, 1) + i * 60000, open, high: Math.max(open, price) + 0.4, low: Math.min(open, price) - 0.4, close: price, volume: 100 + (i % 50) })
+      }
+      window.chart = CandlCharts.init('chart', { drawings: { toolbar: true } })
+      window.chart.setSymbol({ ticker: 'T' })
+      window.chart.setPeriod({ span: 1, type: 'minute' })
+      window.chart.setDataLoader({ getBars: ({ callback }) => callback(bars) })
+      window.indicator = window.chart.createIndicator('RSI')
+      window.ready = true
+    </script>
+  </body>
+</html>

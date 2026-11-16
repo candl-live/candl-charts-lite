@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      Exponential Moving Average
 //@short     EMA
 //@placement overlay
@@ -7,7 +7,7 @@
 // The standard "Exponential moving average".
 // The EMA of the source over Length bars (alpha = 2 / (Length + 1), seeded
 // with the SMA of the first Length values as ta.ema), plus
-// The original's optional "Smoothing" block: a second moving average of the
+// an optional "Smoothing" block: a second moving average of the
 // EMA itself (off by default), optionally with Bollinger Bands around it.
 const period = input.int('period', 'Length', 9, { min: 1, max: 500 })
 const src = input.source('source', 'Source', 'close')
@@ -19,7 +19,7 @@ const bbMult = input.float('bbMult', 'BB StdDev', 2, { min: 0.001, max: 50, step
 const out = ta.ema(src, period)
 plot(out, { name: 'ema', color: '#2196F3', offset })
 
-// The smoothing lines take no offset in the original either.
+// The smoothing lines take no offset.
 if (maType !== 'None') {
   const isBB = maType === 'SMA + Bollinger Bands'
   // "SMA + Bollinger Bands" smooths with an SMA too; VWMA weights by the bar's volume.

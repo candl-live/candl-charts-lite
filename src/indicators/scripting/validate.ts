@@ -1,4 +1,5 @@
 import type { IndicatorAlertCondition, IndicatorLevel, IndicatorLevelFill, IndicatorOutput, IndicatorParam, IndicatorResult, IndicatorShapes, IndicatorStrategy, PlotStyle } from '../types'
+import { boxedSeries, colorSeries, numericSeries, shiftColors, shiftSeries } from './validate-series'
 import { validateShapes } from './validate-shapes'
 import { REQUEST_FIELDS, SCRIPT_MAX_ALERT_CONDITIONS, SCRIPT_MAX_INPUTS, SCRIPT_MAX_REQUESTS, scriptInterval, type RequestField, type ScriptDeclaration, type ScriptHeader, type ScriptRequest } from './engine'
 import { strategyShapes } from './strategy-shapes'
@@ -148,7 +149,7 @@ function validateStrategy(raw: unknown, length: number): { strategy: IndicatorSt
     const kind = f.kind === 'long-entry' || f.kind === 'short-entry' || f.kind === 'long-exit' || f.kind === 'short-exit' ? f.kind : null
     return kind ? [{ bar: f.bar, price: f.price, kind, qty: isFiniteNumber(f.qty) && f.qty > 0 ? f.qty : 0 }] : []
   })
-  const equity = numericSeries(record.equity, length, 'The strategy’s equity')
+  const equity = boxedSeries(record.equity, length, 'The strategy’s equity')
   const lastBar = Math.max(0, length - 1)
   const shapes = strategyShapes(fills, open, lastBar, (price) => formatPrice(price, inferPricePrecision(price)))
   const noTrades: NoTradesReason | null = record.noTrades === 'no-signal' || record.noTrades === 'size-zero' || record.noTrades === 'no-equity' ? record.noTrades : null
@@ -185,8 +186,10 @@ export function validateOutputs(outputs: unknown, length: number, allowEmpty = f
       output.downColor = color(record.downColor, output.color)
       output.signed = record.signed === true
     }
+    let fillTo: Float64Array | null = null
     if (style === 'fill') {
-      output.fillTo = numericSeries(record.fillTo, length, `${output.name} fill target`)
+      fillTo = numericSeries(record.fillTo, length, `${output.name} fill target`)
+      output.fillTo = fillTo
       output.fillOpacity = clampNumber(record.fillOpacity, 0, 1, 0.15)
     }
     if (Array.isArray(record.colors)) output.colors = colorSeries(record.colors, length)
@@ -194,48 +197,17 @@ export function validateOutputs(outputs: unknown, length: number, allowEmpty = f
     // draws into the bars after the last candle.
     const offset = typeof record.offset === 'number' && Number.isFinite(record.offset) ? Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, Math.round(record.offset))) : 0
     if (offset !== 0) {
-      output.values = shift(output.values, offset)
-      if (output.fillTo) output.fillTo = shift(output.fillTo, offset)
-      if (output.colors) output.colors = shift(output.colors, offset)
+      output.values = shiftSeries(values, offset)
+      if (fillTo) output.fillTo = shiftSeries(fillTo, offset)
+      if (output.colors) output.colors = shiftColors(output.colors, offset)
     }
     return output
   })
 }
 
-/**
- * Shifts by `offset` bars. A positive offset grows the series past the last
- * candle (projections like Ichimoku's cloud); a negative one drops the head.
- */
-function shift<T>(series: (T | null)[], offset: number): (T | null)[] {
-  const out: (T | null)[] = new Array(series.length + Math.max(0, offset)).fill(null)
-  for (let i = 0; i < series.length; i++) {
-    const j = i + offset
-    if (j >= 0) out[j] = series[i]
-  }
-  return out
-}
-
-function colorSeries(value: unknown[], length: number): (string | null)[] {
-  const out: (string | null)[] = new Array(length).fill(null)
-  const end = Math.min(length, value.length)
-  for (let i = 0; i < end; i++) if (isColor(value[i])) out[i] = value[i] as string
-  return out
-}
-
 /** A CSS color a canvas can use: hex, rgb()/rgba()/hsl()/hsla(), or a CSS colour name (core/color.ts). */
 function isColor(value: unknown): value is string {
   return isStrictColor(value)
-}
-
-function numericSeries(value: unknown, length: number, label: string): (number | null)[] {
-  if (!Array.isArray(value) && !(value instanceof Float64Array)) throw new Error(`${label} must be an array.`)
-  const result: (number | null)[] = new Array(length).fill(null)
-  const end = Math.min(length, value.length)
-  for (let index = 0; index < end; index += 1) {
-    const point = value[index]
-    result[index] = typeof point === 'number' && Number.isFinite(point) ? point : null
-  }
-  return result
 }
 
 function color(value: unknown, fallback: string): string {

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { frames, steady } from './support'
 
 // The demo page, as someone opening it sees it.
 
@@ -6,7 +7,10 @@ test.describe('the demo', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/demo/index.html')
     await page.waitForFunction(() => (window as unknown as { demoReady?: boolean }).demoReady === true)
-    await page.waitForTimeout(500)
+    // Its indicators and drawing tools loaded, its bars on the chart and drawn.
+    await page.evaluate(() => window.chart.ready())
+    await page.waitForFunction(() => window.chart.getDataList().length > 0)
+    await frames(page)
   })
 
   test('shows its indicators and draws, undoes, exports and imports drawings', async ({ page }) => {
@@ -18,9 +22,8 @@ test.describe('the demo', () => {
     await page.mouse.click(700, 180)
     await page.evaluate(() => window.chart.setDrawingTool('horizontal-line'))
     await page.mouse.click(600, 300)
-    await page.waitForTimeout(150)
     const types = () => page.evaluate(() => window.chart.getDrawings().map((drawing: { type: string }) => drawing.type))
-    expect(await types()).toEqual(['trend-line', 'horizontal-line'])
+    await expect.poll(types).toEqual(['trend-line', 'horizontal-line'])
     await page.evaluate(() => window.chart.undoDrawing())
     expect(await types()).toEqual(['trend-line'])
     await page.evaluate(() => window.chart.redoDrawing())
@@ -36,14 +39,10 @@ test.describe('the demo', () => {
   test('the price axis buttons show only while the pointer is on the axis', async ({ page }) => {
     const box = { x: 1110, y: 380, width: 90, height: 100 }
     await page.mouse.move(600, 300)
-    await page.waitForTimeout(150)
-    const away = await page.screenshot({ clip: box })
+    const away = await steady(page, box)
     await page.mouse.move(1170, 300)
-    await page.waitForTimeout(150)
-    const over = await page.screenshot({ clip: box })
+    await expect.poll(async () => (await page.screenshot({ clip: box })).equals(away)).toBe(false)
     await page.mouse.move(600, 300)
-    await page.waitForTimeout(150)
-    expect(over.equals(away)).toBe(false)
-    expect((await page.screenshot({ clip: box })).equals(away)).toBe(true)
+    await expect.poll(async () => (await page.screenshot({ clip: box })).equals(away)).toBe(true)
   })
 })

@@ -1,11 +1,11 @@
-//@version   4
+//@version   5
 //@name      Supertrend
 //@short     Supertrend
 //@placement overlay
 //@category  Trend
 
-// The standard "Supertrend", which calls the original's
-// ta.supertrend (ported here from its documented reference implementation).
+// The standard "Supertrend",
+// from its documented reference implementation.
 // Bands are hl2 ± factor·ATR, carried forward so they only tighten toward
 // price (a band resets once the previous close crosses it). Direction is a
 // downtrend (on the upper band) until ATR has a previous value; after that a

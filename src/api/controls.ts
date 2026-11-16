@@ -2,6 +2,7 @@ import { formatCompact, formatFullTime, formatPrice } from '../chart/scales'
 import type { Candle } from '../core/types'
 import type { IndicatorLayer } from '../indicators/indicator-layer'
 import type { ChartSurface } from '../surface/chart-surface'
+import { escapeHtml, iconMarkup, isIcon } from './html'
 
 /** The main chart's buttons, shown over the bottom middle of the plot. */
 export type MainButton = 'zoomOut' | 'zoomIn' | 'scrollLeft' | 'scrollRight' | 'reset'
@@ -12,9 +13,9 @@ export type IndicatorButton = 'visibility' | 'remove'
 /** The price axis's buttons, at its foot. */
 export type PriceAxisButton = 'auto' | 'log' | 'percent'
 
-/** A button of your own: an SVG icon (markup, drawn with currentColor), a title and what it does. */
+/** A button of your own: an SVG icon (markup or an element, drawn with currentColor; scripts, event handlers and links are taken out of it), a title and what it does. */
 export interface CustomButton<Context> {
-  icon: string
+  icon: string | Element
   title: string
   onClick: (context: Context) => void
 }
@@ -134,10 +135,6 @@ function ensureStyle(): void {
   document.head.appendChild(style)
 }
 
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
-}
-
 interface Resolved<Button extends string, Context> {
   show: ControlsShow
   buttons: Array<Button | CustomButton<Context>>
@@ -155,10 +152,10 @@ export function resolveGroup<Button extends string, Context>(
     if (typeof button === 'string') {
       if (builtIns.includes(button)) buttons.push(button)
       else console.warn(`[candl-charts] no ${kind} button is called "${button}"; they are: ${builtIns.join(', ')}`)
-    } else if (button && typeof button.onClick === 'function' && typeof button.title === 'string') {
+    } else if (button && typeof button.onClick === 'function' && typeof button.title === 'string' && isIcon(button.icon)) {
       buttons.push(button)
     } else {
-      console.warn(`[candl-charts] a ${kind} button of your own needs an icon, a title and an onClick function`)
+      console.warn(`[candl-charts] a ${kind} button of your own needs an icon (SVG markup or an element), a title and an onClick function`)
     }
   }
   return { show, buttons }
@@ -195,6 +192,10 @@ export class ChartControls {
   private readonly rows: HTMLDivElement
   private rowBoxes: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }> = []
   private rowKey = ''
+  /** Each row's buttons by the row's id, and where they were last put: found and moved only when that changes. */
+  private rowGroups = new Map<string, { group: HTMLElement; top: string; left: string }>()
+  /** Where the canvas sits in the container, read once until the layout changes (layout()). */
+  private canvasPlace: { top: number; left: number } | null = null
   private hoveredRow: string | null = null
   private hoveredPane: string | null = null
   private barDetailsOn: boolean
@@ -288,7 +289,19 @@ export class ChartControls {
     const { surface } = this.host
     this.nav.style.left = `calc((100% - ${surface.priceAxisWidth()}px) / 2)`
     this.nav.style.bottom = `${surface.timeAxisHeight() + 14}px`
+    // The canvas may have moved (the drawing sidebar came or went): its place is read again.
+    this.canvasPlace = null
     this.renderPanes()
+    this.renderRows()
+  }
+
+  /** The canvas's place in the container. Reading it makes the browser lay the page out, so it's read once per layout. */
+  private canvasOffset(): { top: number; left: number } {
+    if (this.canvasPlace) return this.canvasPlace
+    const canvas = this.host.container.querySelector('canvas')
+    if (!canvas) return { top: 0, left: 0 }
+    this.canvasPlace = { top: canvas.offsetTop, left: canvas.offsetLeft }
+    return this.canvasPlace
   }
 
   destroy(): void {
@@ -308,7 +321,7 @@ export class ChartControls {
         return `<button type="button" data-main="${button}" class="${start && index > 0 ? 'is-group-start' : ''}" aria-label="${MAIN_TITLES[button]}" title="${MAIN_TITLES[button]}">${ICONS[button]}</button>`
       }
       const start = index > 0 && typeof buttons[index - 1] === 'string'
-      return `<button type="button" data-custom="${index}" class="${start ? 'is-group-start' : ''}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${button.icon}</button>`
+      return `<button type="button" data-custom="${index}" class="${start ? 'is-group-start' : ''}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${iconMarkup(button.icon, button)}</button>`
     }).join('')
   }
 
@@ -321,7 +334,7 @@ export class ChartControls {
       this.panes.innerHTML = controls.map((c) => {
         const markup = buttons.map((button, index) => {
           if (typeof button !== 'string') {
-            return `<button type="button" data-custom="${index}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${button.icon}</button>`
+            return `<button type="button" data-custom="${index}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${iconMarkup(button.icon, button)}</button>`
           }
           switch (button) {
             case 'moveUp': return c.canMoveUp ? this.paneButton(button, 'Move pane up', ICONS.moveUp) : ''
@@ -335,8 +348,7 @@ export class ChartControls {
       }).join('')
     }
     // At each pane's top right, just left of its scale.
-    const canvas = this.host.container.querySelector('canvas')
-    const top = canvas?.offsetTop ?? 0
+    const { top } = this.canvasOffset()
     const right = this.host.surface.priceAxisWidth() + 8
     for (const c of controls) {
       const group = this.panes.querySelector<HTMLElement>(`[data-pane="${CSS.escape(c.uid)}"]`)
@@ -363,7 +375,7 @@ export class ChartControls {
       this.rows.innerHTML = rows.map((row) => {
         const markup = buttons.map((button, index) => {
           if (typeof button !== 'string') {
-            return `<button type="button" data-custom="${index}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${button.icon}</button>`
+            return `<button type="button" data-custom="${index}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${iconMarkup(button.icon, button)}</button>`
           }
           if (button === 'visibility') {
             const title = row.hidden ? 'Show indicator' : 'Hide indicator'
@@ -373,16 +385,19 @@ export class ChartControls {
         }).join('')
         return `<div class="candl-row-buttons" role="toolbar" aria-label="Indicator" data-show="${show}" data-row="${escapeHtml(row.id)}">${markup}</div>`
       }).join('')
+      this.rowGroups = new Map([...this.rows.querySelectorAll<HTMLElement>('[data-row]')].map((group) => [group.dataset.row ?? '', { group, top: '', left: '' }]))
     }
-    const canvas = this.host.container.querySelector('canvas')
-    const top = canvas?.offsetTop ?? 0
-    const left = canvas?.offsetLeft ?? 0
+    // The rows move with the crosshair (a value's text grows and shrinks): no reading of the page's layout here,
+    // and a row's buttons are only moved when their place changed.
+    const { top, left } = this.canvasOffset()
     for (const row of rows) {
-      const group = this.rows.querySelector<HTMLElement>(`[data-row="${CSS.escape(row.id)}"]`)
-      if (!group) continue
-      group.style.top = `${top + row.y}px`
-      group.style.left = `${left + Math.round(row.right) + 8}px`
-      group.classList.toggle('is-shown', show === 'always' || row.id === this.hoveredRow)
+      const held = this.rowGroups.get(row.id)
+      if (!held) continue
+      const rowTop = `${top + row.y}px`
+      const rowLeft = `${left + Math.round(row.right) + 8}px`
+      if (held.top !== rowTop) held.group.style.top = held.top = rowTop
+      if (held.left !== rowLeft) held.group.style.left = held.left = rowLeft
+      held.group.classList.toggle('is-shown', show === 'always' || row.id === this.hoveredRow)
     }
   }
 

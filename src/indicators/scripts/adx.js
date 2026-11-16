@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      Average Directional Index
 //@short     ADX
 //@placement pane
@@ -8,10 +8,10 @@
 // The standard "Average directional index".
 // Wilder's ADX. +DM is the up-move when it beats the down-move (else 0), and
 // the reverse for −DM. Both and the true range are RMA-smoothed over the DI
-// length; ±DI = 100 × DM / TR, holding its last value where TR is 0 (the original's
-// fixnan). ADX = 100 × RMA(|+DI − −DI| / (+DI + −DI)) over the ADX smoothing
+// length; ±DI = 100 × DM / TR, holding its last value where TR is 0.
+// ADX = 100 × RMA(|+DI − −DI| / (+DI + −DI)) over the ADX smoothing
 // length. ta.tr has no value on the first bar, so everything starts at
-// bar 1. The original's ADX draws only the ADX line (the DI lines are in DMI).
+// bar 1. Only the ADX line is drawn (the DI lines are in DMI).
 const adxLength = input.int('adxLength', 'ADX Smoothing', 14, { min: 1, max: 5000 })
 const period = input.int('period', 'DI Length', 14, { min: 1, max: 5000 })
 

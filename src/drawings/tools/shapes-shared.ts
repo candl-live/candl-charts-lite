@@ -32,9 +32,24 @@ export function isShapeFill(value: Record<string, unknown>): boolean {
     && typeof value.background === 'boolean'
 }
 
-/** Whether a stored value is a list of at least `min` points. */
-export function isPointList(value: unknown, min: number): value is DrawingPoint[] {
-  return Array.isArray(value) && value.length >= min && value.every(isPoint)
+/** The earliest and latest of a path's times: all it paints lies between them. */
+export function pathTimeSpan(points: readonly DrawingPoint[]): readonly [number, number] | null {
+  if (points.length === 0) return null
+  let from = points[0].time
+  let to = from
+  for (const point of points) {
+    if (point.time < from) from = point.time
+    else if (point.time > to) to = point.time
+  }
+  return [from, to]
+}
+
+/** The most points a stored path is read with (far more than one is drawn with by hand). */
+export const MAX_PATH_POINTS = 2000
+
+/** Whether a stored value is a list of at least `min` points and no more than `max`. */
+export function isPointList(value: unknown, min: number, max = MAX_PATH_POINTS): value is DrawingPoint[] {
+  return Array.isArray(value) && value.length >= min && value.length <= max && value.every(isPoint)
 }
 
 /** Fills the current path with the shape's fill, if its background is on,

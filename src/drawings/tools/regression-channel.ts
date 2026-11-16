@@ -28,6 +28,7 @@ import {
   withDefault,
 } from './line-settings'
 import { drawSegment, LINE_HIT_RADIUS, nearestCandleIndex, pointSegmentDistance } from './shared'
+import { candlesKey, DrawingCache } from './smart-shared'
 import type { DrawingToolModule, LineRow, SettingsOption } from './types'
 
 const FILL_ALPHA = 0.07
@@ -149,9 +150,26 @@ interface RegressionGeometry {
   lower: [ScreenPoint, ScreenPoint] | null
 }
 
+const fitCache = new DrawingCache<Regression | null>()
+
+/**
+ * The drawing's fit, kept until its ends, its source or the candles it is
+ * fitted to change: drawing it, its handles and a hit test all ask, every
+ * frame. The newest candle counts only for a fit that reaches it, so a
+ * channel over older bars isn't worked out again on every tick.
+ */
+export function cachedRegression(drawing: RegressionChannelDrawing, candles: readonly Candle[]): Regression | null {
+  const source = regressionInputs(drawing).source
+  const last = candles[candles.length - 1]
+  const reachesLast = last !== undefined && Math.max(drawing.a.time, drawing.b.time) >= last.time
+  const data = reachesLast ? candlesKey(candles) : `${candles.length}:${candles[0]?.time}`
+  const key = `${drawing.a.time}|${drawing.b.time}|${source}|${data}`
+  return fitCache.get(drawing, key, () => computeRegression(candles, drawing.a.time, drawing.b.time, source))
+}
+
 function regressionGeometry(drawing: RegressionChannelDrawing, frame: SurfaceFrame, candles: readonly Candle[]): RegressionGeometry | null {
   const inputs = regressionInputs(drawing)
-  const regression = computeRegression(candles, drawing.a.time, drawing.b.time, inputs.source)
+  const regression = cachedRegression(drawing, candles)
   if (!regression) return null
   const { from, to, slope, intercept, sigma } = regression
   const left = frame.timeToX(candles[from].time)
@@ -301,7 +319,7 @@ export const regressionChannelTool: DrawingToolModule<RegressionChannelDrawing> 
   // On the fit at a's and b's bars, once there's one; at the points themselves before.
   handles(drawing, frame, data) {
     const candles = data?.candles ?? []
-    const regression = computeRegression(candles, drawing.a.time, drawing.b.time, regressionInputs(drawing).source)
+    const regression = cachedRegression(drawing, candles)
     if (!regression) return twoPointHandles(drawing, frame)
     const onFit = (time: number): ScreenPoint => {
       const index = Math.max(regression.from, Math.min(regression.to, nearestCandleIndex(candles, time)))

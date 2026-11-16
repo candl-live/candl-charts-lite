@@ -24,7 +24,7 @@ export interface ViewShift {
   prepended: number
   /** Bars taken off the front. */
   dropped: number
-  /** Bars added at the end (a replay cut that takes bars off the end counts none). */
+  /** Bars added at the end (a series cut short, with bars taken off its end, counts none). */
   appended: number
   /** What to add to the window's start and end. */
   shift: number

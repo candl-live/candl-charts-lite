@@ -11,7 +11,7 @@
 import { parseRgba } from '../chart/contrast'
 import { wellFormed } from '../core/text'
 import { isResolutionVisibility, type ResolutionVisibility } from '../chart/resolution-visibility'
-import { isColorsOnly, type IndicatorDef, type IndicatorLevel, type IndicatorLevelFill, type IndicatorOutput, type PlotStyleOverride, type PlotType } from './types'
+import { isColorsOnly, type IndicatorDef, type IndicatorLevel, type IndicatorLevelFill, type IndicatorOutput, type PlotStyleOverride, type PlotType, type Series } from './types'
 import { isColor as isStrictColor } from '../core/color'
 
 /** The plot types the Style tab offers, in its order. */
@@ -96,10 +96,11 @@ export function opaque(color: string): string {
 // ----- plot types -------------------------------------------------------------------
 
 /** No value between two values somewhere: a line drawn there breaks. */
-function hasGap(values: readonly (number | null)[]): boolean {
+function hasGap(values: Series): boolean {
   let started = false
   let gap = false
-  for (const value of values) {
+  for (let index = 0; index < values.length; index += 1) {
+    const value = values[index]
     if (value !== null && Number.isFinite(value)) {
       if (gap) return true
       started = true

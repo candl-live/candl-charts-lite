@@ -2,11 +2,12 @@
 // remove, reorder, copy and paste.
 import type { Drawing, DrawingGroupRef } from '../types'
 import { isElliottWaveDrawing, isFibonacciDrawing } from '../types'
-import { copyName } from '../drawing-names'
+import { copyNamer } from '../drawing-names'
 import { sharedStorage } from '../../core/storage'
 import type { IntervalVisibility } from '../../chart/interval-visibility'
 import type { DrawingLayer } from './index'
-import { CLIPBOARD_KEY, bringIntoView, moveDrawing, createId, cloneDrawing, normalizeDrawing, isPersistedDrawing } from './drawing-utils'
+import { CLIPBOARD_KEY, bringIntoView, moveDrawing, createId, cloneDrawing } from './drawing-utils'
+import { readDrawings } from './sanitize'
 
 /** Whether the currently-selected drawing is visible under its own
  *  intervalVisibility rule at the current interval — a host gates the
@@ -184,7 +185,7 @@ export function nudgeSelected(layer: DrawingLayer, dxBars: number, dyFraction: n
   const targets = layer.selectionDrawings().filter((drawing) => !drawing.locked && !drawing.hidden)
   if (targets.length === 0) return
   const dt = dxBars * frame.ts.intervalMs
-  layer.recordHistory(layer.historySnapshot(), 'nudge-selection')
+  layer.recordHistory(layer.snapshotForEdit('nudge-selection'), 'nudge-selection')
   for (const drawing of targets) {
     // A step is a share of the pane's height, measured from its middle.
     const region = layer.regionFrame(drawing.pane)
@@ -220,11 +221,13 @@ export function duplicateSelected(layer: DrawingLayer): void {
  */
 export function copiesOf(layer: DrawingLayer, drawings: readonly Drawing[], place?: (copy: Drawing) => void): Drawing[] {
   const copies: Drawing[] = []
+  // Each tool's highest number is found once, then counted on from.
+  const copyName = copyNamer(layer.drawings)
   for (const drawing of drawings) {
     const copy = cloneDrawing(drawing)
     copy.id = createId()
     delete copy.group
-    copy.name = copyName(drawing, [...layer.drawings, ...copies])
+    copy.name = copyName(drawing)
     place?.(copy)
     copies.push(copy)
   }
@@ -246,10 +249,9 @@ export function copySelection(layer: DrawingLayer): boolean {
 export function clipboardDrawings(layer: DrawingLayer): Drawing[] {
   try {
     const stored: unknown = JSON.parse(sharedStorage.getItem(CLIPBOARD_KEY) ?? 'null')
-    if (Array.isArray(stored)) {
-      const drawings = stored.filter(isPersistedDrawing).map((drawing) => normalizeDrawing(drawing))
-      if (drawings.length > 0) return drawings
-    }
+    // A clipboard is another tab's word: each entry is checked like any saved drawing (ids may repeat, a paste renames them).
+    const drawings = readDrawings(stored)
+    if (drawings.length > 0) return drawings
   } catch { /* unreadable: fall back to this tab's copy */ }
   return layer.clipboard
 }
@@ -367,7 +369,8 @@ export function select(layer: DrawingLayer, id: string | null, additive = false)
   layer.repaint?.()
 }
 
+/** Which drawings are selected may have changed (or the selected one has): the host's selection hook and the selection listeners hear of it. A change to the drawings themselves is told through persist. */
 export function notifySelection(layer: DrawingLayer): void {
   layer.onSelectionChange(layer.getSelected())
-  layer.emitChange()
+  for (const listener of layer.selectionListeners) listener()
 }

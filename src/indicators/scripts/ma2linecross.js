@@ -1,11 +1,11 @@
-//@version   3
+//@version   4
 //@name      MovingAvg2Line Cross
 //@short     MA2Line Cross
 //@placement overlay
 //@category  Moving averages
 
-// Follows the original's built-in "Two moving averages crossover" strategy
-//, drawn as an indicator (no order simulation): a fast
+// The usual "Two moving averages crossover" strategy,
+// drawn as an indicator (no order simulation): a fast
 // and a slow SMA of close; a long entry is marked where fast crosses above
 // slow, a short entry where it crosses below. As in a strategy with no
 // pyramiding, an entry in the direction already held is not marked again.

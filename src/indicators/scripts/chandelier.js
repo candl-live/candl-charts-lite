@@ -1,15 +1,15 @@
-//@version   3
+//@version   4
 //@name      Chandelier Exit
 //@short     Chandelier
 //@placement overlay
 //@category  Trend
 
-// The standard "Chandelier exit", which uses
-// chandelier() from the standard ta library:
+// The standard "Chandelier exit":
+//
 //   long exit  = highest(high, length) − mult · ATR(atrLength)
 //   short exit = lowest(low, length)   + mult · ATR(atrLength)
 // Both lines are drawn on every bar; there is no trailing ratchet, trend
-// direction or buy/sell label in the original's version.
+// direction or buy/sell label in this version.
 const length = input.int('length', 'Length', 22, { min: 1, max: 5000 })
 const atrLength = input.int('atrLength', 'ATR length', 22, { min: 1, max: 5000 })
 const mult = input.float('mult', 'ATR multiplier', 3, { min: 0, max: 100, step: 0.01 })

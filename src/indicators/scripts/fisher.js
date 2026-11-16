@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Fisher Transform
 //@short     Fisher
 //@placement pane
@@ -8,7 +8,7 @@
 // hl2 is normalised to its n-bar
 // range, smoothed (v = .66·(x − .5) + .67·v[1], clamped to ±.999), then
 // fish = .5·ln((1 + v)/(1 − v)) + .5·fish[1]. Trigger = fish one bar back.
-// As in the original, a na bar (flat window) resets both recursions to 0 (nz).
+// A na bar (flat window) resets both recursions to 0.
 const length = input.int('length', 'Length', 9, { min: 1, max: 500 })
 
 const hh = ta.highest(hl2, length)

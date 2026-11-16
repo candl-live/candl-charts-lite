@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Ease of Movement
 //@short     EOM
 //@placement pane
@@ -8,7 +8,7 @@
 // The standard "Ease of movement".
 // SMA(divisor · Δhl2 · (high − low) / volume, n). A zero-volume bar has no
 // value (division by zero), so the windows that hold it have none either.
-// The original draws no zero line here.
+// No zero line is drawn here.
 const length = input.int('length', 'Length', 14, { min: 1, max: 500 })
 const divisor = input.int('divisor', 'Divisor', 10000, { min: 1, max: 1e9 })
 

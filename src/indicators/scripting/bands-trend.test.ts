@@ -4,9 +4,10 @@ import candleColumns from '../__fixtures__/candles-1500.json'
 import { getIndicator } from '../index'
 import { defaultParams } from '../runtime'
 import { ema, rma, sma, stdev, tr, wma } from './stdlib/ta'
+import { boxedOutputs } from '../__fixtures__/series'
 
 // The input modes the golden files (which run the defaults) don't reach, for
-// the bands / trend / volatility built-ins ported from the original script.
+// the bands / trend / volatility built-ins.
 
 const cols = candleColumns as Record<'time' | 'open' | 'high' | 'low' | 'close' | 'volume', number[]>
 const candles: Candle[] = cols.close.map((close, i) => ({
@@ -17,7 +18,7 @@ const { high, low, close } = cols
 function run(id: string, params: Record<string, number> = {}) {
   const def = getIndicator(id)!
   const result = def.run!(candles, { ...defaultParams(def), ...params })
-  const byName = Object.fromEntries(result.outputs.map((output) => [output.name, output]))
+  const byName = Object.fromEntries(boxedOutputs(result.outputs).map((output) => [output.name, output]))
   return { names: result.outputs.map((output) => output.name), byName }
 }
 

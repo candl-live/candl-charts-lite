@@ -77,3 +77,44 @@ describe('Colour bars based on previous close', () => {
     expect(draw(candles, { wick: false, borders: false, byPrevClose: true }).map((fill) => fill.split(' ')[0])).toEqual([UP, UP])
   })
 })
+
+describe('many candles', () => {
+  /** How often the fill colour is set, and the rectangles filled in each colour. */
+  function countFills(candles: Candle[], overrides: Partial<CandleStyle> | null): { colourChanges: number; rects: number } {
+    const ts = new TimeScale()
+    ts.setTimes(candles.map((item) => item.time))
+    ts.plotWidth = 2000
+    ts.view = { start: 0, end: candles.length }
+    const scale = new PriceScale(0, 200, 0, 200)
+    let colourChanges = 0
+    let rects = 0
+    const ctx = {
+      set fillStyle(_value: string) { colourChanges += 1 },
+      fillRect: () => { rects += 1 },
+    } as unknown as CanvasRenderingContext2D
+    drawCandles(ctx, candles, 0, candles.length - 1, ts, scale, colors, undefined, overrides === null ? undefined : { ...style, ...overrides })
+    return { colourChanges, rects }
+  }
+  // Up and down by turns: drawn candle by candle, the colour would change with every one.
+  const mixed = Array.from({ length: 400 }, (_, index) => (index % 2 === 0 ? candle(index, 100, 140) : candle(index, 140, 100)))
+
+  it('are filled a colour at a time: the colour changes a handful of times, not once a candle', () => {
+    expect(countFills(mixed, null)).toEqual({ colourChanges: 4, rects: 800 })
+    // With borders of their own colours: wicks, bodies and borders, each in up and down.
+    expect(countFills(mixed, { borderUp: '#ffffff', borderDown: '#000000' }).colourChanges).toBe(6)
+  })
+
+  it('leave nothing over for the next call', () => {
+    countFills(mixed, null)
+    expect(countFills([candle(0, 100, 140)], null)).toEqual({ colourChanges: 2, rects: 2 })
+  })
+
+  it('keep each candle’s border over its body even where one candle’s border is another’s body colour', () => {
+    const fills = draw([candle(0, 100, 140), candle(1, 140, 100)], { borderDown: UP })
+    // The down candle's border, in the up colour, comes after the down body it goes round.
+    const downBody = fills.findIndex((fill) => fill.startsWith(DOWN) && Number(fill.split(' ')[3]) > 1)
+    const lastUp = fills.map((fill) => fill.startsWith(UP)).lastIndexOf(true)
+    expect(downBody).toBeGreaterThanOrEqual(0)
+    expect(lastUp).toBeGreaterThan(downBody)
+  })
+})

@@ -2,7 +2,7 @@
  * Declare-pass results for scripts that aren't trusted on the main thread:
  * user custom scripts and user edits of built-ins. Their declare pass runs in
  * the worker pool, so it's asynchronous; this cache turns that into something
- * the synchronous callers (getIndicator(), storage, the topbar) can read.
+ * the synchronous callers (getIndicator(), storage) can read.
  *
  * `declaredFor(source)` returns the cached result, or null after starting the
  * declare pass. Listeners hear about every result, batched per microtask, and

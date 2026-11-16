@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Rank Correlation Index
 //@short     RCI
 //@placement pane
@@ -10,7 +10,7 @@
 // RCI = (1 − 6·Σd² / (n·(n² − 1)))·100, where d = time rank − price rank.
 // Rising prices read +100. Tied prices share the average rank. A length of 1
 // has no ranking to compare (n² − 1 = 0), so it draws nothing.
-// Like the original's, it also draws a smoothing MA of the RCI (an SMA 14 by
+// It also draws a smoothing MA of the RCI (an SMA 14 by
 // default), optionally with Bollinger Bands around it.
 const src = input.source('source', 'Source', 'close')
 const length = input.int('length', 'RCI Length', 10, { min: 1, max: 500 })

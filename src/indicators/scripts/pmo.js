@@ -1,15 +1,15 @@
-//@version   3
+//@version   4
 //@name      Price Momentum Oscillator
 //@short     PMO
 //@placement pane
 //@category  Oscillators
 
-// The standard "Price momentum oscillator", which
-// calls pmo() from the standard ta library:
+// The standard "Price momentum oscillator":
+//
 //   roc    = 100 · (src − src[1]) / src[1]
 //   pmo    = ewma(10 · ewma(roc, 2 / length1), 2 / length2)
 //   signal = ewma(pmo, 2 / (signal length + 1))
-// ewma is the library's smoother: alpha·x + (1 − alpha)·previous, where the
+// ewma is the smoother: alpha·x + (1 − alpha)·previous, where the
 // previous value falls back to x itself, so it starts at its first valid
 // input (not at 0, and not at an SMA like ta.ema), and restarts after a gap.
 const src = input.source('source', 'Source', 'close')

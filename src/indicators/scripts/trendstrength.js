@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Trend Strength Index
 //@short     TSI
 //@placement pane
@@ -8,8 +8,8 @@
 // The standard "Trend strength index".
 // Pearson correlation of close against the bar index over n bars:
 // +1 is a perfectly straight uptrend, −1 a straight downtrend.
-// The original's color inputs and gradient fills aren't available here; the
-// band lines keep its default colors.
+// Color inputs and gradient fills aren't available here; the
+// band lines keep the default colors.
 const length = input.int('length', 'Length', 14, { min: 2, max: 500 })
 
 const index = new Array(bar_count)

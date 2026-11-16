@@ -76,10 +76,14 @@ export function capText(text: string): string {
  *  the last line kept ends in an ellipsis. */
 export function wrapText(text: string, maxWidth: number, measure: (value: string) => number, maxLines: number): string[] {
   const lines: string[] = []
+  // Past `maxLines` only the fact that there is more matters: the rest isn't laid out.
+  const full = (): boolean => lines.length > maxLines
   for (const paragraph of text.split('\n')) {
+    if (full()) break
     const words = paragraph.split(/ +/)
     let line = ''
     for (const raw of words) {
+      if (full()) break
       let word = raw
       const joined = line === '' ? word : `${line} ${word}`
       if (measure(joined) <= maxWidth) {
@@ -88,12 +92,18 @@ export function wrapText(text: string, maxWidth: number, measure: (value: string
       }
       if (line !== '') lines.push(line)
       line = ''
-      // A word wider than a line breaks wherever it has to.
-      while (word.length > 1 && measure(word) > maxWidth) {
-        let cut = word.length - 1
-        while (cut > 1 && measure(word.slice(0, cut)) > maxWidth) cut -= 1
-        lines.push(word.slice(0, cut))
-        word = word.slice(cut)
+      // A word wider than a line breaks wherever it has to: the most of it
+      // that fits, found by halving (a letter at a time is slow on a long one).
+      while (word.length > 1 && !full() && measure(word) > maxWidth) {
+        let fits = 1
+        let over = word.length
+        while (over - fits > 1) {
+          const middle = (fits + over) >> 1
+          if (measure(word.slice(0, middle)) > maxWidth) over = middle
+          else fits = middle
+        }
+        lines.push(word.slice(0, fits))
+        word = word.slice(fits)
       }
       line = word
     }
@@ -114,6 +124,8 @@ export interface TextLayout {
   height: number
   lineHeight: number
   font: string
+  /** Measured on a canvas (not estimated from the letter count). */
+  measured?: boolean
 }
 
 /**
@@ -122,6 +134,21 @@ export interface TextLayout {
  * with the chart). Never-rendered text falls back to an estimate.
  */
 const layoutCache = new Map<string, TextLayout>()
+
+/** How many layouts are kept: past it the ones used longest ago go first. */
+const LAYOUTS_KEPT = 1000
+
+function keepLayout(key: string, layout: TextLayout): void {
+  // Set afresh, so the map's order is the order they were last used in.
+  layoutCache.delete(key)
+  layoutCache.set(key, layout)
+  if (layoutCache.size > LAYOUTS_KEPT) {
+    for (const oldest of layoutCache.keys()) {
+      layoutCache.delete(oldest)
+      if (layoutCache.size <= LAYOUTS_KEPT) break
+    }
+  }
+}
 
 /** Lays `text` out in `style`'s font: measured with `ctx`, or (no ctx) as
  *  last rendered, else estimated. */
@@ -134,9 +161,16 @@ export function layoutText(
 ): TextLayout {
   const font = annotationFont(style)
   const key = `${font}|${maxWidth}|${maxLines}|${text}`
-  if (!ctx) {
-    const cached = layoutCache.get(key)
-    if (cached) return cached
+  // A real canvas measures the same text in the same font the same every
+  // frame, so what it measured once is read back (a stand-in without a canvas
+  // of its own measures afresh: its numbers are its own).
+  const cached = !ctx || typeof ctx.canvas === 'object' ? layoutCache.get(key) : undefined
+  if (cached && (!ctx || cached.measured)) {
+    if (ctx) {
+      ctx.font = font
+      keepLayout(key, cached)
+    }
+    return cached
   }
   let measure: (value: string) => number
   if (ctx) {
@@ -153,11 +187,9 @@ export function layoutText(
     height: lines.length * lineHeight,
     lineHeight,
     font,
+    measured: ctx !== null,
   }
-  if (ctx) {
-    if (layoutCache.size > 500) layoutCache.clear()
-    layoutCache.set(key, layout)
-  }
+  if (ctx) keepLayout(key, layout)
   return layout
 }
 
@@ -327,9 +359,25 @@ export const MARKER_HIT_RADIUS = Math.max(6, LINE_HIT_RADIUS - 2)
  */
 const lastFrames = new Map<string, SurfaceFrame>()
 
+/** How many drawings' frames are kept: past it the ones drawn longest ago go first. */
+const FRAMES_KEPT = 2000
+
 export function rememberFrame(id: string, frame: SurfaceFrame): void {
-  if (lastFrames.size > 500 && !lastFrames.has(id)) lastFrames.clear()
+  if (lastFrames.get(id) === frame) return
+  // Set afresh, so the map's order is the order they were last drawn in.
+  lastFrames.delete(id)
   lastFrames.set(id, frame)
+  if (lastFrames.size > FRAMES_KEPT) {
+    for (const oldest of lastFrames.keys()) {
+      lastFrames.delete(oldest)
+      if (lastFrames.size <= FRAMES_KEPT) break
+    }
+  }
+}
+
+/** Drops the frames kept for `ids`: their chart has closed. */
+export function forgetFrames(ids: Iterable<string>): void {
+  for (const id of ids) lastFrames.delete(id)
 }
 
 export function lastFrame(id: string): SurfaceFrame | null {

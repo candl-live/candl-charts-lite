@@ -14,7 +14,7 @@ const chart = init('chart', {
     onToolChange: (tool) => {},   // a tool was armed, or went back to null after a drawing was placed
     onChange: () => save(chart.exportDrawings()),  // the drawings changed
   },
-})
+})!
 
 chart.setDrawingTool('trend-line')   // the next clicks draw a trend line; null puts the pointer back
 chart.getDrawingTool()               // 'trend-line', or null

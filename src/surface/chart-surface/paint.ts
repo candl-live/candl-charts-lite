@@ -3,7 +3,8 @@ import { drawGridColumns, drawGridRows } from '../../chart/grid'
 import { drawWatermark, watermarkLines } from '../../chart/watermark'
 import { resolvedColors, type ChartColors } from '../../chart/themes'
 import { PriceScale, computeTimeTicks, indexedTicks, percentTicks, type TimeStyle } from '../../chart/scales'
-import type { SurfaceFrame } from '../types'
+import type { Layer, SurfaceFrame } from '../types'
+import { axisTagsMoved } from './axes'
 import type { ChartSurface } from './index'
 
 export function paint(surface: ChartSurface): void {
@@ -88,20 +89,58 @@ export function paint(surface: ChartSurface): void {
   // layers, low -> high z
   const frame = surface.makeFrame(plotWidth, plotTop, plotHeight, contentHeight, scale, colors, percentBaseline, time)
   surface.lastFrame = frame
-  for (const e of surface.layers) {
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(0, 0, surface.width, surface.height)
-    ctx.clip()
-    e.layer.render(ctx, frame)
-    ctx.restore()
-  }
+  renderLayers(ctx, surface.layers.map((entry) => entry.layer), frame, surface.width, surface.height, surface.dpr)
 
   // The scale's buttons, over the layers: they stay at the axis's foot and
   // cover a price tag passing under them rather than jumping out of its way.
   surface.drawPriceLogControl(ctx, colors)
 
   ctx.restore()
+  // The labels on the price axis were drawn for the tags of the paint before: once more if they moved.
+  if (hasBars && axisTagsMoved(surface)) surface.invalidate()
+}
+
+/**
+ * Draws the layers, lowest first, each clipped to the canvas and in a canvas
+ * state of its own. One that throws doesn't take the ones over it with it.
+ */
+export function renderLayers(ctx: CanvasRenderingContext2D, layers: readonly Layer[], frame: SurfaceFrame, width: number, height: number, dpr: number): void {
+  for (const layer of layers) {
+    ctx.save()
+    try {
+      ctx.beginPath()
+      ctx.rect(0, 0, width, height)
+      ctx.clip()
+      layer.render(ctx, frame)
+      failedLayers.delete(layer)
+      ctx.restore()
+    } catch (error) {
+      // It may have stopped with states of its own still saved: all of them
+      // go, and the paint's own is put back.
+      unwind(ctx, dpr)
+      if (!failedLayers.has(layer)) {
+        failedLayers.add(layer)
+        console.error('[candl-charts] a layer failed to draw; the rest of the chart is drawn without it', error)
+      }
+    }
+  }
+}
+
+/** Layers whose last draw threw: told once, and again only after one that worked. */
+const failedLayers = new WeakSet<Layer>()
+
+/** More saved states than any layer nests. */
+const DEEPEST_SAVE = 64
+
+/**
+ * After a layer threw part-way: drops every state saved on the canvas (one
+ * more than there are does nothing), then saves the one a paint works in,
+ * scaled to the screen's pixels.
+ */
+function unwind(ctx: CanvasRenderingContext2D, dpr: number): void {
+  for (let i = 0; i < DEEPEST_SAVE; i += 1) ctx.restore()
+  ctx.save()
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 }
 
 export function makeFrame(

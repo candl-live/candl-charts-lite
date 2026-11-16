@@ -69,7 +69,8 @@ export function legendRows(layer: IndicatorLayer): IndicatorLegendRow[] {
       color: (indicator.instance.styles ? plotColour : undefined) ?? indicator.instance.color ?? plotColour ?? indicator.outputs[0]?.color ?? '#9aa0aa',
       // Chart settings > Status line: titles (and their inputs) and values, or not.
       label: !status.legendIndicatorTitles ? '' : status.legendIndicatorInputs ? indicator.label : indicator.definition.shortLabel || indicator.label,
-      values: indicator.notice ?? (index < 0 || indicator.instance.legendValues === false || !status.legendIndicatorValues ? '' : plots.map((output) => {
+      // One resting off the chart keeps its last run, which may be from older candles: its values are left out.
+      values: indicator.notice ?? (index < 0 || indicator.instance.legendValues === false || !status.legendIndicatorValues || (!layer.isShown(indicator.instance) && layer.runs.isBehind(indicator.instance.uid)) ? '' : plots.map((output) => {
         const value = output.values[Math.min(index, output.values.length - 1)]
         return valid(value) ? layer.reading(indicator, value) : '—'
       }).join('  ')),

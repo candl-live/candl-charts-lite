@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      Stochastic Oscillator
 //@short     Stoch
 //@placement pane
@@ -8,7 +8,7 @@
 // The standard "Stochastic".
 // raw %K = 100 × (close − lowest low) / (highest high − lowest low) over the
 // %K length (ta.stoch: no value on a flat window), %K = SMA(raw %K, %K
-// smoothing), %D = SMA(%K, %D smoothing). The original's default %K smoothing
+// smoothing), %D = SMA(%K, %D smoothing). The default %K smoothing
 // is 1, i.e. the raw (fast) %K.
 const kPeriod = input.int('kPeriod', '%K Length', 14, { min: 1 })
 const smooth = input.int('smooth', '%K Smoothing', 1, { min: 1 })

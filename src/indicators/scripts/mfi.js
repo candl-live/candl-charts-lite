@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      Money Flow Index
 //@short     MFI
 //@placement pane
@@ -11,7 +11,7 @@
 //   upper = Σ volume × (change(hlc3) <= 0 ? 0 : hlc3)   over length bars
 //   lower = Σ volume × (change(hlc3) >= 0 ? 0 : hlc3)
 //   mfi   = 100 − 100 / (1 + upper / lower)
-// The first bar has no change; the original's `na <= 0` is false, so that bar's flow
+// The first bar has no change; `na <= 0` is false, so that bar's flow
 // counts on both sides, and the first value lands on bar length − 1.
 // No negative flow in the window reads 100.
 const period = input.int('period', 'Length', 14, { min: 1, max: 2000 })

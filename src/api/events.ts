@@ -1,0 +1,106 @@
+import type { BarData, DataLoadType } from './types'
+
+/** What went wrong, and where: loading bars ('init', 'backward', 'forward'), the live subscription, or fetching a part of the library ('chunk'). */
+export interface ChartErrorEvent {
+  phase: 'init' | 'backward' | 'forward' | 'subscribe' | 'chunk'
+  /** What was thrown or rejected. */
+  error: unknown
+  /** For 'chunk': which part failed to load. */
+  chunk?: 'drawings' | 'indicators'
+}
+
+/** The time window the chart shows, in epoch milliseconds (it can reach past the loaded bars). */
+export interface VisibleRange {
+  from: number
+  to: number
+}
+
+/** Where the pointer is on the chart. */
+export interface ChartPointerEvent {
+  /** CSS pixels from the chart's top left corner. */
+  x: number
+  y: number
+  /** The time under the pointer, in epoch milliseconds; null before any bars loaded. */
+  time: number | null
+  /** The price under the pointer; null outside the price chart (over an indicator pane or an axis). */
+  price: number | null
+  /** The bar under the pointer, or null where there is none. */
+  bar: BarData | null
+}
+
+/** Bars arrived from the data loader and are on the chart. */
+export interface DataLoadedEvent {
+  type: DataLoadType
+  /** How many bars the loader handed over in this answer. */
+  count: number
+  /** How many bars the chart holds now. */
+  total: number
+}
+
+/** Every event a chart sends, and what its handler is given. */
+export interface ChartEventMap {
+  /** A load, the live subscription or a part of the library failed. */
+  error: ChartErrorEvent
+  /** The visible time window moved: a scroll, a zoom, new bars, or setVisibleRange. */
+  visibleRangeChange: VisibleRange
+  /** The pointer moved over the chart; null when it left. */
+  crosshairMove: ChartPointerEvent | null
+  /** A click (or tap) on the chart. */
+  click: ChartPointerEvent
+  /** Bars arrived from the data loader. */
+  dataLoaded: DataLoadedEvent
+}
+
+export type ChartEventName = keyof ChartEventMap
+export type ChartEventHandler<Name extends ChartEventName> = (event: ChartEventMap[Name]) => void
+
+const NAMES: readonly ChartEventName[] = ['error', 'visibleRangeChange', 'crosshairMove', 'click', 'dataLoaded']
+
+/** Handlers by event name. A handler that throws is reported and doesn't stop the others, or the chart. */
+export class ChartEvents {
+  private readonly handlers = new Map<ChartEventName, Set<(event: never) => void>>()
+  /** Told when an event gets its first handler or loses its last. */
+  onWatched: ((name: ChartEventName, watched: boolean) => void) | null = null
+
+  on<Name extends ChartEventName>(name: Name, handler: ChartEventHandler<Name>): () => void {
+    if (!NAMES.includes(name)) throw new TypeError(`on: no event is called "${String(name)}"; they are: ${NAMES.join(', ')}`)
+    if (typeof handler !== 'function') throw new TypeError('on needs a function to call')
+    let set = this.handlers.get(name)
+    if (!set) {
+      set = new Set()
+      this.handlers.set(name, set)
+    }
+    const first = set.size === 0
+    set.add(handler as (event: never) => void)
+    if (first) this.onWatched?.(name, true)
+    let on = true
+    return () => {
+      if (!on) return
+      on = false
+      const current = this.handlers.get(name)
+      if (!current?.delete(handler as (event: never) => void)) return
+      if (current.size === 0) this.onWatched?.(name, false)
+    }
+  }
+
+  has(name: ChartEventName): boolean {
+    return (this.handlers.get(name)?.size ?? 0) > 0
+  }
+
+  emit<Name extends ChartEventName>(name: Name, event: ChartEventMap[Name]): void {
+    const set = this.handlers.get(name)
+    if (!set) return
+    for (const handler of [...set]) {
+      try {
+        ;(handler as (event: ChartEventMap[Name]) => void)(event)
+      } catch (error) {
+        console.error(`[candl-charts] a "${name}" handler threw`, error)
+      }
+    }
+  }
+
+  clear(): void {
+    this.handlers.clear()
+    this.onWatched = null
+  }
+}

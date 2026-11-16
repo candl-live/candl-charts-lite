@@ -12,6 +12,8 @@
  * - Pure: no DOM, no globals, no side effects.
  */
 
+import { SortedWindow, dense } from './windows'
+
 export type Series = ArrayLike<number | null | undefined>
 export type Out = (number | null)[]
 
@@ -40,38 +42,49 @@ export function nz(src: Series, replacement = 0): number[] {
 }
 
 /**
- * Windows up to this long are added up fresh on every bar instead of from the
- * running total, whose residue (~1e-10 after a long history) made sma(close, 2)
- * of two equal closes differ from them, so a crossover fired on equal values
- *. Longer windows keep the O(n) running total.
+ * Windows up to this long are worked out fresh on every bar instead of from running totals, whose residue made
+ * sma(close, 2) of two equal closes differ from them, so a crossover fired on equal values. Longer windows keep
+ * running totals (one value in, one out a bar), and are worked out fresh again every `period` bars and at the
+ * first whole window after a gap, so what a total has drifted by never outlives two windows.
  */
 const FRESH_SUM_MAX = 32
 
-/** The `period` values up to `end`, added up fresh, oldest first (the caller knows none is missing). */
-function windowSum(src: Series, end: number, period: number): number {
+/**
+ * The sum of the trailing `period` values over `divisor`, on each bar whose whole window has values (null
+ * elsewhere): what the simple average and the rolling sum both are.
+ */
+function windowSums(src: Series, period: number, divisor: number): Out {
+  const x = dense(src)
+  const n = x.length
+  const out = empty(n)
+  let run = 0
   let total = 0
-  for (let i = end - period + 1; i <= end; i++) total += at(src, i)!
-  return total
+  let sinceFresh = 0
+  for (let i = 0; i < n; i++) {
+    const v = x[i]
+    if (v !== v) {
+      run = 0
+      continue
+    }
+    run += 1
+    if (run < period) continue
+    if (period <= FRESH_SUM_MAX || run === period || sinceFresh >= period) {
+      total = 0
+      for (let j = i - period + 1; j <= i; j++) total += x[j]
+      sinceFresh = 0
+    } else {
+      total += v - x[i - period]
+      sinceFresh += 1
+    }
+    out[i] = total / divisor
+  }
+  return out
 }
 
 /** Simple moving average. Null unless the whole trailing window is valid. */
 export function sma(src: Series, len: number): Out {
   const period = length(len)
-  const out = empty(src.length)
-  let sum = 0
-  let missing = 0
-  for (let i = 0; i < src.length; i++) {
-    const v = at(src, i)
-    if (v === null) missing++
-    else sum += v
-    if (i >= period) {
-      const old = at(src, i - period)
-      if (old === null) missing--
-      else sum -= old
-    }
-    if (i >= period - 1 && missing === 0) out[i] = (period <= FRESH_SUM_MAX ? windowSum(src, i, period) : sum) / period
-  }
-  return out
+  return windowSums(src, period, period)
 }
 
 /** Recursive smoother seeded with the SMA of the first `period` valid values. */
@@ -113,20 +126,38 @@ export function rma(src: Series, len: number): Out {
 /** Linearly weighted moving average (weights 1..len, newest heaviest). */
 export function wma(src: Series, len: number): Out {
   const period = length(len)
-  const out = empty(src.length)
+  const x = dense(src)
+  const n = x.length
+  const out = empty(n)
   const weightSum = (period * (period + 1)) / 2
-  for (let i = period - 1; i < src.length; i++) {
-    let acc = 0
-    let ok = true
-    for (let j = 0; j < period; j++) {
-      const v = at(src, i - period + 1 + j)
-      if (v === null) {
-        ok = false
-        break
-      }
-      acc += v * (j + 1)
+  let run = 0
+  let weighted = 0
+  let total = 0
+  let sinceFresh = 0
+  for (let i = 0; i < n; i++) {
+    const v = x[i]
+    if (v !== v) {
+      run = 0
+      continue
     }
-    if (ok) out[i] = acc / weightSum
+    run += 1
+    if (run < period) continue
+    if (period <= FRESH_SUM_MAX || run === period || sinceFresh >= period) {
+      weighted = 0
+      total = 0
+      for (let j = 0; j < period; j++) {
+        const w = x[i - period + 1 + j]
+        weighted += w * (j + 1)
+        total += w
+      }
+      sinceFresh = 0
+    } else {
+      // Every value of the window before weighs one less, and the new one weighs `period`.
+      weighted += period * v - total
+      total += v - x[i - period]
+      sinceFresh += 1
+    }
+    out[i] = weighted / weightSum
   }
   return out
 }
@@ -148,17 +179,77 @@ export function hma(src: Series, len: number): Out {
 /** Population standard deviation of the trailing window (ta.stdev default). */
 export function stdev(src: Series, len: number): Out {
   const period = length(len)
-  const mean = sma(src, period)
-  const out = empty(src.length)
-  for (let i = period - 1; i < src.length; i++) {
+  if (period > FRESH_SUM_MAX) return rollingStdev(src, period)
+  const x = dense(src)
+  const mean = sma(x, period)
+  const out = empty(x.length)
+  let same = 0
+  for (let i = 0; i < x.length; i++) {
+    same = i > 0 && x[i] === x[i - 1] ? same + 1 : 1
     const m = mean[i]
     if (m === null) continue
+    // One value repeated has no deviation; its average can be a rounding away from it, which would leave one.
+    if (same >= period) {
+      out[i] = 0
+      continue
+    }
     let sumSq = 0
     for (let j = i - period + 1; j <= i; j++) {
-      const d = (at(src, j) as number) - m
+      const d = x[j] - m
       sumSq += d * d
     }
     out[i] = Math.sqrt(sumSq / period)
+  }
+  return out
+}
+
+/**
+ * The same over a long window, from running totals: of each value's distance from a value near the window (the
+ * newest when the totals were last worked out fresh), and of that distance squared. Measured from there the
+ * totals are small numbers, so their difference keeps its digits. A window of one value repeated is exactly 0.
+ */
+function rollingStdev(src: Series, period: number): Out {
+  const x = dense(src)
+  const n = x.length
+  const out = empty(n)
+  let run = 0
+  let same = 0
+  let previous = Number.NaN
+  let near = 0
+  let sum = 0
+  let sumSq = 0
+  let sinceFresh = 0
+  for (let i = 0; i < n; i++) {
+    const v = x[i]
+    if (v !== v) {
+      run = 0
+      same = 0
+      previous = Number.NaN
+      continue
+    }
+    run += 1
+    same = v === previous ? same + 1 : 1
+    previous = v
+    if (run < period) continue
+    if (run === period || sinceFresh >= period) {
+      near = v
+      sum = 0
+      sumSq = 0
+      for (let j = i - period + 1; j <= i; j++) {
+        const d = x[j] - near
+        sum += d
+        sumSq += d * d
+      }
+      sinceFresh = 0
+    } else {
+      const d = v - near
+      const gone = x[i - period] - near
+      sum += d - gone
+      sumSq += d * d - gone * gone
+      sinceFresh += 1
+    }
+    const variance = (sumSq - (sum * sum) / period) / period
+    out[i] = same >= period || !(variance > 0) ? 0 : Math.sqrt(variance)
   }
   return out
 }
@@ -271,22 +362,7 @@ export function atr(high: Series, low: Series, close: Series, len: number): Out 
  * hold floating-point residue rather than an exact 0.
  */
 export function sum(src: Series, len: number): Out {
-  const period = length(len)
-  const out = empty(src.length)
-  let acc = 0
-  let missing = 0
-  for (let i = 0; i < src.length; i++) {
-    const v = at(src, i)
-    if (v === null) missing++
-    else acc += v
-    if (i >= period) {
-      const old = at(src, i - period)
-      if (old === null) missing--
-      else acc -= old
-    }
-    if (i >= period - 1 && missing === 0) out[i] = period <= FRESH_SUM_MAX ? windowSum(src, i, period) : acc
-  }
-  return out
+  return windowSums(src, length(len), 1)
 }
 
 /** Cumulative sum from the first bar; na values add nothing. */
@@ -303,13 +379,14 @@ export function cum(src: Series): number[] {
 /** Mean absolute deviation from the window's SMA (ta.dev; CCI uses it). */
 export function dev(src: Series, len: number): Out {
   const period = length(len)
-  const mean = sma(src, period)
-  const out = empty(src.length)
-  for (let i = period - 1; i < src.length; i++) {
+  const x = dense(src)
+  const mean = sma(x, period)
+  const out = empty(x.length)
+  for (let i = period - 1; i < x.length; i++) {
     const m = mean[i]
     if (m === null) continue
     let acc = 0
-    for (let j = i - period + 1; j <= i; j++) acc += Math.abs((at(src, j) as number) - m)
+    for (let j = i - period + 1; j <= i; j++) acc += Math.abs(x[j] - m)
     out[i] = acc / period
   }
   return out
@@ -358,19 +435,20 @@ export function alma(src: Series, len: number, offset = 0.85, sigma = 6): Out {
   const s = period / sigma
   const weights = Array.from({ length: period }, (_, i) => Math.exp(-((i - m) ** 2) / (2 * s * s)))
   const norm = weights.reduce((a, b) => a + b, 0)
-  const out = empty(src.length)
-  for (let t = period - 1; t < src.length; t++) {
-    let acc = 0
-    let ok = true
-    for (let i = 0; i < period; i++) {
-      const v = at(src, t - (period - 1 - i))
-      if (v === null) {
-        ok = false
-        break
-      }
-      acc += v * weights[i]
+  const x = dense(src)
+  const out = empty(x.length)
+  let run = 0
+  for (let t = 0; t < x.length; t++) {
+    if (x[t] !== x[t]) {
+      run = 0
+      continue
     }
-    if (ok) out[t] = acc / norm
+    run += 1
+    if (run < period) continue
+    let acc = 0
+    const first = t - (period - 1)
+    for (let i = 0; i < period; i++) acc += x[first + i] * weights[i]
+    out[t] = acc / norm
   }
   return out
 }
@@ -394,27 +472,49 @@ export function vwma(src: Series, vol: Series, len: number): Out {
  */
 export function linreg(src: Series, len: number, offset = 0): Out {
   const period = length(len)
-  const out = empty(src.length)
+  const x = dense(src)
+  const n = x.length
+  const out = empty(n)
   const sumX = (period * (period - 1)) / 2
   const sumXX = ((period - 1) * period * (2 * period - 1)) / 6
   const denom = period * sumXX - sumX * sumX
-  for (let t = period - 1; t < src.length; t++) {
-    let sumY = 0
-    let sumXY = 0
-    let ok = true
-    for (let x = 0; x < period; x++) {
-      const y = at(src, t - period + 1 + x)
-      if (y === null) {
-        ok = false
-        break
-      }
-      sumY += y
-      sumXY += x * y
+  // A long window keeps running totals of the values measured from one near them (see rollingStdev): the line through
+  // them is the same line, that much lower.
+  const rolling = period > FRESH_SUM_MAX
+  let run = 0
+  let near = 0
+  let sumY = 0
+  let sumXY = 0
+  let sinceFresh = 0
+  for (let t = 0; t < n; t++) {
+    const v = x[t]
+    if (v !== v) {
+      run = 0
+      continue
     }
-    if (!ok) continue
+    run += 1
+    if (run < period) continue
+    if (!rolling || run === period || sinceFresh >= period) {
+      near = rolling ? v : 0
+      sumY = 0
+      sumXY = 0
+      for (let k = 0; k < period; k++) {
+        const y = x[t - period + 1 + k] - near
+        sumY += y
+        sumXY += k * y
+      }
+      sinceFresh = 0
+    } else {
+      // Every value of the window before moves one place down, and the new one takes the last place.
+      const gone = x[t - period] - near
+      const y = v - near
+      sumXY += gone - sumY + (period - 1) * y
+      sumY += y - gone
+      sinceFresh += 1
+    }
     const slope = denom === 0 ? 0 : (period * sumXY - sumX * sumY) / denom
     const intercept = (sumY - slope * sumX) / period
-    out[t] = intercept + slope * (period - 1 - offset)
+    out[t] = near + intercept + slope * (period - 1 - offset)
   }
   return out
 }
@@ -422,23 +522,39 @@ export function linreg(src: Series, len: number, offset = 0): Out {
 /** Median of the trailing window. */
 export function median(src: Series, len: number): Out {
   const period = length(len)
-  const out = empty(src.length)
-  const window: number[] = []
-  for (let t = period - 1; t < src.length; t++) {
-    window.length = 0
-    let ok = true
-    for (let j = t - period + 1; j <= t; j++) {
-      const v = at(src, j)
-      if (v === null) {
-        ok = false
-        break
-      }
-      window.push(v)
+  const mid = period >> 1
+  const odd = period % 2 === 1
+  return overSortedWindows(src, period, (window) => (odd ? window.at(mid) : (window.at(mid - 1) + window.at(mid)) / 2))
+}
+
+/**
+ * The value at a percentile of the trailing window by nearest rank (ta.percentile_nearest_rank): the smallest
+ * value with at least `percentage` percent of the window at or below it, always one of the window's own values.
+ */
+export function percentile_nearest_rank(src: Series, len: number, percentage: number): Out {
+  const period = length(len)
+  const share = Math.max(0, Math.min(100, Number(percentage) || 0))
+  const rank = Math.min(period, Math.max(1, Math.ceil((share / 100) * period)))
+  return overSortedWindows(src, period, (window) => window.at(rank - 1))
+}
+
+/** `read` of each whole trailing window, its values kept in order as it slides (null where the window has a gap). */
+function overSortedWindows(src: Series, period: number, read: (window: SortedWindow) => number): Out {
+  const x = dense(src)
+  const out = empty(x.length)
+  const window = new SortedWindow(period)
+  let run = 0
+  for (let t = 0; t < x.length; t++) {
+    const v = x[t]
+    if (v !== v) {
+      run = 0
+      window.clear()
+      continue
     }
-    if (!ok) continue
-    window.sort((a, b) => a - b)
-    const mid = period >> 1
-    out[t] = period % 2 === 1 ? window[mid] : (window[mid - 1] + window[mid]) / 2
+    run += 1
+    if (run > period) window.remove(x[t - period])
+    window.insert(v)
+    if (run >= period) out[t] = read(window)
   }
   return out
 }
@@ -471,26 +587,31 @@ export function stoch(src: Series, high: Series, low: Series, len: number): Out 
   return out
 }
 
+/** Where the window's extreme is, with the same deque as `extreme`: a value equal to an older one takes its place, so on a tie the most recent bar wins. */
 function extremeBars(src: Series, len: number, max: boolean): Out {
   const period = length(len)
-  const out = empty(src.length)
-  for (let t = period - 1; t < src.length; t++) {
-    let best = max ? -Infinity : Infinity
-    let bestAgo = 0
-    let ok = true
-    // Newest first, strict comparison: on a tie the most recent bar wins.
-    for (let ago = 0; ago < period; ago++) {
-      const v = at(src, t - ago)
-      if (v === null) {
-        ok = false
-        break
-      }
-      if (max ? v > best : v < best) {
-        best = v
-        bestAgo = ago
-      }
+  const x = dense(src)
+  const n = x.length
+  const out = empty(n)
+  const deque = new Int32Array(n)
+  let head = 0
+  let tail = 0
+  let lastGap = -1
+  for (let t = 0; t < n; t++) {
+    const v = x[t]
+    if (v !== v) {
+      lastGap = t
+      head = tail = 0
+      continue
     }
-    if (ok) out[t] = -bestAgo
+    while (tail > head) {
+      const back = x[deque[tail - 1]]
+      if (max ? back <= v : back >= v) tail--
+      else break
+    }
+    deque[tail++] = t
+    while (deque[head] <= t - period) head++
+    if (t - lastGap >= period) out[t] = -(t - deque[head])
   }
   return out
 }
@@ -540,21 +661,21 @@ export function crossunder(a: Series, b: Series): boolean[] {
  */
 export function percentrank(src: Series, len: number): Out {
   const period = length(len)
-  const out = empty(src.length)
-  for (let t = period; t < src.length; t++) {
-    const v = at(src, t)
-    if (v === null) continue
-    let count = 0
-    let ok = true
-    for (let j = t - period; j < t; j++) {
-      const p = at(src, j)
-      if (p === null) {
-        ok = false
-        break
-      }
-      if (p <= v) count++
+  const x = dense(src)
+  const out = empty(x.length)
+  const window = new SortedWindow(period)
+  for (let t = 0; t < x.length; t++) {
+    const v = x[t]
+    if (v !== v) {
+      window.clear()
+      continue
     }
-    if (ok) out[t] = (100 * count) / period
+    // The window holds the values before this one, as many as there are since the last gap, `period` at most.
+    if (window.size === period) {
+      out[t] = (100 * window.countAtMost(v)) / period
+      window.remove(x[t - period])
+    }
+    window.insert(v)
   }
   return out
 }
@@ -562,24 +683,56 @@ export function percentrank(src: Series, len: number): Out {
 /** Pearson correlation of a and b over the trailing window. */
 export function correlation(a: Series, b: Series, len: number): Out {
   const period = length(len)
-  const out = empty(a.length)
-  for (let t = period - 1; t < a.length; t++) {
-    let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0
-    let ok = true
-    for (let j = t - period + 1; j <= t; j++) {
-      const x = at(a, j)
-      const y = at(b, j)
-      if (x === null || y === null) {
-        ok = false
-        break
-      }
-      sa += x; sb += y; saa += x * x; sbb += y * y; sab += x * y
+  const x = dense(a)
+  const y = dense(b)
+  const n = x.length
+  const out = empty(n)
+  // Both series are measured from a value near them (see rollingStdev), which keeps the digits their own size would
+  // cost; a long window keeps running totals of them.
+  const rolling = period > FRESH_SUM_MAX
+  let run = 0
+  let sameA = 0
+  let sameB = 0
+  let nearA = 0
+  let nearB = 0
+  let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0
+  let sinceFresh = 0
+  for (let t = 0; t < n; t++) {
+    const p = x[t]
+    const q = t < y.length ? y[t] : Number.NaN
+    if (p !== p || q !== q) {
+      run = 0
+      sameA = sameB = 0
+      continue
     }
-    if (!ok) continue
+    run += 1
+    sameA = run > 1 && p === x[t - 1] ? sameA + 1 : 1
+    sameB = run > 1 && q === y[t - 1] ? sameB + 1 : 1
+    if (run < period) continue
+    if (!rolling || run === period || sinceFresh >= period) {
+      nearA = p
+      nearB = q
+      sa = sb = saa = sbb = sab = 0
+      for (let j = t - period + 1; j <= t; j++) {
+        const da = x[j] - nearA
+        const db = y[j] - nearB
+        sa += da; sb += db; saa += da * da; sbb += db * db; sab += da * db
+      }
+      sinceFresh = 0
+    } else {
+      const da = p - nearA
+      const db = q - nearB
+      const ga = x[t - period] - nearA
+      const gb = y[t - period] - nearB
+      sa += da - ga; sb += db - gb; saa += da * da - ga * ga; sbb += db * db - gb * gb; sab += da * db - ga * gb
+      sinceFresh += 1
+    }
     const cov = sab / period - (sa / period) * (sb / period)
     const va = saa / period - (sa / period) ** 2
     const vb = sbb / period - (sb / period) ** 2
-    out[t] = va <= 0 || vb <= 0 ? null : cov / Math.sqrt(va * vb)
+    // A series that didn't move over the window moves with nothing: 0, whatever rounding leaves of its sums.
+    if (sameA >= period || sameB >= period) out[t] = 0
+    else out[t] = va <= 0 || vb <= 0 ? null : cov / Math.sqrt(va * vb)
   }
   return out
 }
@@ -618,28 +771,26 @@ export function tsi(src: Series, short: number, long: number): Out {
 
 /** Rising: src has gone up on every one of the last `len` bars. */
 export function rising(src: Series, len: number): boolean[] {
-  const period = length(len)
-  return Array.from({ length: src.length }, (_, t) => {
-    if (t < period) return false
-    for (let j = t - period + 1; j <= t; j++) {
-      const a = at(src, j), b = at(src, j - 1)
-      if (a === null || b === null || !(a > b)) return false
-    }
-    return true
-  })
+  return movedEveryBar(src, length(len), true)
 }
 
 /** Falling: src has gone down on every one of the last `len` bars. */
 export function falling(src: Series, len: number): boolean[] {
-  const period = length(len)
-  return Array.from({ length: src.length }, (_, t) => {
-    if (t < period) return false
-    for (let j = t - period + 1; j <= t; j++) {
-      const a = at(src, j), b = at(src, j - 1)
-      if (a === null || b === null || !(a < b)) return false
-    }
-    return true
-  })
+  return movedEveryBar(src, length(len), false)
+}
+
+/** Whether each bar ends `period` bars in a row that each went the same way (`up`, or down) from the bar before. */
+function movedEveryBar(src: Series, period: number, up: boolean): boolean[] {
+  const x = dense(src)
+  const out = new Array<boolean>(x.length)
+  let streak = 0
+  for (let t = 0; t < x.length; t++) {
+    // A comparison with a bar that has no value is false, which ends the streak.
+    const moved = t > 0 && (up ? x[t] > x[t - 1] : x[t] < x[t - 1])
+    streak = moved ? streak + 1 : 0
+    out[t] = streak >= period
+  }
+  return out
 }
 
 /** A moving average by type name, as returned by input.ma(): SMA, EMA, SMMA (RMA), WMA, VWMA. */

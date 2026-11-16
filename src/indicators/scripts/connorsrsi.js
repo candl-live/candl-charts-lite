@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Connors RSI
 //@short     CRSI
 //@placement pane
@@ -14,7 +14,7 @@ const streakLength = input.int('streakLength', 'UpDown Length', 2, { min: 1, max
 const rocLength = input.int('rocLength', 'ROC Length', 100, { min: 1, max: 500 })
 const src = input.source('source', 'Source', 'close')
 
-// Streak, as the original's: s == s[1] → 0; rising continues a positive streak or starts
+// Streak: s == s[1] → 0; rising continues a positive streak or starts
 // at 1; anything else (including the first bar, where s[1] is na) continues a
 // negative streak or starts at −1.
 const streak = new Array(bar_count).fill(null)

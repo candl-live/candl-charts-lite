@@ -10,14 +10,20 @@ import { toolForDrawing } from '../tools'
 import { restoreElliottSnapshot, type ElliottWaveSnapshot } from '../tools/elliott-shared'
 import { defaultLevelsFor, hasFibonacciLevels } from '../tools/fibonacci-shared'
 import type { DrawingLayer } from './index'
-import { clamp01 } from './drawing-utils'
+import { clamp01, cloneDrawing } from './drawing-utils'
 
 /** Restyles every selected drawing (the toolbar changes them all), as
  *  one undo step; a name goes to the primary alone. */
 export function updateSelected(layer: DrawingLayer, patch: DrawingStylePatch): void {
   const drawing = layer.getSelected()
   if (!drawing) return
-  const before = layer.historySnapshot()
+  // A held opacity slider is one undo step: its later edits take no snapshot of their own.
+  const mergeKey = patch.lineOpacity !== undefined
+    ? `opacity:${drawing.id}:line`
+    : patch.fillOpacity !== undefined
+      ? `opacity:${drawing.id}:fill`
+      : undefined
+  const before = layer.snapshotForEdit(mergeKey)
   const targets = layer.selectionDrawings()
   const serializedBefore = JSON.stringify(targets)
   const styles = targets.map(styleOf)
@@ -36,11 +42,6 @@ export function updateSelected(layer: DrawingLayer, patch: DrawingStylePatch): v
   }
   if (JSON.stringify(targets) === serializedBefore) return
   layer.rememberRestyled(targets, styles)
-  const mergeKey = patch.lineOpacity !== undefined
-    ? `opacity:${drawing.id}:line`
-    : patch.fillOpacity !== undefined
-      ? `opacity:${drawing.id}:fill`
-      : undefined
   layer.recordHistory(before, mergeKey)
   layer.persist()
   layer.notifySelection()
@@ -55,13 +56,14 @@ export function updateSelected(layer: DrawingLayer, patch: DrawingStylePatch): v
 export function updateSelectionWith(layer: DrawingLayer, change: (drawing: Drawing) => void, mergeKey?: string): void {
   const targets = layer.selectionDrawings()
   if (targets.length === 0) return
-  const before = layer.historySnapshot()
+  const fullKey = mergeKey === undefined ? undefined : `${mergeKey}:${layer.selectedId}`
+  const before = layer.snapshotForEdit(fullKey)
   const serializedBefore = JSON.stringify(targets)
   const styles = targets.map(styleOf)
   for (const target of targets) layer.changeKeepingName(target, change)
   if (JSON.stringify(targets) === serializedBefore) return
   layer.rememberRestyled(targets, styles)
-  layer.recordHistory(before, mergeKey === undefined ? undefined : `${mergeKey}:${layer.selectedId}`)
+  layer.recordHistory(before, fullKey)
   layer.persist()
   layer.notifySelection()
   layer.repaint?.()
@@ -100,13 +102,14 @@ export function changeKeepingName(layer: DrawingLayer, drawing: Drawing, change:
 export function updateSelectedWith(layer: DrawingLayer, change: (drawing: Drawing) => void, mergeKey?: string): void {
   const drawing = layer.getSelected()
   if (!drawing) return
-  const before = layer.historySnapshot()
+  const fullKey = mergeKey === undefined ? undefined : `${mergeKey}:${drawing.id}`
+  const before = layer.snapshotForEdit(fullKey)
   const serializedBefore = JSON.stringify(drawing)
   const style = styleOf(drawing)
   layer.changeKeepingName(drawing, change)
   if (JSON.stringify(drawing) === serializedBefore) return
   layer.rememberRestyled([drawing], [style])
-  layer.recordHistory(before, mergeKey === undefined ? undefined : `${mergeKey}:${drawing.id}`)
+  layer.recordHistory(before, fullKey)
   layer.persist()
   layer.notifySelection()
   layer.repaint?.()
@@ -117,6 +120,7 @@ export function previewSelectedFibonacciLevels(layer: DrawingLayer, levels: read
   if (!drawing || !hasFibonacciLevels(drawing)) return
   drawing.levels = normalizeFibonacciLevels(cloneFibonacciLevels(levels), defaultLevelsFor(drawing.kind))
   drawing.multicolor = true
+  layer.touch()
   layer.repaint?.()
 }
 
@@ -126,10 +130,13 @@ export function updateSelectedFibonacciLevels(layer: DrawingLayer, levels: reado
   const fallback = defaultLevelsFor(drawing.kind)
   const before = layer.historySnapshot()
   if (previousLevels) {
-    const previousDrawing = before.drawings.find((candidate) => candidate.id === drawing.id)
+    // A snapshot's drawings are shared with the snapshots before it: this one gets a copy of its own to change.
+    const at = before.drawings.findIndex((candidate) => candidate.id === drawing.id)
+    const previousDrawing = at >= 0 ? cloneDrawing(before.drawings[at]) : null
     if (previousDrawing && hasFibonacciLevels(previousDrawing)) {
       previousDrawing.levels = normalizeFibonacciLevels(cloneFibonacciLevels(previousLevels), fallback)
       previousDrawing.multicolor = true
+      before.drawings[at] = previousDrawing
     }
   }
   const next = normalizeFibonacciLevels(cloneFibonacciLevels(levels), fallback)
@@ -141,6 +148,7 @@ export function updateSelectedFibonacciLevels(layer: DrawingLayer, levels: reado
   drawing.levels = next
   drawing.multicolor = true
   if (JSON.stringify(previous) === JSON.stringify(next)) {
+    layer.touch()
     layer.repaint?.()
     return
   }
@@ -163,10 +171,11 @@ export function updateSelectedElliottPoint(layer: DrawingLayer, index: number, p
   const current = drawing.points[index]
   const next: DrawingPoint = { ...current, ...patch }
   if (next.time === current.time && next.price === current.price) return
-  const before = layer.historySnapshot()
-  drawing.points[index] = next
   const field = patch.price !== undefined ? 'price' : 'time'
-  layer.recordHistory(before, `elliott-point:${drawing.id}:${index}:${field}`)
+  const mergeKey = `elliott-point:${drawing.id}:${index}:${field}`
+  const before = layer.snapshotForEdit(mergeKey)
+  drawing.points[index] = next
+  layer.recordHistory(before, mergeKey)
   layer.persist()
   layer.notifySelection()
   layer.repaint?.()

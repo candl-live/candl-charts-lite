@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Bollinger Bands %b
 //@short     BB %b
 //@placement pane
@@ -7,7 +7,7 @@
 // The standard "Bollinger Bands %b".
 // Where the source sits inside its Bollinger Bands: (src − lower)/(upper − lower).
 // 1 is the upper band, 0 the lower; it can leave that range. A flat window
-// (upper = lower) has no value, as the original's division by zero gives na.
+// (upper = lower) has no value (a division by zero).
 const length = input.int('length', 'Length', 20, { min: 1, max: 5000 })
 const src = input.source('source', 'Source', 'close')
 const mult = input.float('mult', 'StdDev', 2, { min: 0.001, max: 50, step: 0.1 })
@@ -21,7 +21,7 @@ const bbr = basis.map((b, i) => {
   return upper === lower ? null : (src[i] - lower) / (upper - lower)
 })
 
-// The original shades the middle (0…1) blue, above 1 red and below 0 green.
+// The middle (0…1) is shaded blue, above 1 red and below 0 green.
 bgfill(1, 0, { color: '#2962FF', opacity: 0.1 })
 bgfill(100, 1, { color: '#F23645', opacity: 0.1 })
 bgfill(0, -100, { color: '#089981', opacity: 0.1 })

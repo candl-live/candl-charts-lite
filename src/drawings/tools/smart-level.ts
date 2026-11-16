@@ -106,7 +106,7 @@ export const smartLevelTool: DrawingToolModule<SmartLevelDrawing> = {
     return dropInvalid(drawing, FIELD_CHECKS)
   },
 
-  // No equivalent in the usual layout: the classic version's inspector (zone height) and the zone's parts.
+  // Its own settings: the zone's height and the zone's parts.
   settings: {
     style: [
       { type: 'line', id: 'line', label: 'Line' },

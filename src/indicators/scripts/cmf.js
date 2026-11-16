@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Chaikin Money Flow
 //@short     CMF
 //@placement pane
@@ -7,8 +7,8 @@
 
 // The standard "Chaikin money flow".
 // Σ(money-flow volume)/Σ(volume) over n, where a bar's money-flow multiplier is
-// (2·close − low − high)/(high − low), or 0 on a flat bar (the original also zeroes a
-// bar whose close equals both its high and low, which is the same flat bar).
+// (2·close − low − high)/(high − low), or 0 on a flat bar (a
+// bar whose close equals both its high and low is that same flat bar).
 const length = input.int('length', 'Length', 20, { min: 1, max: 500 })
 
 const mfv = new Array(bar_count).fill(null)

@@ -88,7 +88,8 @@ export class ScriptError extends Error {
 
   constructor(reason: string, kind = 'Error', position: ScriptPosition | null = null) {
     super(describeScriptError(reason, position))
-    this.name = 'ScriptError'
+    // Defined, not assigned: in a script worker Error.prototype is frozen, and assigning a name it has would throw.
+    Object.defineProperty(this, 'name', { value: 'ScriptError', writable: true, enumerable: false, configurable: true })
     this.reason = reason
     this.kind = kind
     if (position) {

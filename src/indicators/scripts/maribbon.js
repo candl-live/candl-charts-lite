@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Moving Average Ribbon
 //@short     MA Ribbon
 //@placement overlay
@@ -6,7 +6,7 @@
 
 // The standard "Moving average ribbon".
 // Four moving averages, each with its own on/off switch, type, source and
-// length. As in the original, the legend shows each MA's type and length only.
+// length. The legend shows each MA's type and length only.
 const defs = [
   ['ma1', 20, '#F6C309'],
   ['ma2', 50, '#FB9800'],
@@ -20,7 +20,7 @@ for (let k = 0; k < defs.length; k++) {
   const type = input.ma(key + 'Type', 'MA #' + n[k] + ' type', 'SMA')
   const src = input.source(key + 'Source', 'MA #' + n[k] + ' source', 'close')
   const length = input.int(key + 'Length', 'MA #' + n[k] + ' length', len, { min: 1, max: 500 })
-  // A switched-off MA still has its (empty) plot, like the original's display.none,
+  // A switched-off MA still has its (empty) plot,
   // so the outputs stay the same four whatever is shown.
   plot(show ? ta.ma(type, src, length, volume) : new Array(bar_count).fill(null), { name: key, color })
 }

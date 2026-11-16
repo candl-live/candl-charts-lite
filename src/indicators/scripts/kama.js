@@ -1,11 +1,11 @@
-//@version   3
+//@version   4
 //@name      Kaufman Adaptive Moving Average
 //@short     KAMA
 //@placement overlay
 //@category  Moving averages
 
-// The standard "Kaufman's adaptive moving average",
-// which calls kama() from the standard ta library:
+// The standard "Kaufman's adaptive moving average":
+//
 // Efficiency ratio ER = |src − src[n]| / Σ|Δsrc| over n (0 when price is flat).
 // Smoothing constant sc = (ER·(fastα − slowα) + slowα)², with α = 2/(len + 1).
 // kama = sc·src + (1 − sc)·kama[1], starting from src on the first bar ER exists.

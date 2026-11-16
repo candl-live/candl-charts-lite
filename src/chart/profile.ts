@@ -1,5 +1,6 @@
 // Price profiles built from bars. Shared by Volume Footprint, TPO and Session Volume Profile.
 import type { Candle } from '../core/types'
+import { clockFor } from './timezones'
 
 export interface Profile {
   rows: Float64Array
@@ -141,18 +142,21 @@ export interface SessionRange {
   to: number
 }
 
-const ET_YMD = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/New_York',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
+const DAY_MS = 86_400_000
+/** Sessions are the days and months of the New York clock. */
+const SESSION_ZONE = 'America/New_York'
 
-function etSessionKey(timeMs: number, intervalMs: number): number {
-  const parts = ET_YMD.formatToParts(timeMs)
-  const get = (type: string): number => Number.parseInt(parts.find((part) => part.type === type)?.value ?? '0', 10)
-  const yearMonth = get('year') * 100 + get('month')
-  return intervalMs >= 86_400_000 ? yearMonth : yearMonth * 100 + get('day')
+/**
+ * A number that is the same for every time in one session and different in
+ * the next: the day on the New York clock, or the month for daily bars and
+ * longer. From the zone's cached offset, since this runs for every bar on
+ * screen in every frame.
+ */
+function sessionKey(timeMs: number, intervalMs: number): number {
+  const wall = timeMs + clockFor(SESSION_ZONE).offsetMs(timeMs)
+  if (intervalMs < DAY_MS) return Math.floor(wall / DAY_MS)
+  const date = new Date(wall)
+  return date.getUTCFullYear() * 12 + date.getUTCMonth()
 }
 
 export function groupSessions(
@@ -164,11 +168,11 @@ export function groupSessions(
   const sessions: SessionRange[] = []
   if (to < from || from < 0) return sessions
   let start = from
-  const firstKey = etSessionKey(candles[from].time, intervalMs)
-  while (start > 0 && etSessionKey(candles[start - 1].time, intervalMs) === firstKey) start -= 1
+  const firstKey = sessionKey(candles[from].time, intervalMs)
+  while (start > 0 && sessionKey(candles[start - 1].time, intervalMs) === firstKey) start -= 1
   let key = firstKey
   for (let index = from + 1; index <= to; index += 1) {
-    const nextKey = etSessionKey(candles[index].time, intervalMs)
+    const nextKey = sessionKey(candles[index].time, intervalMs)
     if (nextKey !== key) {
       sessions.push({ from: start, to: index - 1 })
       start = index

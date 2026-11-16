@@ -1,0 +1,53 @@
+import { isColor } from '../core/color'
+import type { IndicatorInstance } from '../indicators/runtime'
+import { plotKeys, type StyledParts } from '../indicators/style'
+import type { IndicatorPane, ResolvedIndicator } from './indicators'
+
+/** An indicator's inputs as given: numbers, or true/false for an on/off input. */
+export type IndicatorParams = Record<string, number | boolean>
+
+/** Line colours: in the order of the lines, or by line name, e.g. { K: '#2962ff' }. */
+export type IndicatorColors = readonly string[] | Readonly<Record<string, string>>
+
+/** What updateIndicator can change; what is left out stays as it is. */
+export interface UpdateIndicatorOptions {
+  params?: IndicatorParams
+  colors?: IndicatorColors
+  pane?: IndicatorPane
+}
+
+/** `current` with the inputs given, each checked against the indicator's own: an unknown one is named in a warning. */
+export function mergedParams(current: Readonly<Record<string, number>>, given: IndicatorParams | undefined, definition: ResolvedIndicator, name: string): Record<string, number> {
+  const next = { ...current }
+  if (typeof given !== 'object' || given === null) return next
+  for (const [key, value] of Object.entries(given)) {
+    if (!definition.params.some((param) => param.key === key)) {
+      const known = definition.params.map((param) => param.key).join(', ') || 'none'
+      console.warn(`[candl-charts] ${name} has no input "${key}"; its inputs are: ${known}`)
+    } else if (typeof value === 'boolean') next[key] = value ? 1 : 0
+    else if (Number.isFinite(value)) next[key] = value
+  }
+  return next
+}
+
+/**
+ * The copy with its lines recoloured. Colours by line name need nothing else;
+ * colours in line order need the lines the indicator drew (`parts`), and give
+ * null until it has drawn once.
+ */
+export function recoloured(instance: IndicatorInstance, colors: IndicatorColors, parts: StyledParts | null): IndicatorInstance | null {
+  const styles = { ...(instance.styles ?? {}) }
+  const paint = (key: string, color: unknown): void => {
+    if (isColor(color)) styles[key] = { ...styles[key], color }
+    else console.warn(`[candl-charts] updateIndicator: "${String(color)}" is not a colour`)
+  }
+  if (Array.isArray(colors)) {
+    if (!parts) return null
+    plotKeys(parts.outputs).forEach((key, index) => {
+      if (index < colors.length) paint(key, colors[index])
+    })
+  } else {
+    for (const [line, color] of Object.entries(colors as Record<string, string>)) paint(plotKeys([{ name: line }])[0], color)
+  }
+  return { ...instance, styles }
+}

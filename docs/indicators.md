@@ -8,11 +8,13 @@ const ma = chart.createIndicator('MA', { params: { period: 20 } }) // over the p
 chart.createIndicator('RSI', { pane: 'main' })                   // move a pane indicator over the price
 
 chart.getIndicators()   // [{ id, name, params, pane, visible }, ...]
+chart.updateIndicator(ma, { params: { period: 50 }, colors: ['#ff6d00'] })  // change it where it is
 chart.setIndicatorVisible(ma, false)  // hide it (its legend row stays, dimmed); true shows it again
 chart.removeIndicator(vol)
 ```
 
-- `chart.createIndicator(name, { params?, pane? })` adds a built-in by name (any case, see the [built-in indicators](built-in-indicators.md)) or a custom indicator by the name you gave it. It returns the indicator's id, or `null` (with a console warning) when no indicator has that name. `params` changes any of its inputs; an input it doesn't have is reported in the console. `pane` is `'main'` (over the price) or `'separate'` (its own pane below); by default each indicator goes where it belongs.
+- `chart.createIndicator(name, { params?, pane? })` adds a built-in by name (any case, see the [built-in indicators](built-in-indicators.md)) or a custom indicator by the name you gave it. It returns the indicator's id, or `null` (with a console warning) when no indicator has that name. `params` changes any of its inputs (numbers; `true` or `false` for an on/off input); an input it doesn't have is reported in the console. `pane` is `'main'` (over the price) or `'separate'` (its own pane below); by default each indicator goes where it belongs.
+- `chart.updateIndicator(id, { params?, colors?, pane? })` changes an indicator already on the chart and returns whether it was there. `params` takes any of its inputs (the rest stay); `colors` is an array in the order of its lines, or `{ lineName: colour }`; `pane` moves it over the price or into a pane of its own.
 - `chart.setIndicatorVisible(id, visible)` hides or shows it; a hidden indicator keeps its row in the legend, dimmed.
 - `chart.removeIndicator(id)` takes it off and returns whether it was there.
 - Hovering an indicator's row in the legend shows an eye (hide or show) and a bin (remove) after it; see [Buttons](controls.md).

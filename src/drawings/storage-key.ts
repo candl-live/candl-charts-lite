@@ -1,7 +1,7 @@
 /**
- * Where an instrument's drawings are stored: one key per `broker:symbol`
- * scope, lower-cased and URI-encoded. Its own module so the sync layer can map
- * keys to markets and back without loading the drawing layer.
+ * Where an instrument's drawings are stored: one key per scope (a symbol's
+ * ticker), lower-cased and URI-encoded. Its own module, so keys can be mapped
+ * to markets and back without loading the drawing layer.
  */
 export const DRAWINGS_STORAGE_PREFIX = 'candl-charts-drawings'
 

@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { openHarness, probe, trendLineJson } from './support'
+import type { Page } from '@playwright/test'
+import { frames, openHarness, probe, trendLineJson } from './support'
+
+/** What the indicators' rows in the legend read. */
+const legendValues = (page: Page): Promise<string> => page.evaluate(() =>
+  (window.chart as unknown as { indicators: { legendRows(): Array<{ values: string }> } }).indicators.legendRows().map((row) => row.values).join(' '))
 
 // What a page fetches: the core always; the drawing tools and the built-in
 // indicators' scripts only when a chart uses them.
@@ -16,13 +21,12 @@ test.describe('loading on first use', () => {
 
   test('an indicator of your own computes with only the core', async ({ page }) => {
     const watch = await openHarness(page)
-    const values = await page.evaluate(async () => {
+    await page.evaluate(async () => {
       const chart = window.makeChart('chart')
       chart.createCustomIndicator('MID', (bars: Array<{ high: number; low: number }>) => bars.map((bar) => (bar.high + bar.low) / 2))
-      await new Promise((resolve) => setTimeout(resolve, 400))
-      return (chart as unknown as { indicators: { legendRows(): Array<{ values: string }> } }).indicators.legendRows().map((row) => row.values)
+      await window.settled()
     })
-    expect(values.join(' ')).toMatch(/\d/)
+    await expect.poll(() => legendValues(page)).toMatch(/\d/)
     expect(watch.chunks().filter((chunk) => chunk !== 'index')).toEqual([])
   })
 
@@ -33,12 +37,11 @@ test.describe('loading on first use', () => {
       const id = chart.createIndicator('RSI')
       const listed = chart.getIndicators().map((indicator: { name: string }) => indicator.name)
       await chart.ready()
-      await new Promise((resolve) => setTimeout(resolve, 800))
-      return { id: typeof id === 'string', listed, values: (chart as unknown as { indicators: { legendRows(): Array<{ values: string }> } }).indicators.legendRows().map((row) => row.values).join(' ') }
+      return { id: typeof id === 'string', listed }
     })
     expect(result.id).toBe(true)
     expect(result.listed).toEqual(['RSI'])
-    expect(result.values).toMatch(/\d/)
+    await expect.poll(() => legendValues(page)).toMatch(/\d/)
     expect(watch.chunks()).toContain('script-runtime')
     expect(watch.chunks()).not.toContain('drawing-feature')
   })
@@ -56,12 +59,11 @@ test.describe('loading on first use', () => {
     // The chart sits right of the sidebar; without the option it starts at the edge (next test).
     expect(await page.evaluate(() => document.querySelector('#chart canvas')!.getBoundingClientRect().left)).toBe(46)
     // The drawing layer draws its first frame, then takes clicks.
-    await page.waitForTimeout(300)
+    await page.evaluate(() => window.settled())
     await page.mouse.click(400, 300)
-    await page.waitForTimeout(100)
+    await frames(page)
     await page.mouse.click(700, 200)
-    await page.waitForTimeout(200)
-    expect(await page.evaluate(() => window.chart.getDrawings().map((drawing: { type: string }) => drawing.type))).toEqual(['trend-line'])
+    await expect.poll(() => page.evaluate(() => window.chart.getDrawings().map((drawing: { type: string }) => drawing.type))).toEqual(['trend-line'])
     expect(watch.chunks()).toContain('drawing-feature')
     expect(watch.chunks()).not.toContain('script-runtime')
   })
@@ -119,7 +121,7 @@ test.describe('loading on first use', () => {
     const result = await page.evaluate(async () => {
       const chart = window.makeChart('chart', { options: { drawings: { toolbar: true } } })
       await chart.ready()
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await window.settled()
       const canvas = document.querySelector('#chart canvas')!.getBoundingClientRect()
       return { bars: chart.getDataList().length, drawings: chart.getDrawings().length, chartLeft: canvas.left, chartWidth: canvas.width }
     })

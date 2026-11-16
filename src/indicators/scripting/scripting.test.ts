@@ -9,6 +9,7 @@ import type { IndicatorOutput } from '../types'
 import { candlesToColumns, compileScript, declareScript, runScript } from './engine'
 import { ema, rma, sma, stdev } from './stdlib/ta'
 import { validateOutputs } from './validate'
+import { boxedOutputs } from '../__fixtures__/series'
 
 interface GoldenOutput { name: string; style: string; color: string; signed: boolean; values: (number | null)[] }
 interface GoldenDef {
@@ -17,7 +18,7 @@ interface GoldenDef {
   cases: { params: Record<string, number>; outputs: GoldenOutput[] }[]
 }
 const GOLDEN = golden as unknown as Record<string, GoldenDef>
-/** TS-era built-ins whose output or inputs deliberately changed to match
+/** Early built-ins whose output or inputs deliberately changed to match
  *  the usual built-in of the same name:
  *  VWAP restarts each anchor period and has bands; the others took the usual
  *  defaults, inputs, plots and edge cases. Their golden files now cover them. */
@@ -33,7 +34,8 @@ function expectMatchesGolden(actual: IndicatorOutput[], expected: GoldenOutput[]
     const want = expected[k].values
     expect(output.values.length).toBe(want.length)
     for (let i = 0; i < want.length; i++) {
-      const a = output.values[i]
+      const got = output.values[i]
+      const a = got !== null && Number.isFinite(got) ? got : null
       const b = want[i]
       if (b === null) expect(a, `${output.name}[${i}]`).toBeNull()
       else expect(Math.abs((a as number) - b), `${output.name}[${i}]`).toBeLessThan(1e-9 * Math.max(1, Math.abs(b)))
@@ -41,12 +43,12 @@ function expectMatchesGolden(actual: IndicatorOutput[], expected: GoldenOutput[]
   })
 }
 
-// The golden fixture is the 22 TS defs' output, frozen before they were
-// ported to scripts and deleted (and checked identical to the pre-runtime code).
-describe('built-in scripts match the frozen TS-era outputs', () => {
+// The golden fixture is the first 22 built-ins' output, frozen before they were
+// written as scripts (and checked identical to the code before).
+describe('built-in scripts match their frozen outputs', () => {
   const candles = makeCandles(LEGACY_BARS)
 
-  it('every built-in is a script, and the 22 TS-era ids are all still built-ins', () => {
+  it('every built-in is a script, and the first 22 ids are all still built-ins', () => {
     const ids = new Set(INDICATORS.map((def) => def.id))
     for (const id of Object.keys(GOLDEN)) expect(ids.has(id), id).toBe(true)
     for (const def of INDICATORS) expect(def.script, def.id).toBeDefined()
@@ -118,7 +120,7 @@ describe('script engine', () => {
     const nested = compileScript('ta.sma.x = 1; plot(close)')
     expect(() => runScript(nested, {}, columns)).toThrow(TypeError)
     const honest = runScript(compileScript('plot(ta.sma(close, 5))'), {}, columns)
-    expect(validateOutputs(honest.outputs, 200)[0].values[4]).not.toBeNull()
+    expect(Number.isFinite(validateOutputs(honest.outputs, 200)[0].values[4])).toBe(true)
   })
 
   it('a script writing into a column does not change the next run', () => {
@@ -194,11 +196,12 @@ describe('lineDiff', () => {
   })
 })
 
-describe('script primitives for the P1/P3 indicators', () => {
+describe('script primitives: inputs, offsets and levels', () => {
   const columns = candlesToColumns(makeCandles(60))
   const run = async (source: string, params: Record<string, number> = {}) => {
     const { validateResult } = await import('./validate')
-    return validateResult(runScript(compileScript(source), params, columns), 60)
+    const result = validateResult(runScript(compileScript(source), params, columns), 60)
+    return { ...result, outputs: boxedOutputs(result.outputs) }
   }
 
   it('hline and bgfill come back as levels and level fills, with defaults filled in', async () => {
@@ -249,7 +252,7 @@ describe('script scoping', () => {
   it('a script may declare a variable named like a shadowed global', () => {
     const columns = candlesToColumns(makeCandles(20))
     const out = runScript(compileScript('const window = 3; const fetch = 1; plot(ta.sma(close, window + fetch))'), {}, columns)
-    expect(validateOutputs(out.outputs, 20)[0].values[3]).not.toBeNull()
+    expect(Number.isFinite(validateOutputs(out.outputs, 20)[0].values[3])).toBe(true)
   })
 
   it('highest/lowest agree with a plain scan, including across gaps', async () => {
@@ -267,11 +270,12 @@ describe('script scoping', () => {
   })
 })
 
-describe('script primitives for the P2/P5 indicators', () => {
+describe('script primitives: plots past the last candle', () => {
   const columns = candlesToColumns(makeCandles(40))
   const run = async (source: string) => {
     const { validateResult } = await import('./validate')
-    return validateResult(runScript(compileScript(source), {}, columns), 40)
+    const result = validateResult(runScript(compileScript(source), {}, columns), 40)
+    return { ...result, outputs: boxedOutputs(result.outputs) }
   }
 
   it('a positive offset extends the plot past the last candle', async () => {

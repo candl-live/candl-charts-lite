@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      Zig Zag
 //@short     ZZ
 //@placement overlay
@@ -26,7 +26,7 @@
 // Only the most recent 500 legs are drawn.
 const deviation = input.float('deviation', 'Price deviation for reversals (%)', 5, { min: 0.00001, max: 100, step: 0.5 })
 const depth = input.int('depth', 'Pivot legs', 10, { min: 2, max: 500 })
-// The key predates the library's switch from "Extend to last bar" to projections; both draw the provisional last leg.
+// The key is from when this read "Extend to last bar"; both draw the provisional last leg.
 const project = input.bool('extendLast', 'Calculate projected pivots', true, { legend: false })
 const showPrice = input.bool('showPrice', 'Display reversal price', true, { legend: false })
 const showVolume = input.bool('showVolume', 'Display cumulative volume', true, { legend: false })
@@ -37,7 +37,7 @@ const MAX_LEGS = 500
 const COLOR = '#2962FF'
 const len = Math.max(2, Math.floor(depth / 2))
 
-// Volume summed from the first bar: the library's ta.cum(volume).
+// Volume summed from the first bar: ta.cum(volume).
 const cumVol = new Array(bar_count)
 let runningVol = 0
 for (let i = 0; i < bar_count; i++) {
@@ -83,9 +83,9 @@ for (let t = 2 * len; t < bar_count; t++) {
   newLow = pivotAt(low, c, false) && found(false, c, low[c])
 }
 
-// The library's findProjectionPivot. Its arrays run newest first, so array
+// The projected pivot. Its arrays run newest first, so array
 // index k is bar (last − k); the odd `i === ind` skip compares a bar index with
-// an array index, exactly as the library does.
+// an array index, as the usual one does.
 function projectionPivot(isHigh, fromIndex, fromPrice) {
   const lastBar = bar_count - 1
   const src = isHigh ? high : low

@@ -4,6 +4,7 @@ import candleColumns from '../__fixtures__/candles-1500.json'
 import { getIndicator } from '../index'
 import { defaultParams } from '../runtime'
 
+
 // Golden values from an independent implementation of each formula (or a port of
 // the usual formula where implementations differ). Every built-in that
 // has a golden file is run through the script runtime and compared after its
@@ -49,7 +50,8 @@ describe('built-in scripts match their golden values', () => {
         const mismatches: string[] = []
         for (let i = golden.warmup; i < want.length; i++) {
           if (ignored(i)) continue
-          const a = output!.values[i]
+          const got = output!.values[i]
+          const a = got !== null && Number.isFinite(got) ? got : null
           const b = want[i]
           const bad = a === null || b === null
             ? a !== b

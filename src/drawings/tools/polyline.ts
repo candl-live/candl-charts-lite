@@ -5,6 +5,7 @@ import {
   borderAndBackgroundRows,
   fillShape,
   isPointList,
+  pathTimeSpan,
   isShapeFill,
   newShapeFill,
   pathDistance,
@@ -86,6 +87,10 @@ export const polylineTool: DrawingToolModule<PolylineDrawing> = {
     fillShape(ctx, drawing)
     ctx.lineJoin = 'round'
     ctx.stroke()
+  },
+
+  timeSpan(drawing) {
+    return pathTimeSpan(drawing.points)
   },
 
   handles(drawing, frame) {

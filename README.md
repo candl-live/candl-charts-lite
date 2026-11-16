@@ -13,7 +13,7 @@ Give the chart an element to live in. It fills the element and follows its size,
 ```ts
 import { init, dispose } from 'candl-charts'
 
-const chart = init('chart') // an element id, or the element itself
+const chart = init('chart')! // an element id, or the element itself; null (hence the !) when the page has no such element
 chart.setSymbol({ ticker: 'BTCUSDT', pricePrecision: 2 })
 chart.setPeriod({ span: 1, type: 'day' })
 chart.setDataLoader({
@@ -44,7 +44,7 @@ const chart = init('chart', {
   controls: { priceAxis: { show: 'hover', buttons: ['auto', 'log'] } },
   drawings: { toolbar: true, magnet: 'weak' },
   styles: { candle: { type: 'candles' }, grid: { show: true } },
-})
+})!
 
 chart.createIndicator('VOL')
 chart.createIndicator('MA', { params: { period: 20 } })
@@ -64,7 +64,7 @@ npm install github:candl-live/candl-charts
 import { init } from 'candl-charts'
 ```
 
-Your bundler picks up the chart's core and keeps the drawing tools and built-in indicators as separate files, fetched when a chart uses them. To take a newer version later, run the same command again.
+Your bundler picks up the chart's core and keeps the drawing tools and built-in indicators as separate files, fetched when a chart uses them. The types work with `import` and with `require`, under TypeScript's `bundler`, `node16` and `nodenext` module resolution. To take a newer version later, run the same command again.
 
 Things to know:
 
@@ -89,7 +89,9 @@ npm run build
 
 ### As a module (recommended)
 
-Copy `dist/candl-charts.js` and the whole `dist/chunks/` folder. Keep `chunks/` next to `candl-charts.js`; the chart fetches from it. The page first downloads about 93 KB gzipped, and fetches the drawing tools and built-in indicators only when a chart uses them.
+Copy everything in `dist/browser/`: `candl-charts.js` and its `chunks/` folder. This is the build made for serving as it is: minified, without source maps. Keep `chunks/` next to `candl-charts.js`; the chart fetches from it. The page first downloads about 80 kB gzipped, and fetches the drawing tools and built-in indicators only when a chart uses them.
+
+(`dist/candl-charts.js` and `dist/chunks/` are the same code left readable, for a bundler to minify: about 104 kB gzipped if served as they are.)
 
 ```
 your-site/
@@ -128,7 +130,7 @@ To import it by name (`from 'candl-charts'`) in several scripts, add an import m
 
 ### As a plain script tag
 
-Copy only `dist/candl-charts.umd.cjs`, and rename it to `candl-charts.umd.js` so every web server sends it as JavaScript. It is one file with everything in it (about 295 KB gzipped) and fetches nothing else. The package is then available as `CandlCharts`.
+Copy only `dist/candl-charts.umd.js`. It is one file with everything in it (about 310 kB gzipped) and fetches nothing else. The package is then available as `CandlCharts`. (`dist/candl-charts.umd.cjs` is the same file under the name Node's `require` needs.)
 
 ```html
 <div id="chart" style="height: 480px"></div>
@@ -146,25 +148,41 @@ Copy only `dist/candl-charts.umd.cjs`, and rename it to `candl-charts.umd.js` so
 
 - **Serve the page from a web server.** Opening the HTML file straight from disk (`file://`) doesn't work for modules.
 - **Give the chart's element a height.** The chart fills its element and follows its size.
-- **Content Security Policy:** if your site sets one, allow `worker-src blob:`. The built-in indicators run in workers that the chart starts from a `blob:` address.
-- **The `.map` files** in `dist/` are for debugging; you don't need to copy them. `dist/types/` is only for TypeScript projects.
+- **Content Security Policy:** if your site sets one, the chart needs three things from it, listed under [Content Security Policy](#content-security-policy) below.
+- **The `.map` files** in `dist/` are for debugging; you don't need to copy them. `dist/types/` and `dist/types-cjs/` are only for TypeScript projects.
 - **Updating:** replace the whole folder with a fresh build. The chunk file names change with each build, so don't mix files from two builds.
 
 Everything the chart can be told is in [Configuration](docs/configuration.md).
+
+## Content Security Policy
+
+A site that sends a `Content-Security-Policy` header has to allow what the chart does, or parts of it stop working without any message on the page (the browser's console names each refusal):
+
+| The policy needs | For | Without it |
+|---|---|---|
+| `script-src ... 'unsafe-eval'` | The built-in indicators. Each one is a small script the chart compiles when it is first added, on the page and in its workers | Built-in indicators show no values (the console says each "failed to load"). The chart, the drawing tools and indicators from your own function (`createCustomIndicator`) still work |
+| `worker-src blob:` | The built-in indicators' workers, which the chart starts from a `blob:` address | The workers can't start, and built-in indicators show no values |
+| `style-src ... 'unsafe-inline'` | The buttons on the chart, the bar details card and the drawing sidebar, whose styles the chart adds in a `<style>` element | Those are shown unstyled. The chart itself is drawn on a canvas and is not affected |
+
+```
+Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'
+```
+
+`'unsafe-eval'` weakens a policy's protection against injected scripts, so weigh it: a page that shows only indicators from its own functions does not need it.
 
 ## Documentation
 
 | Page | What's in it |
 |---|---|
-| [Getting started](docs/getting-started.md) | Making a chart, the symbol and period, and the data loader |
+| [Getting started](docs/getting-started.md) | Making a chart, the symbol and period, the data loader, and what happens when a load fails |
 | [Configuration](docs/configuration.md) | Every option `init` takes, its default, and how to change it later |
 | [Styles](docs/styles.md) | Colours, chart types, grid, axes, price marks, watermark, time zone; the light and dark defaults |
 | [Buttons on the chart](docs/controls.md) | Zoom and scroll buttons, pane buttons, indicator row buttons, price axis buttons, and your own |
 | [Indicators](docs/indicators.md) | Adding, hiding and removing indicators; indicators from your own function |
 | [Built-in indicators](docs/built-in-indicators.md) | All 112, by category, with their names and inputs |
 | [Drawing tools](docs/drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
-| [What a page downloads](docs/loading.md) | The core (93 KB gzipped), what is fetched on first use, and `chart.ready()` |
-| [API reference](docs/api.md) | Every export and every method, with what it returns |
+| [What a page downloads](docs/loading.md) | The core (about 80 kB gzipped), what is fetched on first use, and `chart.ready()` |
+| [API reference](docs/api.md) | Every export, method and event, with what it returns |
 | [Developing the package](docs/development.md) | Building, the tests, and the measurements |
 
 ## Running the demo
@@ -208,7 +226,7 @@ npm install
 npm run dev            # the demo page, served from the source
 npm test               # unit tests
 npm run test:browser   # builds, then the browser tests
-npm run build          # dist/: ES module with its chunks, UMD and type definitions
+npm run build          # dist/: ES module with its chunks, the same minified (dist/browser), UMD and type definitions
 ```
 
 More in [Developing the package](docs/development.md).

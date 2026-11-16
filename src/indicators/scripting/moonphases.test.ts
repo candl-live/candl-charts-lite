@@ -3,7 +3,7 @@ import type { Candle } from '../../core/types'
 import { getIndicator } from '../index'
 import { defaultParams } from '../runtime'
 
-// Moon Phases follows the original script: a phase is marked on the first bar
+// Moon Phases: a phase is marked on the first bar
 // whose close time is past it, new moons above the bar, full moons below.
 // The phase formula is a short approximation, so dates are checked to a day.
 

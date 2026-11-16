@@ -167,6 +167,9 @@ export function isPriceMode(value: unknown): value is PriceMode {
  * chart". `inverted`: higher prices lower down (Invert scale). priceToY/yToPrice
  * and the tick values all respect both.
  */
+/** More price ticks than any chart is tall enough to label: where the loop that makes them stops, whatever the range. */
+export const MAX_PRICE_TICKS = 2_000
+
 export class PriceScale {
   constructor(
     public readonly top: number,
@@ -233,8 +236,19 @@ export class PriceScale {
     if (minStep > 0 && step < minStep) step = minStep
     const out: number[] = []
     const first = Math.ceil(this.min / step)
-    for (let i = first; i * step <= this.max + step * 0.5; i++) {
-      const v = i * step
+    const limit = this.max + step * 0.5
+    // Counted, never run until a comparison says stop: past 2^53 a count no
+    // longer goes up by one (prices near 1e17 a few apart), and a range that
+    // isn't finite has no end to reach. Either would spin for ever.
+    const exact = Number.isSafeInteger(first) && Number.isSafeInteger(first + MAX_PRICE_TICKS)
+    const base = first * step
+    let previous = NaN
+    for (let k = 0; k < MAX_PRICE_TICKS; k++) {
+      const v = exact ? (first + k) * step : base + k * step
+      if (!(v <= limit)) break
+      // Where prices are too large to tell the steps apart, each one shows once.
+      if (v === previous) continue
+      previous = v
       const y = this.priceToY(v)
       if (y >= this.top + 8 && y <= this.bottom - 8) out.push(v)
     }
@@ -514,7 +528,7 @@ export function formatTimeTickLabel(
 }
 
 /** Full date (+time for intraday intervals): the crosshair's time tag, the
- *  data window, Replay. A daily or longer bar is the day it opens on. */
+ *  data window. A daily or longer bar is the day it opens on. */
 export function formatFullTime(time: number, intervalMs: number, style: TimeStyle = DEFAULT_TIME_STYLE): string {
   const daily = intervalMs >= 86_400_000
   const d = new Date(daily ? time : time + style.clock.offsetMs(time))

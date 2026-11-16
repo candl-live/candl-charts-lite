@@ -1,11 +1,11 @@
-//@version   3
+//@version   4
 //@name      Coppock Curve
 //@short     Coppock Curve
 //@placement pane
 //@category  Oscillators
 
 // The standard "Coppock curve".
-// WMA(ROC(src, long) + ROC(src, short), wmaLength). The original draws no zero line.
+// WMA(ROC(src, long) + ROC(src, short), wmaLength). No zero line is drawn.
 const wmaLength = input.int('wmaLength', 'WMA Length', 10, { min: 1, max: 500 })
 const longRoc = input.int('longRoc', 'Long RoC Length', 14, { min: 1, max: 500 })
 const shortRoc = input.int('shortRoc', 'Short RoC Length', 11, { min: 1, max: 500 })

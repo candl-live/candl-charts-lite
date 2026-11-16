@@ -1,5 +1,5 @@
 /**
- * A strategy's order fills as an alert condition, as the original offers them on a strategy: an alert
+ * A strategy's order fills as an alert condition: an alert
  * on them goes off at each bar where one of the strategy's orders filled, saying what filled ("Cross strategy: order
  * buy @ 1 filled on BTCUSDT. New strategy position is 1"). It is a condition like an alertcondition's, true on the
  * bars with a fill, so the browser fires it as it fires one (when it turns true on a bar); the

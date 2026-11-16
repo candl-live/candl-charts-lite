@@ -18,7 +18,7 @@ import { threePointDraft } from './three-point'
 import type { DrawingToolModule } from './types'
 
 /**
- * The rectangle on screen, as the classic version drew it: a→b is one side, and the opposite
+ * The rectangle on screen: a→b is one side, and the opposite
  * side runs through c, at c's distance from a→b measured square to it. Its
  * corners go a, b, then b and a pushed across by that width.
  */

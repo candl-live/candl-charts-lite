@@ -12,12 +12,12 @@ import { init, dispose, getSupportedIndicators, getSupportedDrawingTools, getDef
 
 | Function | Returns | Notes |
 |---|---|---|
-| `init(container, options?)` | the chart, or `null` | `container` is an element or its id. `null` when there's no such element. A second `init` on the same element returns the chart already there. Options: [Configuration](configuration.md) |
-| `dispose(chart \| element \| id)` | nothing | Removes the chart, stops its live updates, and leaves nothing behind on the page |
+| `init(container, options?)` | the chart, or `null` | `container` is an element (from this page or a frame of it) or its id. `null` when there's no such element. A second `init` on the same element returns the chart already there, as it is: options handed to it are not applied, and a console warning says so. Options: [Configuration](configuration.md) |
+| `dispose(chart \| element \| id)` | nothing | Removes the chart, stops its live updates, and leaves the element as it was. Given a chart that was already removed, it does nothing, even when its element holds another chart by now |
 | `getSupportedIndicators()` | `IndicatorInfo[]` | Every [built-in indicator](built-in-indicators.md): `name`, `aliases`, `title`, `pane`, `category`, `params` |
 | `getSupportedDrawingTools()` | `DrawingToolInfo[]` | Every [drawing tool](drawing-tools.md): `name`, `title`, `group`, `placement` |
 | `getDefaultStyles(theme?)` | `ChartStyles` | Every style a new chart starts with in `'light'` (default) or `'dark'`, colours written out |
-| `version` | string | The package's version |
+| `version` | string | The package's version, as its `package.json` has it |
 
 Calling a method that changes a chart after it was disposed throws `This chart was disposed; call init() for a new one.`
 
@@ -25,7 +25,7 @@ Calling a method that changes a chart after it was disposed throws `This chart w
 
 | Method | Returns | Notes |
 |---|---|---|
-| `setSymbol({ ticker, name?, exchange?, pricePrecision?, volumePrecision? })` | nothing | The market to show. Changing it loads its bars again |
+| `setSymbol({ ticker, name?, exchange?, pricePrecision? })` | nothing | The market to show. Changing it loads its bars again. Any other field is kept and handed back to the loader |
 | `getSymbol()` | the symbol, or `null` | |
 | `setPeriod({ span, type })` | nothing | `type`: `second`, `minute`, `hour`, `day`, `week`, `month` or `year` |
 | `getPeriod()` | the period, or `null` | |
@@ -33,6 +33,35 @@ Calling a method that changes a chart after it was disposed throws `This chart w
 | `getDataList()` | `BarData[]` | The bars the chart holds, oldest first |
 
 A bar is `{ timestamp, open, high, low, close, volume? }`: `timestamp` in milliseconds, the rest numbers. A bar without valid numbers is dropped.
+
+## Events
+
+`chart.on(event, handler)` listens and returns a function that stops listening. A handler that throws is logged and stops nothing else.
+
+```ts
+const off = chart.on('error', ({ phase, error }) => console.error(phase, error))
+// later
+off()
+```
+
+| Event | The handler gets | When |
+|---|---|---|
+| `error` | `{ phase, error, chunk? }` | A load failed (`phase` is `'init'`, `'backward'` or `'forward'`), the loader's `subscribeBar` threw (`'subscribe'`), or a part of the library could not be fetched (`'chunk'`, with `chunk` `'drawings'` or `'indicators'`). `error` is what was thrown. See [When a load fails](getting-started.md#when-a-load-fails) |
+| `dataLoaded` | `{ type, count, total }` | Bars arrived and are on the chart: `type` is `'init'`, `'backward'` or `'forward'`, `count` how many the loader handed over, `total` how many the chart holds now |
+| `visibleRangeChange` | `{ from, to }` | The time window moved: a scroll, a zoom, new bars, or `setVisibleRange`. Milliseconds |
+| `crosshairMove` | `{ x, y, time, price, bar }`, or `null` | The pointer moved over the chart; `null` when it left. `x` and `y` are CSS pixels from the chart's top left; `time` is the time under the pointer; `price` is `null` outside the price chart; `bar` is the bar there, or `null` |
+| `click` | `{ x, y, time, price, bar }` | A click or tap on the chart (not on one of its buttons) |
+
+The chart listens for the pointer only while `crosshairMove` or `click` has a handler.
+
+## View
+
+| Method | Returns | Notes |
+|---|---|---|
+| `getVisibleRange()` | `{ from, to }`, or `null` | The time window the chart shows, in milliseconds. It can reach past the loaded bars. `null` before any bars loaded |
+| `setVisibleRange({ from, to })` | nothing | Shows that window. Does nothing before the bars loaded. Throws a `TypeError` unless both are numbers with `to` after `from` |
+| `scrollToTime(timestamp)` | nothing | Scrolls so the chart's right edge is at that time, keeping the zoom |
+| `toImage({ type?, quality? })` | a data URL | The chart as a picture, as it is now (drawn afresh for the picture, on screen or off): bars, indicators, drawings, legend and axes, without the buttons or the drawing sidebar. `type` is `'image/png'` (default), `'image/jpeg'` or `'image/webp'` |
 
 ## Look
 
@@ -50,8 +79,9 @@ A bar is `{ timestamp, open, high, low, close, volume? }`: `timestamp` in millis
 
 | Method | Returns | Notes |
 |---|---|---|
-| `createIndicator(name, { params?, pane? })` | its id, or `null` | A built-in by name (any case) or a custom one. `null`, with a console warning, when no indicator has that name |
+| `createIndicator(name, { params?, pane? })` | its id, or `null` | A built-in by name (any case) or a custom one. `null`, with a console warning, when no indicator has that name. An on/off input takes `true` or `false` |
 | `createCustomIndicator(name, calc, options?)` | its id | Defines an indicator from a function and adds it. See [Indicators](indicators.md#custom-indicators) |
+| `updateIndicator(id, { params?, colors?, pane? })` | whether it was there | Changes an indicator on the chart: its inputs, its line colours (an array in line order, or `{ lineName: colour }`), or where it draws. What is left out stays |
 | `setIndicatorVisible(id, visible)` | whether it was there | A hidden indicator keeps its legend row, dimmed |
 | `removeIndicator(id)` | whether it was there | |
 | `getIndicators()` | `[{ id, name, params, pane, visible }]` | In the order they were added |
@@ -75,9 +105,11 @@ A bar is `{ timestamp, open, high, low, close, volume? }`: `timestamp` in millis
 
 | Method | Returns | Notes |
 |---|---|---|
-| `ready()` | a promise | Resolves once what this chart uses has loaded: the drawing tools and the built-in indicators' code. See [What a page downloads](loading.md) |
+| `ready()` | a promise of `true` or `false` | Resolves once what this chart uses has loaded: the drawing tools and the built-in indicators' code. `false` when a part could not be fetched (the `error` event says which; the next call that needs it tries again). See [What a page downloads](loading.md) |
 | `isDisposed()` | boolean | |
 
 ## Types
 
-`ChartOptions`, `ChartTheme`, `BarData`, `Period`, `PeriodType`, `SymbolInfo`, `DataLoader` and its parameter types, `ChartStyles`, `ChartStylesInput`, `ChartType`, `LineStyle`, `LegendOptions`, `LegendParts`, `CrosshairOptions`, `CrosshairParts`, `ControlsOptions`, `ControlGroup`, `ControlsShow`, `CustomButton`, `MainButton`, `PaneButton`, `IndicatorButton`, `PriceAxisButton`, `ChartIndicator`, `CreateIndicatorOptions`, `CustomIndicatorCalc`, `CustomIndicatorOptions`, `IndicatorInfo`, `IndicatorPane`, `ChartDrawing`, `DrawingOptions`, `DrawingToolInfo`.
+The types resolve under TypeScript's `bundler`, `node16` and `nodenext` module resolution, for `import` and for `require`.
+
+`ChartOptions`, `ChartTheme`, `BarData`, `Period`, `PeriodType`, `SymbolInfo`, `DataLoader` and its parameter types, `ChartStyles`, `ChartStylesInput`, `ChartType`, `LineStyle`, `LegendOptions`, `LegendParts`, `CrosshairOptions`, `CrosshairParts`, `ControlsOptions`, `ControlGroup`, `ControlsShow`, `CustomButton`, `MainButton`, `PaneButton`, `IndicatorButton`, `PriceAxisButton`, `ChartIndicator`, `CreateIndicatorOptions`, `UpdateIndicatorOptions`, `IndicatorParams`, `IndicatorColors`, `ChartEventMap`, `ChartEventName`, `ChartEventHandler`, `ChartErrorEvent`, `ChartPointerEvent`, `DataLoadedEvent`, `VisibleRange`, `CustomIndicatorCalc`, `CustomIndicatorOptions`, `IndicatorInfo`, `IndicatorPane`, `ChartDrawing`, `DrawingOptions`, `DrawingToolInfo`.

@@ -86,6 +86,13 @@ export class ChartSurface {
   /** @internal */ canvas: HTMLCanvasElement
   /** @internal */ ctx: CanvasRenderingContext2D
   /** @internal */ ro: ResizeObserver | null = null
+  /** Tells when the chart goes off screen and comes back. */
+  /** @internal */ io: IntersectionObserver | null = null
+  /** @internal */ stopPixelRatioWatch: (() => void) | null = null
+  /** @internal */ stopFontWatch: (() => void) | null = null
+  /** Off screen nothing is painted; `missedPaint` says something asked to be. */
+  private onScreen = true
+  private missedPaint = false
   /** @internal */ raf = 0
   /** @internal */ dirty = false
   /** @internal */ destroyed = false
@@ -177,9 +184,9 @@ export class ChartSurface {
       this.priceAxisHover = over
       if (this.chartSettings.scaleModesButtons === 'hover') this.invalidate()
     }
+    // The canvas is the event's target, so where the pointer is on it comes with the event: no layout read.
     this.canvas.addEventListener('pointermove', (event) => {
-      const x = event.clientX - this.canvas.getBoundingClientRect().left
-      axisHover(x >= this.width - this.axisWidth)
+      axisHover(event.offsetX >= this.width - this.axisWidth)
     })
     this.canvas.addEventListener('pointerleave', () => axisHover(false))
     this.input = new SurfaceInputController(this.canvas, {
@@ -215,8 +222,8 @@ export class ChartSurface {
       togglePriceLog: () => {
         this.activatePendingScaleControl()
       },
-      topmostLayers: () => [...this.layers].reverse().map((entry) => entry.layer),
-      layers: () => this.layers.map((entry) => entry.layer),
+      topmostLayers: () => this.layerLists().topmost,
+      layers: () => this.layerLists().lowest,
       clampView: () => this.clampView(),
       // Every pan, zoom or scroll the user makes ends here (and in resetScale):
       // the one place a user-made view change can be told apart from the view
@@ -271,15 +278,28 @@ export class ChartSurface {
 
   // ----- layers ------------------------------------------------------------
 
+  private layerListCache: { from: LayerEntry[]; lowest: readonly Layer[]; topmost: readonly Layer[] } | null = null
+
+  /** The layers from the lowest up and from the topmost down: the lists every pointer move walks, made once per change. */
+  private layerLists(): { lowest: readonly Layer[]; topmost: readonly Layer[] } {
+    const cached = this.layerListCache
+    if (cached && cached.from === this.layers) return cached
+    const lowest = this.layers.map((entry) => entry.layer)
+    this.layerListCache = { from: this.layers, lowest, topmost: [...lowest].reverse() }
+    return this.layerListCache
+  }
+
   registerLayer(layer: Layer, opts: RegisterOptions): () => void {
     const entry: LayerEntry = { layer, z: opts.z }
     this.layers.push(entry)
     this.layers.sort((a, b) => a.z - b.z)
+    this.layerListCache = null
     this.invalidateGeometry()
     return () => {
       const i = this.layers.indexOf(entry)
       if (i < 0) return
       this.layers.splice(i, 1)
+      this.layerListCache = null
       this.input.releaseLayer(layer)
       this.invalidateGeometry()
     }
@@ -290,8 +310,8 @@ export class ChartSurface {
     this.invalidate()
   }
 
-  /** Explicit settings push from the composition root — engine never reads a
-   *  global settings singleton itself (see ../chart-settings-store.ts). */
+  /** The chart's settings, pushed in by whoever owns them: the surface never
+   *  reads them from anywhere of its own accord. */
   setChartSettings(settings: ChartSettings): void {
     this.chartSettings = settings
     this.invalidateGeometry()
@@ -431,7 +451,7 @@ export class ChartSurface {
     this.invalidateGeometry()
   }
 
-  /** Transaction snapshot used only by the strict facade during context swaps. */
+  /** The data-derived state as it stands, to put back with restoreDataState() if a swap of market fails part-way. */
   captureDataState(): SurfaceDataState {
     return {
       ts: this.ts,
@@ -477,11 +497,51 @@ export class ChartSurface {
 
   invalidate(): void {
     if (this.dirty || this.destroyed) return
+    if (!this.onScreen) {
+      this.missedPaint = true
+      return
+    }
     this.dirty = true
     this.raf = requestAnimationFrame(() => {
       this.dirty = false
       this.paint()
     })
+  }
+
+  /** Paints at once, in place of the frame that was waiting (after a resize cleared the canvas). */
+  /** @internal */ paintNow(): void {
+    if (this.destroyed || !this.onScreen) return
+    if (this.dirty) {
+      cancelAnimationFrame(this.raf)
+      this.dirty = false
+    }
+    this.paint()
+  }
+
+  /** The chart came on screen or left it. Coming back paints what was missed, once. */
+  /**
+   * Paints at once, on screen or off, whatever frame was waiting: the canvas as the chart is now, for a picture of
+   * it. A paint that moved the axis tags asks for another (the labels beside them); those are done here too.
+   */
+  /** @internal */ paintForPicture(): void {
+    if (this.destroyed) return
+    for (let pass = 0; pass < 3; pass++) {
+      if (this.dirty) {
+        cancelAnimationFrame(this.raf)
+        this.dirty = false
+      }
+      this.missedPaint = false
+      this.paint()
+      if (!this.dirty && !this.missedPaint) break
+    }
+  }
+
+  /** @internal */ setOnScreen(onScreen: boolean): void {
+    if (this.onScreen === onScreen) return
+    this.onScreen = onScreen
+    if (!onScreen || !this.missedPaint) return
+    this.missedPaint = false
+    this.invalidate()
   }
 
   // ----- viewport ----------------------------------------------------------
@@ -597,7 +657,7 @@ export class ChartSurface {
   /** Reposition the time view's left edge, preserving the current range. */
   setTimeViewStart(start: number): void { setTimeViewStart(this, start) }
 
-  /** Minimum price range the auto-fit must keep covering (replay cut), or null. */
+  /** Minimum price range the auto-fit must keep covering (after a series is cut short at its end), or null. */
   setPriceFitFloor(range: { min: number; max: number } | null): void {
     this.priceFitFloor = range && range.max > range.min ? { ...range } : null
     this.invalidateGeometry()

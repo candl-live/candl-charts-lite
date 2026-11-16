@@ -1,13 +1,13 @@
-import type { Candle } from '../core/types'
 import { defineIndicator, definedIndicator } from '../indicators/extras'
 import type { IndicatorDef, IndicatorOutput } from '../indicators/types'
 import { INDICATOR_CATALOGUE, type IndicatorCatalogueEntry } from './indicator-catalogue'
+import { toBarData } from './bars'
 import type { BarData } from './types'
 
 /** Where an indicator draws: over the price ('main') or in a pane of its own below it ('separate'). */
 export type IndicatorPane = 'main' | 'separate'
 
-/** One built-in indicator, as the README lists it. */
+/** One built-in indicator, as getSupportedIndicators() lists it. */
 export interface IndicatorInfo {
   /** What createIndicator takes, e.g. 'VOL'. */
   name: string
@@ -102,10 +102,6 @@ export interface CustomIndicatorOptions {
 }
 
 const PALETTE = ['#2962ff', '#ff6d00', '#9c27b0', '#00897b', '#e91e63', '#795548']
-
-function toBarData(candle: Candle): BarData {
-  return { timestamp: candle.time, open: candle.open, high: candle.high, low: candle.low, close: candle.close, volume: candle.volume }
-}
 
 /** One value per bar: a missing or non-finite value is a gap, extra values are dropped. */
 function aligned(values: ReadonlyArray<number | null | undefined> | undefined, length: number): (number | null)[] {

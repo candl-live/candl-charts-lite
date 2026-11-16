@@ -6,7 +6,6 @@ export interface BarData {
   low: number
   close: number
   volume?: number
-  turnover?: number
 }
 
 export type PeriodType = 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year'
@@ -20,15 +19,17 @@ export interface Period {
 /** The market the chart shows. Only `ticker` is required; anything else is kept and handed back to the loader. */
 export interface SymbolInfo {
   ticker: string
+  /** The market's name, e.g. 'Bitcoin / TetherUS': the legend and the watermark show it in place of the ticker. */
+  name?: string
+  /** Where it trades, shown after the name in the legend. */
+  exchange?: string
   /** Decimals on the price axis and the last-price tag (default 2). */
   pricePrecision?: number
-  /** Decimals of volume (default 0). */
-  volumePrecision?: number
   [key: string]: unknown
 }
 
-/** Why the chart is asking for bars: the first load, older bars (scrolling left), newer bars, or a refresh. */
-export type DataLoadType = 'init' | 'forward' | 'backward' | 'update'
+/** Why the chart is asking for bars: the first load, older bars (scrolling left) or newer bars. */
+export type DataLoadType = 'init' | 'forward' | 'backward'
 
 /** Whether there is more to load: `true`/`false` for older bars, or each direction on its own. */
 export type DataLoadMore = boolean | { backward?: boolean; forward?: boolean }

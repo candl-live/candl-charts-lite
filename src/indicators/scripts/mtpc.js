@@ -1,4 +1,4 @@
-//@version   2
+//@version   3
 //@name      Multi-Time Period Charts
 //@short     MTPC
 //@placement overlay
@@ -11,10 +11,10 @@
 // true range (extended to the previous period's close). Up periods are
 // teal, down periods red. The current period's box grows with the last bar.
 // The periods are built from the chart's own candles in UTC (a week starts
-// on Monday), as the original does with "Use daily-based values" off, its
-// default. As in the original, the period the chart starts in has no box,
+// on Monday).
+// The period the chart starts in has no box,
 // since it starts before the first bar loaded. Heikin Ashi values are
-// computed from those periods. The original's "Use daily-based values" reads
+// computed from those periods. There is no reading them from
 // the symbol's own higher-timeframe bars, which charts here don't have.
 const autoTF = input.bool('autoTimeframe', 'Auto-timeframe', true)
 const tfInput = input.select('timeframe', 'Timeframe', ['1 hour', '2 hours', '4 hours', '1 day', '1 week', '1 month', '3 months', '12 months'], '1 month')
@@ -47,7 +47,7 @@ const autoTimeframe = () => {
 }
 const tf = autoTF ? autoTimeframe() : tfInput
 
-// timeframe.change(tf): the UTC period a time falls in.
+// The UTC period a time falls in.
 const periodOf = (t) => {
   const d = new Date(t)
   switch (tf) {
@@ -83,7 +83,7 @@ for (let i = 1; i < bar_count; i++) {
     cur.c = close[i]
   }
   if (cur && useHA) {
-    // The original's haFrom(): HA close is the period's OHLC average, HA open the
+    // Heikin Ashi: HA close is the period's OHLC average, HA open the
     // midpoint of the previous period's HA open and close.
     cur.haC = (cur.o + cur.h + cur.l + cur.c) / 4
     cur.haO = cur.prevHaO === null || cur.prevHaC === null ? (cur.o + cur.c) / 2 : (cur.prevHaO + cur.prevHaC) / 2

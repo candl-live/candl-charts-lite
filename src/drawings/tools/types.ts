@@ -92,7 +92,7 @@ export interface DraftBehaviour<D extends Drawing> {
   /** A release while the draft exists. Returns the next stage. */
   release(draft: D, stage: DraftStage, moved: boolean, context: DraftContext): DraftStage
   /**
-   * Open-ended placement (earlier port: shapes — the polyline). A draft that takes
+   * Open-ended placement (the polyline). A draft that takes
    * any number of points has no last press, so the user ends it: a double-click
    * on the chart or Enter calls this (through DrawingLayer.finishDraft). The
    * tool drops the point that was following the pointer and says whether
@@ -147,7 +147,7 @@ export interface DrawingToolModule<D extends Drawing = Drawing> {
   icon: string
   /**
    * 'press': placed whole by one press. 'draft': follows the pointer until placed.
-   * 'stroke' (earlier port: shapes — the brush): drawn while the pointer is held.
+   * 'stroke' (the brush): drawn while the pointer is held.
    * The press creates the draft; every move while held passes `updateDraft`
    * the pointer's point, unsnapped (no magnet, time not rounded to a candle),
    * once it has travelled STROKE_MIN_STEP px on screen since the last one the
@@ -170,6 +170,13 @@ export interface DrawingToolModule<D extends Drawing = Drawing> {
   /** The times it marks on the time axis while selected: the usual
    *  blue band between them, with a tag at each end. */
   axisTimes?(drawing: D): readonly number[]
+  /**
+   * The two times all its paint lies between, give or take its labels (see
+   * OFFSCREEN_MARGIN): a chart scrolled far from both leaves it unpainted.
+   * Null (or no hook) when it can reach further: a line extended to the
+   * plot's edge, long text, anything drawn from the candles.
+   */
+  timeSpan?(drawing: D): readonly [number, number] | null
   handles(drawing: D, frame: SurfaceFrame, data?: DataContext): ToolHandle[]
   /** Moves the handle `role` to `point` (`start`: where the drag began;
    *  `frame`: the pane's, for handles whose geometry is on screen, e.g. a

@@ -348,7 +348,8 @@ export function applyStyles(current: ChartSettings, currentType: ChartType, inpu
       else console.warn(`[candl-charts] setStyles: no chart type is called "${String(value)}"; they are: ${CHART_TYPES.join(', ')}`)
       continue
     }
-    const target = TARGETS[path]
+    // Only the styles listed: never a member every object has (constructor, toString…).
+    const target = Object.hasOwn(TARGETS, path) ? TARGETS[path] : undefined
     if (!target) {
       unsupported.push(path)
       continue

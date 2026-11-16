@@ -10,17 +10,37 @@ export interface BarSink {
   prependBars(bars: Candle[]): number
   /** A live bar: the current one changed, or a new one started. */
   updateBar(bar: Candle): void
+  /** A page of newer bars, taken in one go. Without it they go through `updateBar`, one at a time. */
+  appendBars?(bars: Candle[]): void
+  /** A load failed: the first one, a page of older bars or a page of newer ones. */
+  loadFailed?(phase: LoadPhase, error: unknown): void
   /** The oldest and newest bar times held, or null with none. */
   oldestTime(): number | null
   newestTime(): number | null
+}
+
+export type LoadPhase = 'init' | 'backward' | 'forward'
+
+/** The largest price or volume a bar may carry. Past it a number is written with an exponent and no scale reads. */
+export const MAX_BAR_VALUE = 1e21
+/** The latest and earliest times a date can hold, in milliseconds. */
+export const MAX_BAR_TIME = 8.64e15
+
+/** How long after a failed page before the next try: a second, doubling with each failure in a row up to half a minute. */
+const RETRY_FIRST_MS = 1_000
+const RETRY_MAX_MS = 30_000
+
+function withinValue(value: number): boolean {
+  return Number.isFinite(value) && Math.abs(value) <= MAX_BAR_VALUE
 }
 
 /** A loader's bar as the chart holds it, or null when it isn't a bar. */
 export function toCandle(data: BarData): Candle | null {
   if (typeof data !== 'object' || data === null) return null
   const { timestamp, open, high, low, close } = data
-  if (![timestamp, open, high, low, close].every(Number.isFinite)) return null
-  const volume = Number.isFinite(data.volume) ? (data.volume as number) : 0
+  if (!Number.isFinite(timestamp) || Math.abs(timestamp) > MAX_BAR_TIME) return null
+  if (![open, high, low, close].every(withinValue)) return null
+  const volume = withinValue(data.volume as number) ? (data.volume as number) : 0
   return { time: timestamp, open, high, low, close, volume }
 }
 
@@ -61,10 +81,18 @@ export class Feed {
   private hasNewer = false
   private subscribed: { loader: DataLoader; symbol: SymbolInfo; period: Period } | null = null
   private disposed = false
+  /** A page's bars are going into the chart: its view moves under them, and what it asks for then waits for the page. */
+  private applying = false
+  private askedOlder = false
+  private askedNewer = false
+  /** Pages that failed in a row, and when the next may be asked for. */
+  private failures = 0
+  private retryAt = 0
 
   constructor(
     private readonly sink: BarSink,
     private readonly schedule: (run: () => void) => void = (run) => queueMicrotask(run),
+    private readonly now: () => number = () => Date.now(),
   ) {}
 
   getSymbol(): SymbolInfo | null {
@@ -101,7 +129,8 @@ export class Feed {
 
   /** Ask for bars older than the oldest held, if the loader said there are more. */
   loadOlder(): void {
-    if (this.loading || !this.hasOlder) return
+    if (this.applying) this.askedOlder = true
+    if (this.loading || !this.hasOlder || this.now() < this.retryAt) return
     const oldest = this.sink.oldestTime()
     if (oldest === null) return
     this.request('backward', oldest)
@@ -109,7 +138,8 @@ export class Feed {
 
   /** Ask for bars newer than the newest held, if the loader said there are more. */
   loadNewer(): void {
-    if (this.loading || !this.hasNewer) return
+    if (this.applying) this.askedNewer = true
+    if (this.loading || !this.hasNewer || this.now() < this.retryAt) return
     const newest = this.sink.newestTime()
     if (newest === null) return
     this.request('forward', newest)
@@ -129,6 +159,8 @@ export class Feed {
     this.loading = false
     this.hasOlder = false
     this.hasNewer = false
+    this.failures = 0
+    this.retryAt = 0
     if (this.scheduled) return
     this.scheduled = true
     this.schedule(() => {
@@ -149,35 +181,67 @@ export class Feed {
       // A loader that answers twice, or after the chart moved on, is ignored.
       if (answered || generation !== this.generation || this.disposed) return
       answered = true
-      this.loading = false
+      this.failures = 0
+      this.retryAt = 0
       const bars = toCandles(data)
+      // The page counts as loading until all of it is in, and what's left to load is known: the chart's view moves
+      // as the bars go in, and asking again from a page half applied would fetch the same bars twice.
+      this.applying = true
+      this.askedOlder = false
+      this.askedNewer = false
+      try {
+        if (type === 'init') {
+          this.sink.setBars(bars)
+          this.hasOlder = moreBackward(more)
+          this.hasNewer = moreForward(more)
+        } else if (type === 'backward') {
+          const added = this.sink.prependBars(bars)
+          this.hasOlder = added > 0 && moreBackward(more)
+        } else {
+          if (this.sink.appendBars) this.sink.appendBars(bars)
+          else for (const bar of bars) this.sink.updateBar(bar)
+          this.hasNewer = bars.length > 0 && moreForward(more)
+        }
+      } finally {
+        this.applying = false
+        this.loading = false
+      }
       if (type === 'init') {
-        this.sink.setBars(bars)
-        this.hasOlder = moreBackward(more)
-        this.hasNewer = moreForward(more)
         this.subscribe(loader, symbol, period, generation)
-      } else if (type === 'backward') {
-        const added = this.sink.prependBars(bars)
-        this.hasOlder = added > 0 && moreBackward(more)
-      } else {
-        for (const bar of bars) this.sink.updateBar(bar)
-        this.hasNewer = bars.length > 0 && moreForward(more)
+        return
+      }
+      // The view reached an end while the page went in: carry on from the whole page.
+      if (this.askedOlder) this.loadOlder()
+      if (this.askedNewer) this.loadNewer()
+    }
+    const failed = (error: unknown): void => {
+      if (generation !== this.generation || this.disposed) return
+      // A loader that answered and then failed: its bars are in, and nothing else changes.
+      if (answered) {
+        console.warn('[candl-charts] getBars failed', error)
+        return
+      }
+      answered = true
+      this.loading = false
+      if (type !== 'init') {
+        this.failures += 1
+        this.retryAt = this.now() + Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** (this.failures - 1))
+      }
+      console.warn('[candl-charts] getBars failed', error)
+      try {
+        this.sink.loadFailed?.(type, error)
+      } catch (hostError) {
+        console.warn('[candl-charts] the load-failure handler threw', hostError)
       }
     }
     try {
       const pending = loader.getBars({ type, timestamp, symbol: { ...symbol }, period: { ...period }, callback })
       if (pending && typeof (pending as Promise<void>).catch === 'function') {
-        ;(pending as Promise<void>).catch((error: unknown) => this.failed(generation, error))
+        ;(pending as Promise<void>).catch(failed)
       }
     } catch (error) {
-      this.failed(generation, error)
+      failed(error)
     }
-  }
-
-  private failed(generation: number, error: unknown): void {
-    if (generation !== this.generation) return
-    this.loading = false
-    console.warn('[candl-charts] getBars failed', error)
   }
 
   private subscribe(loader: DataLoader, symbol: SymbolInfo, period: Period, generation: number): void {

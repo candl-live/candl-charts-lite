@@ -6164,7 +6164,7 @@ exports[`drawing tools — golden behaviour > elliott-corrective > places, rende
 exports[`drawing tools — golden behaviour > elliott-corrective > round-trips its stored shape 1`] = `
 {
   "createdIntervalMs as text": false,
-  "degree as text": true,
+  "degree as text": false,
   "id as text": true,
   "intervalVisibility as text": false,
   "kind as text": false,
@@ -9122,7 +9122,7 @@ exports[`drawing tools — golden behaviour > elliott-double-combo > places, ren
 exports[`drawing tools — golden behaviour > elliott-double-combo > round-trips its stored shape 1`] = `
 {
   "createdIntervalMs as text": false,
-  "degree as text": true,
+  "degree as text": false,
   "id as text": true,
   "intervalVisibility as text": false,
   "kind as text": false,
@@ -13279,7 +13279,7 @@ exports[`drawing tools — golden behaviour > elliott-impulse > places, renders 
 exports[`drawing tools — golden behaviour > elliott-impulse > round-trips its stored shape 1`] = `
 {
   "createdIntervalMs as text": false,
-  "degree as text": true,
+  "degree as text": false,
   "id as text": true,
   "intervalVisibility as text": false,
   "kind as text": false,
@@ -16943,7 +16943,7 @@ exports[`drawing tools — golden behaviour > elliott-triangle > places, renders
 exports[`drawing tools — golden behaviour > elliott-triangle > round-trips its stored shape 1`] = `
 {
   "createdIntervalMs as text": false,
-  "degree as text": true,
+  "degree as text": false,
   "id as text": true,
   "intervalVisibility as text": false,
   "kind as text": false,
@@ -20607,7 +20607,7 @@ exports[`drawing tools — golden behaviour > elliott-triple-combo > places, ren
 exports[`drawing tools — golden behaviour > elliott-triple-combo > round-trips its stored shape 1`] = `
 {
   "createdIntervalMs as text": false,
-  "degree as text": true,
+  "degree as text": false,
   "id as text": true,
   "intervalVisibility as text": false,
   "kind as text": false,

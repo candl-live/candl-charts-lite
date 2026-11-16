@@ -4,7 +4,7 @@
  * version. The version goes up whenever the shipped source changes, so a
  * user's edited copy can tell it was made from an older original (and
  * __fixtures__/builtin-versions.json pins both, see overrides.test.ts).
- * Ids match the old TS defs, so stored instances and layout templates need no migration.
+ * Ids are stable, so stored instances and layout templates keep working.
  */
 const files = import.meta.glob<string>('./*.js', { query: '?raw', import: 'default', eager: true })
 
@@ -14,8 +14,8 @@ export interface BuiltinScript {
   source: string
 }
 
-// The original 22 keep their menu position; everything else follows by id.
-// The Built-ins tab has its own order, most used first (see ../popularity.ts).
+// The first 22 keep their menu position; everything else follows by id.
+// A list by use has its own order, most used first (see ../popularity.ts).
 const LEGACY_ORDER = [
   'volume', 'sma', 'ema', 'wma', 'hma', 'bollinger', 'keltner', 'donchian', 'supertrend', 'vwap',
   'rsi', 'macd', 'stochastic', 'cci', 'williamsr', 'roc', 'mfi', 'ao', 'adx', 'atr', 'obv', 'cvd',

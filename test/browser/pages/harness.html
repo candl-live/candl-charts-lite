@@ -30,9 +30,9 @@
       }
       /**
        * A chart in `id` with `count` bars and a live feed: window.push(bar) sends a live bar.
-       * window.events counts the drawing callbacks and unsubscribes.
+       * window.events counts the drawing callbacks and unsubscribes. `loader` replaces the data loader.
        */
-      window.makeChart = (id, { count = 500, options = {}, ticker = 'TEST', bars } = {}) => {
+      window.makeChart = (id, { count = 500, options = {}, ticker = 'TEST', bars, loader } = {}) => {
         window.events = { onChange: 0, onToolChange: 0, unsubscribed: 0 }
         const data = bars ?? window.makeBars(count)
         window.loaded = data
@@ -40,13 +40,30 @@
         const chart = lib.init(id, { ...options, ...(drawings ? { drawings } : {}) })
         chart.setSymbol({ ticker, pricePrecision: 2 })
         chart.setPeriod({ span: 1, type: 'minute' })
-        chart.setDataLoader({
+        chart.setDataLoader(loader ?? {
           getBars: ({ callback }) => callback(data, false),
           subscribeBar: ({ callback }) => { window.push = callback },
           unsubscribeBar: () => { window.events.unsubscribed++ },
         })
         window.chart = chart
+        // Resolves when the chart has taken its first bars.
+        window.barsLoaded = new Promise((resolve) => {
+          const off = chart.on('dataLoaded', () => {
+            off()
+            resolve()
+          })
+        })
         return chart
+      }
+      /** Resolves after `count` animation frames: what was asked for by now has been drawn. */
+      window.drawn = (count = 2) => new Promise((resolve) => {
+        const step = () => (count-- > 0 ? requestAnimationFrame(step) : resolve())
+        step()
+      })
+      /** Resolves once the chart has its bars and has drawn them. */
+      window.settled = async () => {
+        await window.barsLoaded
+        await window.drawn()
       }
       window.ready = true
     </script>

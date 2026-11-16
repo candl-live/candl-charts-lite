@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Woodies CCI
 //@short     Woodies CCI
 //@placement pane
@@ -7,7 +7,7 @@
 // The standard "Woodies CCI".
 // CCI(close, 14) drawn as a histogram plus a turbo CCI(close, 6) line. A
 // histogram bar is teal once the previous five CCI-14 bars were all above
-// zero and red once they were all below. Otherwise the original colors it by
+// zero and red once they were all below. Otherwise it is colored by
 // its own side, inverted: teal below zero, red at or above it.
 const turboLength = input.int('turbo', 'CCI Turbo Length', 6, { min: 3, max: 14 })
 const cciLength = input.int('length', 'CCI 14 Length', 14, { min: 7, max: 20 })
@@ -17,7 +17,7 @@ const cci = ta.cci(close, cciLength)
 
 const UP = '#009688'
 const DOWN = '#F44336'
-// The original compares na as false, so a missing earlier value breaks a streak.
+// A comparison with na is false, so a missing earlier value breaks a streak.
 const streak = (i, above) => {
   for (let k = 1; k <= 5; k++) {
     const v = i - k >= 0 ? cci[i - k] : null

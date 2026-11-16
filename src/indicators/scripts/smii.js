@@ -1,12 +1,12 @@
-//@version   2
+//@version   3
 //@name      SMI Ergodic Indicator
 //@short     SMII
 //@placement pane
 //@category  Oscillators
 //@range     -1 1
 
-// SMI Ergodic = ta.tsi(close, short, long) (−1…1, not scaled to percent, as
-// The original plots it); signal = EMA(SMI, signal length).
+// SMI Ergodic = ta.tsi(close, short, long) (−1…1, not scaled to percent);
+// signal = EMA(SMI, signal length).
 const longLen = input.int('long', 'Long Length', 20, { min: 1, max: 500 })
 const shortLen = input.int('short', 'Short Length', 5, { min: 1, max: 500 })
 const sigLen = input.int('signal', 'Signal Line Length', 5, { min: 1, max: 500 })

@@ -212,11 +212,11 @@ export function validateDrawingPayload(raw: unknown): TemplateResult<DrawingTemp
 
   if (raw.family === 'elliott') {
     const degree = settings.degree
-    if (typeof degree !== 'string' || !(degree in WAVE_DEGREE_BY_ID)) {
+    if (typeof degree !== 'string' || !Object.hasOwn(WAVE_DEGREE_BY_ID, degree)) {
       return templateError('invalid-payload', 'Elliott template has an unknown wave degree.')
     }
     const visibility = settings.intervalVisibility
-    if (typeof visibility !== 'string' || !(visibility in INTERVAL_VISIBILITY_LABELS)) {
+    if (typeof visibility !== 'string' || !Object.hasOwn(INTERVAL_VISIBILITY_LABELS, visibility)) {
       return templateError('invalid-payload', 'Elliott template has an unknown interval visibility.')
     }
     if (settings.resolutionVisibility !== undefined && !isResolutionVisibility(settings.resolutionVisibility)) {

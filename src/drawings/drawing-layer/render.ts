@@ -8,6 +8,34 @@ import { roundedRect, setLineStyle, slotAt } from '../tools/shared'
 import type { RenderContext } from '../tools/types'
 import type { DrawingLayer } from './index'
 import { HANDLE_RADIUS, SELECTION_AXIS_TAG, SELECTION_AXIS_BAND, ADD_ALERT_SIZE, ADD_ALERT_INSET } from './model'
+import { warnOnce } from './sanitize'
+
+/** How far (px) past the plot's sides a drawing's own span may be before it's left unpainted: room for its labels. */
+export const OFFSCREEN_MARGIN = 400
+
+/** The times at the plot's sides, OFFSCREEN_MARGIN px out: between them a drawing may show. Null: not known (nothing is left out). */
+export type ShownTimes = readonly [number, number] | null
+
+/** The span of time a drawing must touch to be painted in `frame`: worked out once a pane, not once a drawing. */
+export function shownTimes(frame: SurfaceFrame): ShownTimes {
+  const from = frame.xToTime(-OFFSCREEN_MARGIN)
+  const to = frame.xToTime(frame.plotWidth + OFFSCREEN_MARGIN)
+  return Number.isFinite(from) && Number.isFinite(to) && to >= from ? [from, to] : null
+}
+
+/**
+ * Whether `drawing` can show between `shown`: false only for a tool that says
+ * between which times all its paint lies (see DrawingToolModule.timeSpan)
+ * when both are well off the same side of the plot.
+ */
+export function mayShow(shown: ShownTimes, drawing: Drawing): boolean {
+  if (!shown) return true
+  const span = toolForDrawing(drawing).timeSpan?.(drawing)
+  if (!span) return true
+  const [from, to] = shown
+  // Written so a time that isn't a number never leaves a drawing out.
+  return !((span[0] < from && span[1] < from) || (span[0] > to && span[1] > to))
+}
 
 export function render(layer: DrawingLayer, ctx: CanvasRenderingContext2D, frame: SurfaceFrame): void {
   layer.baseFrame = frame
@@ -32,7 +60,17 @@ export function render(layer: DrawingLayer, ctx: CanvasRenderingContext2D, frame
   // The price chart, then each indicator pane with the drawings on it. With
   // a pane filling the chart (double-click), the price chart has no rows.
   if (frame.plotHeight >= 1) layer.renderPane(ctx, undefined)
-  for (const region of layer.paneRegions()) layer.renderPane(ctx, region.id)
+  const regions = layer.paneRegions()
+  for (const region of regions) layer.renderPane(ctx, region.id)
+  // A pane that's gone (its indicator removed) keeps nothing painted for picking.
+  if (layer.picks && layer.picks.size > regions.length + 1) {
+    for (const key of [...layer.picks.keys()]) {
+      if (key !== '' && !regions.some((region) => region.id === key)) {
+        layer.picks.delete(key)
+        layer.paneLists.delete(key)
+      }
+    }
+  }
   layer.enterMain()
   layer.drawSelectionTimeAxis(ctx, frame)
   if (crosshair) layer.drawCrosshair(ctx, frame, crosshair, lockX)
@@ -55,8 +93,9 @@ export function renderPane(layer: DrawingLayer, ctx: CanvasRenderingContext2D, p
   ctx.beginPath()
   ctx.rect(0, 0, frame.plotWidth, frame.plotHeight)
   ctx.clip()
-  for (const drawing of layer.drawings) {
-    if (layer.inActivePane(drawing) && layer.isVisibleNow(drawing)) layer.drawDrawing(ctx, frame, drawing)
+  const shown = shownTimes(frame)
+  for (const drawing of layer.paneDrawings(pane)) {
+    if (mayShow(shown, drawing)) layer.drawDrawing(ctx, frame, drawing)
   }
   if (layer.draft && gestureHere) {
     if (!toolForDrawing(layer.draft).renderDraft?.(ctx, frame, layer.draft, layer.draftStage)) {
@@ -82,30 +121,49 @@ export function renderPane(layer: DrawingLayer, ctx: CanvasRenderingContext2D, p
 }
 
 export function drawDrawing(layer: DrawingLayer, ctx: CanvasRenderingContext2D, frame: SurfaceFrame, drawing: Drawing, forPicking = false): void {
-  ctx.save()
-  ctx.strokeStyle = drawing.lineColor
-  ctx.lineWidth = drawing.lineWidth
-  ctx.globalAlpha = drawing.lineOpacity
-  setLineStyle(ctx, drawing.lineStyle)
+  // One whose paint threw is left out until it (or anything) changes: the rest of the chart still draws.
+  if (layer.failedRenders.size > 0 && layer.failedRenders.has(`${drawing.id}:${layer.book.version}`)) return
+  const candles = layer.getCandles()
   const context: RenderContext = {
-    candles: layer.getCandles(),
+    candles,
     precision: layer.labelPrecision(),
     isSelected: () => drawing.id === layer.selectedId || layer.extraSelectedIds.has(drawing.id),
     // Picking paints it as it is when not hovered (and can't ask what's hovered: that's the pick).
-    isHovered: () => !forPicking && layer.hoverPos !== null && layer.hitDrawing(layer.hoverPos.x, layer.hoverPos.y)?.id === drawing.id,
+    isHovered: () => !forPicking && layer.hoveredId === drawing.id,
     leftInset: layer.legendInset,
   }
-  toolForDrawing(drawing).render(ctx, frame, drawing, context)
-  ctx.restore()
+  if (forPicking) {
+    // What's painted for picking is kept until something it shows changes: the candles count once a drawing reads them.
+    Object.defineProperty(context, 'candles', {
+      get() {
+        layer.pickReadCandles = true
+        return candles
+      },
+    })
+  }
+  ctx.save()
+  try {
+    ctx.strokeStyle = drawing.lineColor
+    ctx.lineWidth = drawing.lineWidth
+    ctx.globalAlpha = drawing.lineOpacity
+    setLineStyle(ctx, drawing.lineStyle)
+    toolForDrawing(drawing).render(ctx, frame, drawing, context)
+  } catch (error) {
+    if (layer.failedRenders.size > 200) layer.failedRenders.clear()
+    layer.failedRenders.add(`${drawing.id}:${layer.book.version}`)
+    warnOnce(`render:${drawing.id}`, `A drawing (${String(drawing.kind)}) could not be drawn and was left out: ${error instanceof Error ? error.message : String(error)}`)
+  } finally {
+    ctx.restore()
+  }
 }
 
-/** The selected drawing's span on the time axis, as is usual: it marks it:
+/** The selected drawing's span on the time axis:
  *  a pale blue band between its times and a blue tag at each end. Drawn
  *  under the crosshair's tag. */
 export function drawSelectionTimeAxis(layer: DrawingLayer, ctx: CanvasRenderingContext2D, frame: SurfaceFrame): void {
   const drawing = layer.selectedId !== null && layer.extraSelectedIds.size === 0
-    ? layer.drawings.find((candidate) => candidate.id === layer.selectedId)
-    : undefined
+    ? layer.findDrawing(layer.selectedId)
+    : null
   const times = drawing && layer.isVisibleNow(drawing) ? toolForDrawing(drawing).axisTimes?.(drawing) : undefined
   if (!times || times.length === 0) return
   const xs = times.map((time) => frame.timeToX(time))

@@ -1,4 +1,4 @@
-//@version   2
+//@version   3
 //@name      Gaps
 //@short     Gaps
 //@placement overlay
@@ -8,7 +8,7 @@
 // A gap is a bar whose range doesn't overlap the previous bar's: an up gap
 // when low > previous high, a down gap when high < previous low, and only
 // when it is at least "Minimal Deviation" % of the 14-bar average high−low
-// range (any size before that average exists, as the original's nz() makes it 0).
+// range (any size before that average exists, when it counts as 0).
 // Each gap is a box from the previous bar to this one, spanning the empty
 // price range, carried right bar by bar until price fills it:
 //   - normally the gap closes as soon as price enters it;
@@ -16,8 +16,8 @@
 //     smaller box carries on with what is still unfilled; once price fills
 //     the rest, that last smaller box is removed and the earlier ones stay.
 // Only the newest "Max Number of Gaps" gaps are kept. An open gap's box ends
-// on the last bar (the original extends it to the right edge of the chart).
-// The original's "no gaps found" table has no equivalent here.
+// on the last bar.
+// There is no table for when no gaps are found.
 const closeGapsPartially = input.bool('closePartially', 'Close Gaps Partially', false, { legend: false })
 const boxLimit = input.int('maxGaps', 'Max Number of Gaps', 15, { min: 1, max: 500, legend: false })
 const minimalDeviation = input.float('minDeviation', 'Minimal Deviation (%)', 30, { min: 1, max: 100, legend: false })
@@ -32,7 +32,7 @@ const range = new Array(bar_count)
 for (let i = 0; i < bar_count; i++) range[i] = high[i] - low[i]
 const avgRange = ta.sma(range, 14)
 
-// A gap: `down` is the original's `isBull` field, which the script sets to isGapDown
+// A gap: `down` is true for a gap down
 // (the box sits above price, and rising prices fill it).
 // Each box: { left, right, top, bottom, deleted }.
 let gaps = []
@@ -43,7 +43,7 @@ const fullClose = (gap) => {
 }
 
 for (let i = 1; i < bar_count; i++) {
-  // The original checks the gaps from earlier bars before it registers this bar's gap.
+  // The gaps from earlier bars are checked before this bar's gap is registered.
   for (const gap of gaps) {
     if (!gap.active) continue
     const active = gap.boxes[gap.boxes.length - 1]

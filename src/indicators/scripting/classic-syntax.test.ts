@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CLASSIC_SCRIPTS } from '../__fixtures__/classic-scripts'
 import { candlesToColumns, compileScript, runScript } from './engine'
 import { validateResult } from './validate'
+import { boxedOutputs } from '../__fixtures__/series'
 
 // The classic language: what its scripts call, and how they say it, so they draw as they
 // always have: bgcolor, plotchar and
@@ -10,7 +11,10 @@ import { validateResult } from './validate'
 
 const candles = [1, 2, 3, 4, 5].map((close, i) => ({ time: i * 60_000, open: close, high: close + 1, low: close - 1, close, volume: 10 }))
 const columns = candlesToColumns(candles)
-const run = (code: string) => validateResult(runScript(compileScript(code), {}, columns), columns.close.length)
+const run = (code: string) => {
+  const result = validateResult(runScript(compileScript(code), {}, columns), columns.close.length)
+  return { ...result, outputs: boxedOutputs(result.outputs) }
+}
 
 describe('drawing as the classic syntax did', () => {
   it('bgcolor tints the bars it gives a color, and draws nothing else; calls add up, the last color winning', () => {

@@ -38,6 +38,24 @@ export async function openHarness(page: Page, query = ''): Promise<Watch> {
   return watch
 }
 
+/** Wait for `count` animation frames: what was asked for by now has been drawn. */
+export const frames = (page: Page, count = 2): Promise<void> => page.evaluate((count) => new Promise<void>((resolve) => {
+  const step = (): void => void (count-- > 0 ? requestAnimationFrame(step) : resolve())
+  step()
+}), count)
+
+/** A part of the page once it has stopped changing: two shots in a row the same. */
+export async function steady(page: Page, clip: { x: number; y: number; width: number; height: number }): Promise<Buffer> {
+  let last = await page.screenshot({ clip })
+  for (let tries = 0; tries < 40; tries += 1) {
+    await frames(page)
+    const next = await page.screenshot({ clip })
+    if (next.equals(last)) return next
+    last = next
+  }
+  throw new Error('that part of the page kept changing')
+}
+
 export const probe = (page: Page): Promise<Probe> => page.evaluate(() => (window as unknown as { __probe: { snapshot(): Probe } }).__probe.snapshot())
 
 /** The page's frame rate while `act` runs for about `ms`. */
@@ -58,6 +76,89 @@ export async function frameRate(page: Page, ms: number, act: () => Promise<void>
   }), ms)
   await act()
   return measuring
+}
+
+export interface FrameTimes {
+  /** How many frames the chart painted. */
+  frames: number
+  /** The middle frame's painting time, in ms. */
+  medianMs: number
+  /** 95 in 100 frames painted within this, in ms. */
+  p95Ms: number
+  worstMs: number
+  /** The middle gap between one painted frame and the next, in ms (the display's own step at best). */
+  medianGapMs: number
+}
+
+const middle = (sorted: number[], share: number): number => sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] : 0
+const rounded = (ms: number): number => Math.round(ms * 100) / 100
+
+/**
+ * How long the page's animation frames took to do their work while `act` ran. Only the chart
+ * asks for frames on the test page, so each one is a paint: its own time, not the wait for the display.
+ */
+export async function frameTimes(page: Page, act: () => Promise<void>): Promise<FrameTimes> {
+  await page.evaluate(() => (window as unknown as { __probe: { startFrames(): void } }).__probe.startFrames())
+  await act()
+  const taken = await page.evaluate(() => (window as unknown as { __probe: { stopFrames(): Array<[number, number]> } }).__probe.stopFrames())
+  const spent = taken.map(([, ms]) => ms).sort((a, b) => a - b)
+  const gaps = taken.slice(1).map(([began], index) => began - taken[index][0]).sort((a, b) => a - b)
+  return { frames: taken.length, medianMs: rounded(middle(spent, 0.5)), p95Ms: rounded(middle(spent, 0.95)), worstMs: rounded(spent[spent.length - 1] ?? 0), medianGapMs: rounded(middle(gaps, 0.5)) }
+}
+
+export interface DrivenFrames {
+  /** Frames the chart painted each second. */
+  fps: number
+  /** The middle frame's whole work (the change and its paint), in ms. */
+  medianMs: number
+  /** 95 in 100 frames did their work within this, in ms. */
+  p95Ms: number
+  worstMs: number
+}
+
+/**
+ * Change the chart on every animation frame for `ms`: the view slides a bar, the crosshair moves
+ * (`pointer`), and a live update lands every third frame. Run in a browser whose frames aren't held
+ * to the display's rate, the frames painted each second are what the chart can keep up with.
+ */
+export async function drivenFrames(page: Page, ms: number, show: number, pointer: boolean): Promise<DrivenFrames> {
+  const taken = await page.evaluate(({ ms, show, pointer }) => new Promise<{ frames: Array<[number, number, number]>; driven: number; elapsed: number }>((resolve) => {
+    const w = window as unknown as { chart: any; push(bar: unknown): void; __probe: { startFrames(): void; stopFrames(): Array<[number, number, number]> } }
+    const list = w.chart.getDataList() as Array<Record<string, number>>
+    const canvas = document.querySelector('#chart canvas') as HTMLCanvasElement
+    const box = canvas.getBoundingClientRect()
+    let last = { ...list[list.length - 1] }
+    let driven = 0
+    let start = 0
+    const step = (now: number): void => {
+      if (!start) {
+        start = now
+        w.__probe.startFrames()
+      }
+      if (now - start >= ms) return resolve({ frames: w.__probe.stopFrames(), driven, elapsed: now - start })
+      driven += 1
+      const back = Math.abs((driven % 400) - 200)
+      const to = list.length - 1 - back
+      w.chart.setVisibleRange({ from: list[to - show + 1].timestamp, to: list[to].timestamp })
+      if (pointer) {
+        const at = { clientX: box.left + 80 + ((driven * 7) % Math.max(1, box.width - 240)), clientY: box.top + 60 + ((driven * 3) % Math.max(1, box.height - 160)), bubbles: true, pointerType: 'mouse' }
+        canvas.dispatchEvent(new PointerEvent('pointermove', at))
+      }
+      if (driven % 3 === 0) {
+        const close = last.close + (Math.random() - 0.5) * 0.3
+        last = { ...last, close, high: Math.max(last.high, close), low: Math.min(last.low, close) }
+        w.push(last)
+      }
+      requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }), { ms, show, pointer })
+  // The callbacks of one frame share its time stamp: the driver's and the chart's paint.
+  const perFrame = new Map<number, number>()
+  for (const [, spent, stamp] of taken.frames) perFrame.set(stamp, (perFrame.get(stamp) ?? 0) + spent)
+  const work = [...perFrame.values()].sort((a, b) => a - b)
+  const painted = taken.frames.length - taken.driven
+  return { fps: Math.round((painted / taken.elapsed) * 1000), medianMs: rounded(middle(work, 0.5)), p95Ms: rounded(middle(work, 0.95)), worstMs: rounded(work[work.length - 1] ?? 0) }
 }
 
 /** Push a live update `hz` times a second until the returned function is called. */
@@ -89,9 +190,12 @@ declare global {
     lib: any
     chart: any
     makeBars(count: number, start?: number): any[]
-    makeChart(id: string, options?: { count?: number; options?: any; ticker?: string; bars?: any[] }): any
+    makeChart(id: string, options?: { count?: number; options?: any; ticker?: string; bars?: any[]; loader?: any }): any
     push(bar: unknown): void
     loaded: any[]
+    barsLoaded: Promise<void>
+    drawn(count?: number): Promise<void>
+    settled(): Promise<void>
     events: { onChange: number; onToolChange: number; unsubscribed: number }
   }
 }

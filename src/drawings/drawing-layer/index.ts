@@ -30,8 +30,10 @@ import * as legend from './legend'
 export { slotAt } from '../tools/shared'
 export { elliottLabelBelowScreen, type ElliottWaveSnapshot } from '../tools/elliott-shared'
 export { STROKE_MIN_STEP, type SettingsSession, type DrawingLayerOptions, type DrawingPaneRegion, type SyncedCrosshair, type LegendStyle } from './model'
-export { loadScopedDrawings, saveScopedDrawings, type PlacedDrawing, type TakenPaneDrawings, removePaneDrawings, takePaneDrawings, restorePaneDrawings, breakHistoryMerges, type MarketDrawings, listWorkspaceDrawings, removeScopeDrawings, countPaneDrawings, createDrawingId } from './storage'
+export { flushDrawingWrites, loadScopedDrawings, saveScopedDrawings, type PlacedDrawing, type TakenPaneDrawings, removePaneDrawings, takePaneDrawings, restorePaneDrawings, breakHistoryMerges, type MarketDrawings, listWorkspaceDrawings, removeScopeDrawings, countPaneDrawings, createDrawingId } from './storage'
 export { cloneDrawing, normalizeDrawing, isDrawingOnInterval, isPersistedDrawing } from './drawing-utils'
+export { readDrawings, parseDrawings, MAX_LINE_WIDTH } from './sanitize'
+export { MAX_DRAWINGS, MAX_DRAWINGS_JSON, SAVE_DELAY_MS } from './model'
 
 export class DrawingLayer implements Layer {
   /** @internal */
@@ -44,6 +46,8 @@ export class DrawingLayer implements Layer {
   readonly onToolAutoReset: () => void
   /** @internal */
   readonly onDrawingsChange: (count: number) => void
+  /** @internal */
+  readonly onStorageFailure: (error: unknown) => void
   /** @internal */
   readonly onAddAlert: ((price: number) => void) | null
   /** @internal */
@@ -94,6 +98,9 @@ export class DrawingLayer implements Layer {
   /** @internal */
   hoverPos: { x: number; y: number } | null = null
   /** @internal */
+  /** The drawing under the pointer, found once as the pointer moves (see hoverAt). */
+  hoveredId: string | null = null
+  /** @internal */
   /** Where the pointer is over the plot, whatever the tool (Alt+A's price). */
   pointerPos: { x: number; y: number } | null = null
   /** @internal */
@@ -143,6 +150,15 @@ export class DrawingLayer implements Layer {
   /** Each pane's drawings painted for picking (see pick-buffer.ts); null: no canvas here. */
   picks: Map<string, PickBuffer> | null = new Map()
   /** @internal */
+  /** Each pane's drawings that show now, kept until the drawings or the interval change. */
+  readonly paneLists = new Map<string, { version: number; intervalMs: number; drawings: Drawing[] }>()
+  /** @internal */
+  /** Set when a drawing painted for picking read the candles (see pickDrawing). */
+  pickReadCandles = false
+  /** @internal */
+  /** Drawings whose paint threw, by id: each is reported once and left out. */
+  readonly failedRenders = new Set<string>()
+  /** @internal */
   /** Canvas y where the active pane's rows start. */
   activeTop = 0
   /** @internal */
@@ -151,6 +167,10 @@ export class DrawingLayer implements Layer {
   gesturePane: string | undefined = undefined
   /** @internal */
   readonly changeListeners = new Set<() => void>()
+  /** @internal */
+  readonly selectionListeners = new Set<() => void>()
+  /** Where each drawing is in the list, by id; checked on every read (see findDrawing). */
+  private readonly idIndex = new Map<string, number>()
   /** @internal */
   repaint: (() => void) | null = null
   /** @internal */
@@ -166,6 +186,7 @@ export class DrawingLayer implements Layer {
     this.onSelectionChange = options.onSelectionChange ?? (() => undefined)
     this.onToolAutoReset = options.onToolAutoReset ?? (() => undefined)
     this.onDrawingsChange = options.onDrawingsChange ?? (() => undefined)
+    this.onStorageFailure = options.onStorageFailure ?? (() => undefined)
     this.onAddAlert = options.onAddAlert ?? null
     this.paneAt = options.paneAt ?? (() => null)
     this.onHoverIndexChange = options.onHoverIndexChange ?? (() => undefined)
@@ -185,6 +206,49 @@ export class DrawingLayer implements Layer {
   /** @internal */
   set drawings(drawings: Drawing[]) {
     this.book.drawings = drawings
+    this.touch()
+  }
+
+  /** @internal */
+  /** The drawings changed (one moved, restyled, added or gone): what was painted from them is out of date. */
+  touch(): void {
+    this.book.version += 1
+  }
+
+  /** @internal */
+  /** The drawing with `id`, without walking the list. */
+  findDrawing(id: string): Drawing | null {
+    const drawings = this.book.drawings
+    let at = this.idIndex.get(id)
+    if (at === undefined || drawings[at]?.id !== id) {
+      // The list was reordered, or gained or lost one: index it again.
+      this.idIndex.clear()
+      drawings.forEach((drawing, index) => this.idIndex.set(drawing.id, index))
+      at = this.idIndex.get(id)
+    }
+    return at === undefined ? null : drawings[at]
+  }
+
+  /** Whether a drawing with `id` is on this instrument. */
+  hasDrawing(id: string): boolean {
+    return this.findDrawing(id) !== null
+  }
+
+  /** Every drawing's id, back to front (no copies made: see listDrawings for those). */
+  drawingIds(): string[] {
+    return this.book.drawings.map((drawing) => drawing.id)
+  }
+
+  /** @internal */
+  /** The drawings on `pane` that show at this interval, back to front. */
+  paneDrawings(pane: string | undefined): readonly Drawing[] {
+    const key = pane ?? ''
+    const cached = this.paneLists.get(key)
+    const version = this.book.version
+    if (cached && cached.version === version && cached.intervalMs === this.currentIntervalMs) return cached.drawings
+    const drawings = this.book.drawings.filter((drawing) => drawing.pane === pane && this.isVisibleNow(drawing))
+    this.paneLists.set(key, { version, intervalMs: this.currentIntervalMs, drawings })
+    return drawings
   }
 
   onNeedsPaint(callback: () => void): void {
@@ -288,6 +352,7 @@ export class DrawingLayer implements Layer {
     if (this.measure) this.clearMeasure()
     this.tool = tool
     this.hoverPos = null
+    this.hoveredId = null
     this.repaint?.()
   }
 
@@ -309,7 +374,7 @@ export class DrawingLayer implements Layer {
   }
 
   getSelected(): Drawing | null {
-    return this.selectedId ? this.drawings.find((drawing) => drawing.id === this.selectedId) ?? null : null
+    return this.selectedId ? this.findDrawing(this.selectedId) : null
   }
 
   /** @internal */
@@ -323,6 +388,7 @@ export class DrawingLayer implements Layer {
   /** @internal */
   selectionDrawings(): Drawing[] {
     const ids = new Set(this.selectionIds())
+    if (ids.size === 0) return []
     return this.drawings.filter((drawing) => ids.has(drawing.id))
   }
 
@@ -332,11 +398,17 @@ export class DrawingLayer implements Layer {
 
   // ----- the Layers panel ------------------------------------------------------
 
-  /** Calls `listener` whenever the drawings or the selection change. Returns
-   *  the unsubscribe. */
+  /** Calls `listener` whenever the drawings change (one added, moved,
+   *  restyled, renamed or removed). Returns the unsubscribe. */
   onChange(listener: () => void): () => void {
     this.changeListeners.add(listener)
     return () => this.changeListeners.delete(listener)
+  }
+
+  /** Calls `listener` whenever which drawings are selected changes. Returns the unsubscribe. */
+  onSelection(listener: () => void): () => void {
+    this.selectionListeners.add(listener)
+    return () => this.selectionListeners.delete(listener)
   }
 
   /** @internal */
@@ -745,7 +817,7 @@ export class DrawingLayer implements Layer {
   onFillOnly(drawing: Drawing, x: number, y: number): boolean { return hitTest.onFillOnly(this, drawing, x, y) }
 
   /** @internal */
-  pickKey(frame: SurfaceFrame, drawings: readonly Drawing[]): string { return hitTest.pickKey(this, frame, drawings) }
+  pickKey(frame: SurfaceFrame, drawings: readonly Drawing[], readsCandles = true): string { return hitTest.pickKey(this, frame, drawings, readsCandles) }
 
   /** @internal */
   select(id: string | null, additive = false): void { return selection.select(this, id, additive) }
@@ -757,7 +829,11 @@ export class DrawingLayer implements Layer {
   historySnapshot(): DrawingHistoryState { return history.historySnapshot(this) }
 
   /** @internal */
-  recordHistory(state: DrawingHistoryState, mergeKey?: string): void { return history.recordHistory(this, state, mergeKey) }
+  recordHistory(state: DrawingHistoryState | null, mergeKey?: string): void { return history.recordHistory(this, state, mergeKey) }
+
+  /** @internal */
+  /** The snapshot an edit records, taken before it; null when it joins the undo step before (see recordHistory). */
+  snapshotForEdit(mergeKey?: string): DrawingHistoryState | null { return history.snapshotForEdit(this, mergeKey) }
 
   /** @internal */
   restoreHistory(state: DrawingHistoryState): void { return history.restoreHistory(this, state) }

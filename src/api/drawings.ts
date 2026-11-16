@@ -1,7 +1,7 @@
 import type { DrawingKind } from '../drawings/types'
 import { DRAWING_CATALOGUE } from './drawing-catalogue'
 
-/** One drawing tool, as the README lists it. */
+/** One drawing tool, as getSupportedDrawingTools() lists it. */
 export interface DrawingToolInfo {
   /** What setDrawingTool takes, e.g. 'trend-line'. */
   name: string

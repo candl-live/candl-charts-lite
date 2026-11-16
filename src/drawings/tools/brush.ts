@@ -8,6 +8,7 @@ import {
   fillShape,
   isLineEndValue,
   isPointList,
+  pathTimeSpan,
   isShapeFill,
   newShapeFill,
   pathDistance,
@@ -21,7 +22,7 @@ import {
 } from './shapes-shared'
 import type { DrawingToolModule, HandleRole } from './types'
 
-/** The most points one stroke keeps (the classic version's cap); past it the end just follows. */
+/** The most points one stroke keeps; past it the end just follows. */
 export const BRUSH_MAX_POINTS = 400
 
 /** The most smoothing a stroke takes. */
@@ -100,6 +101,10 @@ export const brushTool: DrawingToolModule<BrushDrawing> = {
   },
 
   // Its two ends only: a handle per point would bury the stroke.
+  timeSpan(drawing) {
+    return pathTimeSpan(drawing.points)
+  },
+
   handles(drawing, frame) {
     const last = drawing.points.length - 1
     return [0, last].map((index) => ({ ...toXY(frame, drawing.points[index]), role: `point-${index}` as HandleRole }))
@@ -125,7 +130,7 @@ export const brushTool: DrawingToolModule<BrushDrawing> = {
   },
 
   isPersisted(value) {
-    return isPointList(value.points, 2) && isShapeFill(value)
+    return isPointList(value.points, 2, BRUSH_MAX_POINTS) && isShapeFill(value)
   },
 
   normalize(drawing) {

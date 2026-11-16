@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      24-hour Volume
 //@short     24h Vol
 //@placement pane
@@ -6,14 +6,14 @@
 //@needs     volume
 
 // The standard "24-hour volume", except where it
-// needs data candles don't have. The original sums the last 24 hours of a lower
+// needs data candles don't have. It usually sums the last 24 hours of a lower
 // timeframe (1-minute bars on intraday charts, 5-minute on daily, 60-minute
 // above) and can convert to another currency. Here the window is made of the
 // chart's own bars: the same sum wherever the bar size divides a day (intraday
 // and daily charts), but on weekly and longer bars it covers the whole bar
 // rather than its last 24 hours. Currency conversion isn't available.
 // Rolling sum of volume over the bars that opened in the last 24 hours
-// (time > t − 24h, current bar included). 'Quote' (the original's default
+// (time > t − 24h, current bar included). 'Quote' (the
 // currency volume) multiplies each bar's volume by the price source first;
 // 'Base' sums raw volume. Before 24h of history exists the sum covers what
 // is loaded. The latest value is also shown as a label on the last bar.

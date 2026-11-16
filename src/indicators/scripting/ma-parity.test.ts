@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Candle } from '../../core/types'
 import { getIndicator } from '../index'
 import { defaultParams } from '../runtime'
+import { boxedOutputs } from '../__fixtures__/series'
 
 // The moving averages follow the usual built-ins. These pin what a golden
 // file can't: the optional Smoothing block of SMA/EMA, the MA Ribbon's
@@ -16,14 +17,14 @@ function bars(prices: number[], volumes: number[] = prices.map(() => 1)): Candle
 
 function run(id: string, candles: Candle[], params: Record<string, number> = {}) {
   const def = getIndicator(id)!
-  const outputs = def.compute(candles, { ...defaultParams(def), ...params })
+  const outputs = boxedOutputs(def.compute(candles, { ...defaultParams(def), ...params }))
   return { names: outputs.map((output) => output.name), byName: Object.fromEntries(outputs.map((output) => [output.name, output])) }
 }
 
 const option = (id: string, key: string, label: string): number =>
   getIndicator(id)!.params.find((entry) => entry.key === key)!.options!.find((entry) => entry.label === label)!.value
 
-describe('SMA and EMA smoothing (the original’s "Smoothing" group)', () => {
+describe('SMA and EMA smoothing (the "Smoothing" group)', () => {
   const candles = bars([1, 2, 3, 4, 5, 6])
 
   it('defaults to Length 9 and no smoothing line', () => {

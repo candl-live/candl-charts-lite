@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Relative Volatility Index
 //@short     RVI
 //@placement pane
@@ -8,12 +8,12 @@
 // The standard "Relative volatility index".
 // RSI-style ratio of volatility: stdev(close, length) is credited to "up" on a
 // rising close and to "down" otherwise, each smoothed with EMA(14):
-// RVI = 100 · up / (up + down). The split is the original's expression taken
+// RVI = 100 · up / (up + down). The split is taken
 // literally: a bar whose close fell or held contributes 0 to "up" even before
 // the stdev exists, and on the first bar (no change yet) both tests fail, so
-// both sides get the stdev. The original's EMA skips na inputs and seeds on its first
-// 14 values, the early zeros included, and so does ta.ema here.
-// Like the original, it also draws an RVI-based moving average (SMA 14 by
+// both sides get the stdev. The EMA skips na inputs and seeds on its first
+// 14 values, the early zeros included.
+// It also draws an RVI-based moving average (SMA 14 by
 // default; "None" hides it), optionally with Bollinger Bands around it.
 const length = input.int('length', 'Length', 10, { min: 1, max: 5000 })
 const offset = input.int('offset', 'Offset', 0, { min: -500, max: 500 })

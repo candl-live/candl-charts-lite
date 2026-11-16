@@ -38,7 +38,7 @@ export function commitDrawing(layer: DrawingLayer, drawing: Drawing): void {
 
 /** Opens the editor on `id`'s text; false when it has none or is locked. */
 export function requestTextEdit(layer: DrawingLayer, id: string): boolean {
-  const drawing = layer.drawings.find((entry) => entry.id === id)
+  const drawing = layer.findDrawing(id) ?? undefined
   if (!drawing || drawing.locked || !toolForDrawing(drawing).text || !layer.textEditListener) return false
   layer.select(id)
   layer.textEditListener(id, false)
@@ -47,7 +47,7 @@ export function requestTextEdit(layer: DrawingLayer, id: string): boolean {
 
 /** Where `id`'s text is edited, in canvas coordinates, and its text now. */
 export function textEditTarget(layer: DrawingLayer, id: string): (TextEditAnchor & { text: string }) | null {
-  const drawing = layer.drawings.find((entry) => entry.id === id)
+  const drawing = layer.findDrawing(id) ?? undefined
   const hook = drawing ? toolForDrawing(drawing).text : undefined
   if (!drawing || !hook) return null
   const region = layer.regionFrame(drawing.pane)
@@ -60,7 +60,7 @@ export function textEditTarget(layer: DrawingLayer, id: string): (TextEditAnchor
  *  whose text isn't optional, and leaves an existing one as it was. A new
  *  drawing's text joins its placement's undo step; an edit is a step of its own. */
 export function commitText(layer: DrawingLayer, id: string, text: string, isNew: boolean): void {
-  const drawing = layer.drawings.find((entry) => entry.id === id)
+  const drawing = layer.findDrawing(id) ?? undefined
   const hook = drawing ? toolForDrawing(drawing).text : undefined
   if (!drawing || !hook) return
   const capped = cutUnits(text, MAX_ANNOTATION_TEXT)
@@ -80,7 +80,7 @@ export function commitText(layer: DrawingLayer, id: string, text: string, isNew:
 
 /** Typing given up: a drawing just placed with no text goes. */
 export function cancelText(layer: DrawingLayer, id: string, isNew: boolean): void {
-  const drawing = layer.drawings.find((entry) => entry.id === id)
+  const drawing = layer.findDrawing(id) ?? undefined
   const hook = drawing ? toolForDrawing(drawing).text : undefined
   if (!drawing || !hook || !isNew) return
   if (!hook.optional && hook.get(drawing).trim() === '') layer.discardNewText(id)
@@ -136,7 +136,7 @@ export function updateDraft(layer: DrawingLayer, point: DrawingPoint): void {
 /** Where a drag is: on a candle, as every point is, except a stroke's own
  *  points, which stay where the pointer is, as they were drawn. */
 export function dragPoint(layer: DrawingLayer, x: number, y: number, drag: DragState): DrawingPoint | null {
-  const drawing = drag.role === 'body' ? null : layer.drawings.find((candidate) => candidate.id === drag.drawingId)
+  const drawing = drag.role === 'body' ? null : layer.findDrawing(drag.drawingId)
   if (drawing && layer.frame && toolForDrawing(drawing).placement === 'stroke') return layer.strokePoint(x, y)
   return layer.pointFromXY(x, y, dragSnapsToCandles(drag.role))
 }
@@ -145,7 +145,14 @@ export function strokePoint(layer: DrawingLayer, x: number, y: number): DrawingP
   const frame = layer.frame as SurfaceFrame
   const px = Math.max(0, Math.min(frame.plotWidth, x))
   const py = Math.max(0, Math.min(frame.plotHeight, y))
-  return { time: frame.xToTime(px), price: frame.yToPrice(py) }
+  // Kept to the millisecond and to ten figures: finer than a pixel at any zoom,
+  // and a stroke of hundreds of points is saved a good deal shorter for it.
+  const time = frame.xToTime(px)
+  const price = frame.yToPrice(py)
+  return {
+    time: Number.isFinite(time) ? Math.round(time) : time,
+    price: Number.isFinite(price) ? Number(price.toPrecision(10)) : price,
+  }
 }
 
 /** Adds (x, y) to the stroke being drawn once it's STROKE_MIN_STEP px from
@@ -198,15 +205,17 @@ export function clearMeasure(layer: DrawingLayer, repaint = true): void {
 export function updateDrag(layer: DrawingLayer, point: DrawingPoint): void {
   const drag = layer.drag
   if (!drag) return
-  const drawing = layer.drawings.find((candidate) => candidate.id === drag.drawingId)
+  const drawing = layer.findDrawing(drag.drawingId)
   if (!drawing) return
   const original = drag.original
+  drag.moved = true
+  layer.touch()
   if (drag.role === 'body') {
     const dt = point.time - drag.start.time
     const dp = point.price - drag.start.price
     if (drag.group) {
       for (const [memberId, memberOriginal] of drag.group) {
-        const live = layer.drawings.find((entry) => entry.id === memberId)
+        const live = layer.findDrawing(memberId)
         if (live) moveDrawing(live, memberOriginal, dt, dp, layer.frame, drag.start.price)
       }
       return

@@ -1,12 +1,12 @@
-//@version   3
+//@version   4
 //@name      Aroon Oscillator
 //@short     AroonOsc
 //@placement pane
 //@category  Trend
 //@range     -100 100
 
-// The standard "Aroon oscillator", which uses
-// aroon() from the standard ta library.
+// The standard "Aroon oscillator".
+//
 // Aroon Up − Aroon Down. Up = 100·(n − bars since the highest high)/n over the
 // last n + 1 bars, and Down is the same for the lowest low. The line and its
 // shading to zero are green at or above zero and red below.

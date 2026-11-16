@@ -32,6 +32,11 @@ import { DEFAULT_STRATEGY_CONFIG, simulate, type EntryOrder, type ExitOrder, typ
 const FunctionCtor = Function
 
 export const SCRIPT_MAX_INPUTS = 64
+/** The most plots, and the most levels (and level fills), a run may make: what validate.ts accepts, enforced as the script runs. */
+export const SCRIPT_OUTPUT_CAP = 64
+export const SCRIPT_LEVEL_CAP = 32
+/** The longest market name request() takes (what validate.ts accepts). */
+const REQUEST_SYMBOL_MAX = 80
 const KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/
 
 /** Source inputs. The index is what instances store (0 = close … 6 = ohlc4), unchanged from the TS-def era. */
@@ -327,19 +332,44 @@ export function parseHeader(source: string): ScriptHeader {
   return header
 }
 
-// `import(…)` / `import.meta` are syntax, so no shadowed global can stop them,
-// and a dynamic import would fetch from the network. Keywords can't be written
-// with escapes, so a token check is enough (a mention in a comment is rejected too).
-const IMPORT_PATTERN = /\bimport\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*[(.]/
+// `import(…)` and `import.meta` are syntax, so no shadowed global can stop them,
+// and a dynamic import would fetch from the network. The word itself is refused,
+// wherever it stands (code, a comment, a text): a keyword can't be written with
+// escapes and always stands as a word of its own, so no spelling of the syntax
+// gets past, whatever a browser takes for a comment or a line break. Telling a
+// comment from code would take this browser's own parser, and any other reading
+// of the text can be made to disagree with it.
+const IMPORT_WORD = /\bimport\b/
+export const IMPORT_REFUSED = "Scripts can't use the word import, not even in a comment or a text."
+
+function refuseImport(text: string): void {
+  const found = IMPORT_WORD.exec(text)
+  if (found) throw new ScriptError(IMPORT_REFUSED, 'Error', positionAt(text, found.index))
+}
+
+/** Which of the per-bar helpers a compiled script names: only those are built for a run. */
+interface ScriptUses {
+  barIndex: boolean
+  barstate: boolean
+}
+const USES_ALL: ScriptUses = { barIndex: true, barstate: true }
+const scriptUses = new WeakMap<CompiledScript, ScriptUses>()
+
+function usesOf(text: string): ScriptUses {
+  // `arguments` reaches every parameter without naming it.
+  if (/\barguments\b/.test(text)) return USES_ALL
+  return { barIndex: /\bbar_index\b/.test(text), barstate: /\bbarstate\b/.test(text) }
+}
 
 export function compileScript(source: string): CompiledScript {
-  const imported = IMPORT_PATTERN.exec(source)
-  if (imported) throw new ScriptError("Scripts can't use import().", 'Error', positionAt(source, imported.index))
+  refuseImport(source)
   // The body runs in its own block, so a script may declare a variable that
   // happens to share a shadowed global's name (`const window = …`) without a
   // "redeclared parameter" SyntaxError; the shadowing parameters stay outside it.
   // It's named, so a stack says which of its lines an error is on (script-error.ts).
-  return new FunctionCtor(...SCRIPT_PARAMS, `"use strict";\n{\n${source}\n}\n//# sourceURL=${SCRIPT_FILE}`) as CompiledScript
+  const compiled = new FunctionCtor(...SCRIPT_PARAMS, `"use strict";\n{\n${source}\n}\n//# sourceURL=${SCRIPT_FILE}`) as CompiledScript
+  scriptUses.set(compiled, usesOf(source))
+  return compiled
 }
 
 /**
@@ -348,6 +378,7 @@ export function compileScript(source: string): CompiledScript {
  * It takes the same arguments as compileScript's.
  */
 export function compileTrackedScript(body: string, enter: (id: number) => void, leave: (entered: unknown, value: unknown) => unknown): CompiledScript {
+  refuseImport(body)
   const factory = new FunctionCtor(TRACK_IN, TRACK_OUT, `return function (${SCRIPT_PARAMS.join(', ')}) {\n"use strict";\n{\n${body}\n}\n}`) as (...marks: unknown[]) => CompiledScript
   return factory(enter, leave)
 }
@@ -562,11 +593,16 @@ function execute(
   const needSeries = (call: string, value: unknown, what = 'a series of numbers'): void => {
     if (!Array.isArray(value) && !(value instanceof Float64Array)) throw new Error(`${call} needs ${what}, such as close or ta.sma(close, 14).`)
   }
+  // Capped as the script runs, like the shapes below: a loop of plot() or hline() can't fill memory first.
+  const addOutput = (output: Record<string, unknown>): void => {
+    if (outputs.length >= SCRIPT_OUTPUT_CAP) throw new Error(`A script can render at most ${SCRIPT_OUTPUT_CAP} outputs.`)
+    outputs.push(output)
+  }
   const record = (style: string, values: unknown, options: unknown, extra: Record<string, unknown> = {}): void => {
     needSeries(style === 'fill' ? 'fill()' : style === 'histogram' ? 'histogram()' : 'plot()', values)
     if (style === 'fill') needSeries('fill()', extra.fillTo, 'a second series to fill to')
     const opts = options && typeof options === 'object' ? (options as Record<string, unknown>) : {}
-    outputs.push({ ...opts, ...earlierOutputOptions(style, opts), ...extra, values, style })
+    addOutput({ ...opts, ...earlierOutputOptions(style, opts), ...extra, values, style })
   }
   /** `style`: 'line' (default) | 'stepline' | 'circles' | 'cross' | 'columns' | 'histogram'. */
   const plot = (values: unknown, options?: unknown): void => {
@@ -576,9 +612,11 @@ function execute(
   const histogram = (values: unknown, options?: unknown): void => record('histogram', values, options)
   const fill = (values: unknown, fillTo: unknown, options?: unknown): void => record('fill', values, options, { fillTo })
   const hline = (value: unknown, options?: unknown): void => {
+    if (levels.length >= SCRIPT_LEVEL_CAP) throw new Error(`A script can draw at most ${SCRIPT_LEVEL_CAP} levels.`)
     levels.push({ ...(options && typeof options === 'object' ? options as Record<string, unknown> : {}), value })
   }
   const bgfill = (from: unknown, to: unknown, options?: unknown): void => {
+    if (fills.length >= SCRIPT_LEVEL_CAP) throw new Error(`A script can draw at most ${SCRIPT_LEVEL_CAP} level fills.`)
     fills.push({ ...(options && typeof options === 'object' ? options as Record<string, unknown> : {}), from, to })
   }
   const opts = (options: unknown): Record<string, unknown> => (options && typeof options === 'object' ? options as Record<string, unknown> : {})
@@ -654,7 +692,7 @@ function execute(
     const series = perBar(colors, 'bgcolor', 'an array of colors, one per bar')
     if (!background) {
       background = new Array<string | null>(series.length).fill(null)
-      outputs.push({ name: 'background', style: 'bgcolor', colors: background, values: new Array(series.length).fill(null) })
+      addOutput({ name: 'background', style: 'bgcolor', colors: background, values: new Array(series.length).fill(null) })
     }
     for (let i = 0; i < series.length; i++) {
       const color = series[i]
@@ -663,16 +701,28 @@ function execute(
   }
   /** Barcolor: per-bar candle colors (null keeps the candle's own). */
   const barcolor = (colors: unknown, options?: unknown): void => {
-    outputs.push({ ...opts(options), name: opts(options).name ?? 'bar color', style: 'barcolor', colors, values: new Array(columns.close.length).fill(null) })
+    addOutput({ ...opts(options), name: opts(options).name ?? 'bar color', style: 'barcolor', colors, values: new Array(columns.close.length).fill(null) })
   }
 
   const bars = columns.close.length
-  // The index of each bar, and flags for the first and the last.
-  const barIndex = Array.from({ length: bars }, (_, i) => i)
-  const barstate = Object.freeze({
-    isfirst: Array.from({ length: bars }, (_, i) => i === 0),
-    islast: Array.from({ length: bars }, (_, i) => i === bars - 1),
-  })
+  // The index of each bar, and flags for the first and the last: built only for a script that names them
+  // (three arrays as long as the history are most of a short script's run).
+  const uses = scriptUses.get(compiled) ?? USES_ALL
+  let barIndex: number[] | undefined
+  if (uses.barIndex) {
+    barIndex = new Array<number>(bars)
+    for (let i = 0; i < bars; i++) barIndex[i] = i
+  }
+  let barstate: Readonly<{ isfirst: boolean[]; islast: boolean[] }> | undefined
+  if (uses.barstate) {
+    const isfirst = new Array<boolean>(bars).fill(false)
+    const islast = new Array<boolean>(bars).fill(false)
+    if (bars > 0) {
+      isfirst[0] = true
+      islast[bars - 1] = true
+    }
+    barstate = Object.freeze({ isfirst, islast })
+  }
 
   // request(symbol, interval, field): another market's or time frame's series, lined up with this chart's bars.
   // Run once to find out what is asked for (it answers with gaps), the host fetches those, and a second run
@@ -681,6 +731,7 @@ function execute(
   const requested = new Set<string>()
   const request = (symbol?: unknown, interval?: unknown, field?: unknown): (number | null)[] => {
     const market = typeof symbol === 'string' && symbol.trim() ? symbol.trim() : context.symbol ?? ''
+    if (market.length > REQUEST_SYMBOL_MAX) throw new Error(`request(): a market's name can be at most ${REQUEST_SYMBOL_MAX} characters.`)
     const written = typeof interval === 'string' ? interval.trim() : ''
     const frame = written ? scriptInterval(written) : context.interval ?? ''
     if (frame === null) throw new Error(`request(): "${written}" isn't a time frame. Use one like 5m, 1H, 4H, 1D or 1W.`)

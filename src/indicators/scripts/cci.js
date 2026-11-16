@@ -1,4 +1,4 @@
-//@version   4
+//@version   5
 //@name      Commodity Channel Index
 //@short     CCI
 //@placement pane
@@ -6,8 +6,8 @@
 
 // The standard "Commodity channel index".
 // (src − SMA(src)) / (0.015 × mean deviation). Oscillates around 0; ±100 are
-// the conventional bands. A window with no deviation has no value (the original's
-// division by zero). As in the original, an SMA(14) of the CCI is drawn by
+// the conventional bands. A window with no deviation has no value (a
+// division by zero). An SMA(14) of the CCI is drawn by
 // default ("Smoothing"), optionally with Bollinger Bands around it.
 const period = input.int('period', 'Length', 20, { min: 1 })
 const src = input.source('source', 'Source', 'hlc3')

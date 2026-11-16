@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Klinger Oscillator
 //@short     KO
 //@placement pane
@@ -6,11 +6,11 @@
 //@needs     volume
 
 // The standard "Klinger oscillator".
-// The original's simplified Klinger: sv = +volume when hlc3 did not fall,
-// −volume otherwise (the first bar, with no prior hlc3, counts as −volume as in
-// The original); kvo = EMA(sv, 34) − EMA(sv, 55); signal = EMA(kvo, 13).
-// The original hardcodes the three lengths; they stay editable here but out of
-// the legend, so it reads like the original's.
+// The simplified Klinger: sv = +volume when hlc3 did not fall,
+// −volume otherwise (the first bar, with no prior hlc3, counts as −volume);
+// kvo = EMA(sv, 34) − EMA(sv, 55); signal = EMA(kvo, 13).
+// The three lengths are usually fixed; they stay editable here but out of
+// the legend.
 const fast = input.int('fast', 'Fast Length', 34, { min: 1, max: 500, legend: false })
 const slow = input.int('slow', 'Slow Length', 55, { min: 1, max: 500, legend: false })
 const signalLength = input.int('signal', 'Signal Length', 13, { min: 1, max: 500, legend: false })

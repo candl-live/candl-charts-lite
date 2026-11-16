@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Chop Zone
 //@short     ChopZone
 //@placement pane
@@ -7,7 +7,7 @@
 // The angle of EMA(close, 34) over one bar, scaled by the 30-bar high–low
 // range, bucketed into nine colors: turquoise / greens for rising, yellow for
 // flat, oranges / reds for falling.
-// The standard "Chop zone". The original plots a
+// The standard "Chop zone". It plots a
 // column of 1 on every bar; where the angle can't be computed yet (the first
 // 34 bars) every color test fails and the column is yellow.
 const periods = 30

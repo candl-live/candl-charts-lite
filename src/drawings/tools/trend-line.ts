@@ -58,6 +58,13 @@ export const trendLineTool: DrawingToolModule<TrendLineDrawing> = {
     drawLineText(ctx, a.x, a.y, b.x, b.y, drawing)
   },
 
+  // Between its ends, unless it runs on to the plot's edge or carries text (which can be long).
+  timeSpan(drawing) {
+    if (drawing.extendLeft === true || drawing.extendRight === true) return null
+    if (typeof drawing.text === 'string' && drawing.text !== '') return null
+    return [drawing.a.time, drawing.b.time]
+  },
+
   handles(drawing, frame) {
     return [
       { x: frame.timeToX(drawing.a.time), y: frame.priceToY(drawing.a.price), role: 'a' },

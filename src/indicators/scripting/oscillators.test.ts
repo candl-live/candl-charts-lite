@@ -3,6 +3,7 @@ import type { Candle } from '../../core/types'
 import candleColumns from '../__fixtures__/candles-1500.json'
 import { getIndicator } from '../index'
 import { defaultParams } from '../runtime'
+import { boxedOutputs } from '../__fixtures__/series'
 
 // Hand-checked behaviour of the oscillators ported from the usual
 // built-ins that the golden files (default inputs only) don't cover.
@@ -17,7 +18,7 @@ function bars(closes: number[]): Candle[] {
 function run(id: string, candles: Candle[], params: Record<string, number> = {}) {
   const def = getIndicator(id)!
   const result = def.run!(candles, { ...defaultParams(def), ...params })
-  const byName = Object.fromEntries(result.outputs.map((output) => [output.name, output]))
+  const byName = Object.fromEntries(boxedOutputs(result.outputs).map((output) => [output.name, output]))
   return { names: result.outputs.map((output) => output.name), byName, shapes: result.shapes }
 }
 

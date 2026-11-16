@@ -15,7 +15,7 @@ import { dashPattern, scaleFont, tagHeight } from '../../chart/themes'
 import { formatIndexed, formatPercentChange, formatPrice } from '../../chart/scales'
 import { UTC_CLOCK } from '../../chart/timezones'
 import { drawNameTag, drawOutlinedTag, rightmostBarOnScreen } from './axis-tags'
-import { buildSeriesModel, type SeriesModel } from '../../chart/series-model'
+import { SeriesStream, type SeriesModel } from '../../chart/series-model'
 import { boxHasBars, boxLegendText, isBoxChartType, resolveBox, sanitizeBoxSettings, type BoxChartType, type BoxSettings, type ResolvedBox } from '../../chart/box-settings'
 import { drawSeries } from '../../chart/series-renderers'
 import type { Layer, PriceExtents, SurfaceFrame } from '../types'
@@ -31,7 +31,8 @@ export class CandleLayer implements Layer {
   private candles: Candle[] = []
   private footprintSource: Candle[] = []
   private chartType: ChartType = 'candles'
-  private series: SeriesModel = buildSeriesModel('candles', [])
+  /** The series the chart type draws, kept up to date candle by candle. */
+  private stream = new SeriesStream('candles', this.candles)
   /** The chart's box settings: how Renko, Range, Kagi, Point & Figure and Line break are sized. */
   private boxSettings: BoxSettings | undefined
   /** Each box type's size once worked out from the bars, held until the chart is cleared (a new market or interval) or its settings change. */
@@ -39,14 +40,14 @@ export class CandleLayer implements Layer {
   private boxChanged: (() => void) | null = null
   private boxText: string | null = null
   private tradeMode = false
-  /** The series is hidden (the Layers panel's eye): the scale still fits it. */
+  /** The series is hidden (the host's choice): the scale still fits it. */
   private hidden = false
   private precision: number
   private repaint: (() => void) | null = null
   /** Where the live price tag sat on the axis in the last frame, if drawn. */
   private lastTagBand: { top: number; bottom: number } | null = null
-  /** The bar countdown under the price tag: off while replay drives the bars
-   *  (it would read 00:00 there). */
+  /** The bar countdown under the price tag: off while the host plays old bars
+   *  back (it would read 00:00 there). */
   private countdownShown = true
   /** The chart's bar length (its timeframe), for the countdown. The time
    *  scale's own length is the shortest gap between bars, which on a
@@ -59,6 +60,8 @@ export class CandleLayer implements Layer {
   /** The Baseline chart's base level (chart settings), 0 to 1 up the range shown. */
   private baselineLevel = 0.5
   private countdownTimer: ReturnType<typeof setInterval> | null = null
+  /** The countdown was drawn since the timer last ticked. */
+  private countdownDrawn = false
   /** The market's symbol, for its name label beside the price tag. */
   private symbolName = ''
   /** Where the previous day's close and the high and low tags sat on the axis in the last frame. */
@@ -67,10 +70,31 @@ export class CandleLayer implements Layer {
 
   constructor(opts: { pricePrecision?: number } = {}) {
     this.precision = opts.pricePrecision ?? 2
-    // Keep the bar-close countdown ticking even when the feed is quiet.
+  }
+
+  /**
+   * Keeps the bar countdown ticking when the feed is quiet: a repaint a second
+   * while the countdown is on screen. A paint that draws it keeps the timer
+   * going; a second with no such paint (the countdown off, the market closed,
+   * the last price out of view, the chart off screen) stops it.
+   */
+  private keepCountdownTicking(): void {
+    this.countdownDrawn = true
+    if (this.countdownTimer !== null) return
     this.countdownTimer = setInterval(() => {
-      if (!this.tradeMode && this.candles.length > 0) this.repaint?.()
+      if (!this.countdownDrawn) {
+        this.stopCountdownTimer()
+        return
+      }
+      this.countdownDrawn = false
+      this.repaint?.()
     }, 1000)
+  }
+
+  private stopCountdownTimer(): void {
+    if (this.countdownTimer === null) return
+    clearInterval(this.countdownTimer)
+    this.countdownTimer = null
   }
 
   onNeedsPaint(cb: () => void): void {
@@ -244,26 +268,59 @@ export class CandleLayer implements Layer {
    *   is DROPPED (never added out of order) so the caller can report it.
    */
   updateLast(candle: Candle): 'appended' | 'replaced' | 'inserted' | 'stale' {
+    const before = this.timesEnd()
+    const done = this.place(candle)
+    if (done === 'stale') return done
+    // The live bar, or a new one after it: the series takes that one candle. Anything else is built again.
+    const box = isBoxChartType(this.chartType) ? this.boxFor(this.chartType) : null
+    const carried = done !== 'corrected' && done !== 'inserted' && box === this.series.box &&
+      (done === 'appended' ? this.stream.appended() : this.stream.replacedLast())
+    if (carried) this.seriesChanged(false, before)
+    else this.rebuildSeries(false, before)
+    return done === 'corrected' || done === 'live' ? 'replaced' : done
+  }
+
+  /**
+   * Several bars at once (a page of newer history): each goes where `updateLast` would put it, and the series is
+   * built once for them all.
+   *
+   * @returns how many were taken (all but the stale ones).
+   */
+  appendCandles(bars: readonly Candle[]): number {
+    if (bars.length === 0) return 0
+    const before = this.timesEnd()
+    // A page is not a live tick: it goes into an array of its own, so a reader that tells the two apart by the
+    // array (the indicators, which draw a tick's results a moment late) works a page out at once.
+    const held = this.candles
+    this.candles = held.slice()
+    let taken = 0
+    for (const bar of bars) if (this.place(bar) !== 'stale') taken += 1
+    if (taken > 0) this.rebuildSeries(false, before)
+    else this.candles = held
+    return taken
+  }
+
+  /** Puts one bar into the candles held, in time order. `live`: it replaced the last bar; `corrected`: an older one. */
+  private place(candle: Candle): 'appended' | 'live' | 'corrected' | 'inserted' | 'stale' {
     const n = this.candles.length
     if (n > 0) {
       const lastTime = this.candles[n - 1].time
       if (candle.time === lastTime) {
         this.candles[n - 1] = candle
-        this.rebuildSeries(false)
-        return 'replaced'
+        return 'live'
       }
       if (candle.time < lastTime) {
         const at = placeOf(this.candles, candle.time)
         if (at === 0 && this.candles[0].time !== candle.time) return 'stale'
-        if (this.candles[at].time === candle.time) this.candles[at] = candle
-        else this.candles.splice(at, 0, candle)
-        const inserted = this.candles.length !== n
-        this.rebuildSeries(false)
-        return inserted ? 'inserted' : 'replaced'
+        if (this.candles[at].time === candle.time) {
+          this.candles[at] = candle
+          return 'corrected'
+        }
+        this.candles.splice(at, 0, candle)
+        return 'inserted'
       }
     }
     this.candles.push(candle)
-    this.rebuildSeries(false)
     return 'appended'
   }
 
@@ -273,14 +330,11 @@ export class CandleLayer implements Layer {
   }
 
   destroy(): void {
-    if (this.countdownTimer !== null) {
-      clearInterval(this.countdownTimer)
-      this.countdownTimer = null
-    }
+    this.stopCountdownTimer()
     this.candles = []
     this.footprintSource = []
     this.heldBoxes.clear()
-    this.series = buildSeriesModel(this.chartType, [])
+    this.stream = new SeriesStream(this.chartType, this.candles)
     this.repaint = null
     this.timesChanged = null
     this.boxChanged = null
@@ -367,20 +421,32 @@ export class CandleLayer implements Layer {
     }
   }
 
-  private rebuildSeries(forceTimesChange: boolean): void {
-    const previousTimes = this.series.times
+  private get series(): SeriesModel {
+    return this.stream.model
+  }
+
+  /** How many bar times the series has, and the last of them: what tells whether the time scale needs them again. */
+  private timesEnd(): { count: number; last: number | undefined } {
+    const times = this.series.times
+    return { count: times.length, last: times[times.length - 1] }
+  }
+
+  private rebuildSeries(forceTimesChange: boolean, before = this.timesEnd()): void {
     const box = isBoxChartType(this.chartType) ? this.boxFor(this.chartType) : undefined
-    this.series = buildSeriesModel(this.chartType, this.candles, this.footprintSource, box)
-    const nextTimes = this.series.times
+    // The stream reads the candles held, in place: a live bar is taken without building this again.
+    this.stream = new SeriesStream(this.chartType, this.candles, this.footprintSource, box)
+    this.seriesChanged(forceTimesChange, before)
+  }
+
+  /** After the series changed: the legend's box text, the time scale's bar times when they moved, and a repaint. */
+  private seriesChanged(forceTimesChange: boolean, before: { count: number; last: number | undefined }): void {
     const text = this.boxInUse()?.text ?? null
     if (text !== this.boxText) {
       this.boxText = text
       this.boxChanged?.()
     }
-    const changed = forceTimesChange ||
-      previousTimes.length !== nextTimes.length ||
-      previousTimes[previousTimes.length - 1] !== nextTimes[nextTimes.length - 1]
-    if (changed) this.timesChanged?.(nextTimes.slice())
+    const after = this.timesEnd()
+    if (forceTimesChange || before.count !== after.count || before.last !== after.last) this.timesChanged?.(this.series.times.slice())
     this.repaint?.()
   }
 
@@ -563,6 +629,7 @@ export class CandleLayer implements Layer {
     const intervalMs = this.barIntervalMs ?? frame.ts.intervalMs
     if (!Number.isFinite(intervalMs) || intervalMs <= 0) return
     const text = barCountdownText(barTime, intervalMs, Date.now())
+    this.keepCountdownTicking()
     // Grey like the tag above it while the live data isn't live.
     ctx.fillStyle = this.feedStale ? ensureContrast(STALE_TAG_COLOR, '#ffffff') : frame.colors.crosshairTagBg
     ctx.fillRect(frame.plotWidth + 1, top, frame.width - frame.plotWidth - 1, height)

@@ -1,5 +1,5 @@
 /** Core types shared by every part of the engine. */
-/** Light; dark (neutral greys); midnight (the original deep-purple chrome). */
+/** Light; dark (neutral greys); midnight (deep-purple chrome). */
 export type Theme = 'light' | 'dark' | 'midnight'
 
 export const THEME_OPTIONS: readonly Theme[] = ['light', 'dark', 'midnight']

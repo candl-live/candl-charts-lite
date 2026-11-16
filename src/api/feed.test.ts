@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Candle } from '../core/types'
-import { Feed, toCandles, type BarSink } from './feed'
+import { Feed, MAX_BAR_TIME, MAX_BAR_VALUE, toCandle, toCandles, type BarSink } from './feed'
 import type { DataLoader, DataLoaderGetBarsParams, BarData } from './types'
 
 function sink(): BarSink & { bars: Candle[] } {
@@ -198,5 +198,160 @@ describe('live bars', () => {
     push!(bar(2))
     expect(unsubscribeBar).toHaveBeenCalledTimes(1)
     expect(bars.bars).toHaveLength(1)
+  })
+})
+
+describe('a page of newer bars', () => {
+  /** A loader with three pages of newer bars after the first load, and the requests it got. */
+  function paged(): { loader: DataLoader; requests: string[] } {
+    const requests: string[] = []
+    const loader: DataLoader = {
+      getBars: ({ type, timestamp, callback }) => {
+        requests.push(`${type}@${timestamp === null ? 'null' : timestamp / DAY}`)
+        if (type === 'init') callback([bar(1), bar(2)], { forward: true })
+        else if (type === 'forward' && timestamp === 2 * DAY) callback([bar(3), bar(4), bar(5)], { forward: true })
+        else if (type === 'forward' && timestamp === 5 * DAY) callback([bar(6)], { forward: false })
+        else callback([])
+      },
+    }
+    return { loader, requests }
+  }
+
+  function start(feed: Feed, loader: DataLoader): void {
+    feed.setSymbol({ ticker: 'TEST' })
+    feed.setPeriod({ span: 1, type: 'day' })
+    feed.setDataLoader(loader)
+  }
+
+  it('goes in at once when the chart takes pages', async () => {
+    const bars = sink()
+    const pages: number[] = []
+    const updateBar = vi.spyOn(bars, 'updateBar')
+    const taking: BarSink = { ...bars, appendBars: (page) => { pages.push(page.length); for (const one of page) bars.updateBar(one) } }
+    const { loader } = paged()
+    const feed = new Feed(taking)
+    start(feed, loader)
+    await flush()
+    updateBar.mockClear()
+    feed.loadNewer()
+    expect(pages).toEqual([3])
+    expect(bars.bars.map((b) => b.time / DAY)).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('is asked for once: a view that reaches the end while the page goes in waits for all of it', async () => {
+    const bars = sink()
+    const { loader, requests } = paged()
+    // The chart's view moves with every bar that goes in, and asks for more each time.
+    const feed: Feed = new Feed({ ...bars, updateBar: (one) => { bars.updateBar(one); feed.loadNewer() } })
+    start(feed, loader)
+    await flush()
+    feed.loadNewer()
+    // The second page is asked for from the end of the first (day 5), never from the middle of it, and the third
+    // isn't asked for at all: the loader said there is no more.
+    expect(requests).toEqual(['init@null', 'forward@2', 'forward@5'])
+    expect(bars.bars.map((b) => b.time / DAY)).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it('does not chase when nothing asked for more while it went in', async () => {
+    const bars = sink()
+    const { loader, requests } = paged()
+    const feed = new Feed(bars)
+    start(feed, loader)
+    await flush()
+    feed.loadNewer()
+    expect(requests).toEqual(['init@null', 'forward@2'])
+  })
+})
+
+describe('a page of older bars', () => {
+  it('is asked for from the whole page, and not again once the loader says there is no more', async () => {
+    const requests: string[] = []
+    const bars = sink()
+    const loader: DataLoader = {
+      getBars: ({ type, timestamp, callback }) => {
+        requests.push(`${type}@${timestamp === null ? 'null' : timestamp / DAY}`)
+        if (type === 'init') callback([bar(9), bar(10)], true)
+        else if (timestamp === 9 * DAY) callback([bar(7), bar(8)], false)
+        else callback([])
+      },
+    }
+    const feed: Feed = new Feed({ ...bars, prependBars: (page) => { const added = bars.prependBars(page); feed.loadOlder(); return added } })
+    feed.setSymbol({ ticker: 'TEST' })
+    feed.setPeriod({ span: 1, type: 'day' })
+    feed.setDataLoader(loader)
+    await flush()
+    feed.loadOlder()
+    expect(requests).toEqual(['init@null', 'backward@9'])
+  })
+})
+
+describe('a load that fails', () => {
+  it('tells the chart which load it was, and waits before asking for that page again', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const bars = sink()
+    const failures: string[] = []
+    let clock = 0
+    let calls = 0
+    const loader: DataLoader = {
+      getBars: ({ type, callback }) => {
+        if (type === 'init') return callback([bar(5), bar(6)], true)
+        calls += 1
+        if (calls <= 2) throw new Error('offline')
+        callback([bar(3), bar(4)], true)
+      },
+    }
+    const feed = new Feed({ ...bars, loadFailed: (phase, error) => failures.push(`${phase}: ${(error as Error).message}`) }, undefined, () => clock)
+    feed.setSymbol({ ticker: 'TEST' })
+    feed.setPeriod({ span: 1, type: 'day' })
+    feed.setDataLoader(loader)
+    await flush()
+    feed.loadOlder()
+    expect(failures).toEqual(['backward: offline'])
+    // Straight away, and half a second on: not asked. After a second: asked, fails again, and now waits two.
+    feed.loadOlder()
+    clock = 500
+    feed.loadOlder()
+    expect(calls).toBe(1)
+    clock = 1_000
+    feed.loadOlder()
+    expect(calls).toBe(2)
+    clock = 2_500
+    feed.loadOlder()
+    expect(calls).toBe(2)
+    clock = 3_000
+    feed.loadOlder()
+    expect(calls).toBe(3)
+    expect(bars.bars.map((b) => b.time / DAY)).toEqual([3, 4, 5, 6])
+    // It worked: the next page isn't held back.
+    feed.loadOlder()
+    expect(calls).toBe(4)
+    warn.mockRestore()
+  })
+
+  it('on the first load reports it too', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const phases: string[] = []
+    const feed = new Feed({ ...sink(), loadFailed: (phase) => phases.push(phase) })
+    feed.setSymbol({ ticker: 'TEST' })
+    feed.setPeriod({ span: 1, type: 'day' })
+    feed.setDataLoader({ getBars: () => Promise.reject(new Error('offline')) })
+    await flush()
+    await flush()
+    expect(phases).toEqual(['init'])
+    warn.mockRestore()
+  })
+})
+
+describe('numbers no chart can show', () => {
+  it('are not bars: a price or volume past the largest written without an exponent, a time no date holds', () => {
+    const ok = { timestamp: DAY, open: 1e17, high: 1e17 + 32, low: 1e17, close: 1e17 + 16, volume: 1 }
+    expect(toCandle(ok)).not.toBeNull()
+    expect(toCandle({ ...ok, high: 1e22 })).toBeNull()
+    expect(toCandle({ ...ok, low: -1e22 })).toBeNull()
+    expect(toCandle({ ...ok, timestamp: 1e300 })).toBeNull()
+    expect(toCandle({ ...ok, timestamp: -9e15 })).toBeNull()
+    expect(toCandle({ ...ok, volume: 1e300 })?.volume).toBe(0)
+    expect(toCandle({ ...ok, open: MAX_BAR_VALUE })).not.toBeNull()
+    expect(toCandle({ ...ok, timestamp: MAX_BAR_TIME })).not.toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-//@version   3
+//@version   4
 //@name      Percentage Volume Oscillator
 //@short     PVO
 //@placement pane
@@ -9,7 +9,7 @@
 //   pvo    = 100 · (MA(volume, fast) − MA(volume, slow)) / MA(volume, slow)
 //   signal = MA(pvo, signal length), histogram = pvo − signal
 // Each MA is an EMA or an SMA (the oscillator and signal types are separate
-// inputs). The histogram has the original's four colours: dark when it grew
+// inputs). The histogram has four colours: dark when it grew
 // on the bar, light when it shrank, green above zero and red below.
 const shortLength = input.int('short', 'Fast length', 12, { min: 1, max: 5000 })
 const longLength = input.int('long', 'Slow length', 26, { min: 1, max: 5000 })

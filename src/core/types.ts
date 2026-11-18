@@ -10,10 +10,6 @@ export const THEME_LABELS: Record<Theme, string> = {
   midnight: 'Midnight',
 }
 
-export function isTheme(value: unknown): value is Theme {
-  return value === 'light' || value === 'dark' || value === 'midnight'
-}
-
 /** Dark and midnight are both dark: light text, dark color scheme. */
 export function isDarkTheme(theme: Theme): boolean {
   return theme !== 'light'

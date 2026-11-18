@@ -3,7 +3,7 @@ import { localeVersion, numberFormat, words, type ChartWords } from '../core/loc
 import type { Candle } from '../core/types'
 import type { IndicatorLayer } from '../indicators/indicator-layer'
 import type { ChartSurface } from '../surface/chart-surface'
-import { escapeHtml, iconMarkup, isIcon } from './html'
+import { ensureStyleElement, escapeHtml, iconMarkup, isIcon } from './html'
 
 /** The main chart's buttons, shown over the bottom middle of the plot. */
 export type MainButton = 'zoomOut' | 'zoomIn' | 'scrollLeft' | 'scrollRight' | 'reset'
@@ -128,13 +128,7 @@ const STYLE = `
 @media (prefers-reduced-motion: reduce) { .candl-nav, .candl-pane-buttons { transition: none; } }
 `
 
-function ensureStyle(): void {
-  if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return
-  const style = document.createElement('style')
-  style.id = STYLE_ID
-  style.textContent = STYLE
-  document.head.appendChild(style)
-}
+const ensureStyle = (): void => ensureStyleElement(STYLE_ID, STYLE)
 
 interface Resolved<Button extends string, Context> {
   show: ControlsShow

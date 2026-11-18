@@ -30,6 +30,7 @@ import {
 import { drawSegment, LINE_HIT_RADIUS, nearestCandleIndex, pointSegmentDistance } from './shared'
 import { candlesKey, DrawingCache } from './smart-shared'
 import type { DrawingToolModule, LineRow, SettingsOption } from './types'
+import { lowerBound } from './smart-math'
 
 const FILL_ALPHA = 0.07
 /** The bands sit this many standard deviations either side of the fit (the
@@ -75,18 +76,6 @@ export function sourcePrice(candle: Candle, source: RegressionSource): number {
     case 'ohlc4': return (candle.open + candle.high + candle.low + candle.close) / 4
     default: return candle.close
   }
-}
-
-/** Index of the first candle at or after `time`. */
-function lowerBound(candles: readonly Candle[], time: number): number {
-  let low = 0
-  let high = candles.length
-  while (low < high) {
-    const middle = (low + high) >> 1
-    if (candles[middle].time < time) low = middle + 1
-    else high = middle
-  }
-  return low
 }
 
 /**

@@ -1,12 +1,12 @@
 import { ensureContrast, fillTextWithHalo } from '../../chart/contrast'
 import { formatCompact, formatFullTime, formatIndexed, formatPercentChange, formatPrice } from '../../chart/scales'
+import { roundedRect, slotAt } from '../canvas-shapes'
 import { textWidth } from '../text-width'
 import { LEGEND_FONT, dashPattern, scaleFont, tagHeight } from '../../chart/themes'
 import { words } from '../../core/locale'
 import type { Candle } from '../../core/types'
 import type { Layer, SurfaceFrame } from '../types'
 
-const DAY_MS = 86_400_000
 /** The legend's middle, below the price chart's top, and its left edge. */
 const LEGEND_TOP = 18
 const LEGEND_LEFT = 8
@@ -90,32 +90,6 @@ export interface CrosshairLayerOptions {
   stickX?: (centerX: number) => number
   /** The bar under the crosshair changed (null: none): indicators read it too. */
   onHoverIndexChange?: (index: number | null) => void
-}
-
-function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number): void {
-  const r = Math.min(radius, width / 2, height / 2)
-  ctx.beginPath()
-  ctx.moveTo(x + r, y)
-  ctx.arcTo(x + width, y, x + width, y + height, r)
-  ctx.arcTo(x + width, y + height, x, y + height, r)
-  ctx.arcTo(x, y + height, x, y, r)
-  ctx.arcTo(x, y, x + width, y, r)
-  ctx.closePath()
-}
-
-/** The bar slot under x: its open time and centre (past the ends too). */
-function slotAt(frame: SurfaceFrame, x: number): { time: number; x: number } {
-  const ts = frame.ts
-  const index = Math.round(ts.xToIndex(x) - 0.5)
-  const last = ts.count - 1
-  let time = ts.indexToTime(index)
-  if (ts.count > 0 && (index < 0 || index > last)) {
-    const edge = new Date(ts.indexToTime(index < 0 ? 0 : last))
-    const monthly = ts.intervalMs >= 27 * DAY_MS && edge.getUTCDate() === 1
-      && edge.getUTCHours() === 0 && edge.getUTCMinutes() === 0
-    if (monthly) time = Date.UTC(edge.getUTCFullYear(), edge.getUTCMonth() + (index < 0 ? index : index - last), 1)
-  }
-  return { time, x: ts.centerX(index) }
 }
 
 /** "+0.40 (+0.09%)", "−12.50 (−1.20%)". */

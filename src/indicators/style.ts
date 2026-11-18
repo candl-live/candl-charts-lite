@@ -142,12 +142,6 @@ function withPlotType(output: IndicatorOutput, type: PlotType): IndicatorOutput 
   }
 }
 
-/** Whether a plot drawn as `type` is a line, with a width and a dash. */
-export function plotTypeHasLine(type: PlotType | null): boolean {
-  return type === 'line' || type === 'line-breaks' || type === 'stepline' || type === 'stepline-breaks'
-    || type === 'stepline-diamonds' || type === 'area' || type === 'area-breaks' || type === 'cross'
-}
-
 // ----- applying -------------------------------------------------------------------------
 
 /** `parts` as `styles` have them drawn: what's hidden left out, the rest restyled. */
@@ -270,7 +264,6 @@ export function plotName(name: string): string {
     return part
   }).join('-')).join(' ')
 }
-
 
 /** A plot's name as the Style tab shows it: the indicator's own short name for
  *  its main plot ("rsi" → "RSI"), else as the Layers panel and the data window
@@ -413,9 +406,4 @@ export function displayFrom(source: Record<string, unknown>): IndicatorDisplay {
   if (source.legendInputs === false) display.legendInputs = false
   if (isResolutionVisibility(source.resolutionVisibility)) display.resolutionVisibility = source.resolutionVisibility
   return display
-}
-
-/** Whether a copy looks exactly as its script draws it. */
-export function isPlainDisplay(display: IndicatorDisplay): boolean {
-  return Object.keys(displayFrom(display as Record<string, unknown>)).length === 0
 }

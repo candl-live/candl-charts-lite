@@ -1,11 +1,10 @@
-import { readableTextOn } from '../../chart/contrast'
 import type { HorizontalLineDrawing } from '../types'
 import { drawLineText } from './drawing-text'
-import { LABEL_FONT } from './line-shared'
 import { priceText } from './line-stats'
 import { textTabRows } from './settings-kit'
-import { drawSegment, LINE_HIT_RADIUS, roundedRect } from './shared'
+import { drawSegment, LINE_HIT_RADIUS } from './shared'
 import type { DrawingToolModule } from './types'
+import { drawEdgePriceTag } from './line-settings'
 
 export const horizontalLineTool: DrawingToolModule<HorizontalLineDrawing> = {
   kind: 'horizontal-line',
@@ -29,7 +28,7 @@ export const horizontalLineTool: DrawingToolModule<HorizontalLineDrawing> = {
     const y = frame.priceToY(drawing.price)
     drawSegment(ctx, 0, y, frame.plotWidth, y)
     drawLineText(ctx, 0, y, frame.plotWidth, y, drawing)
-    if (drawing.priceLabel === true) drawEdgeTag(ctx, priceText(drawing.price, context.precision), frame.plotWidth, y, drawing.lineColor)
+    if (drawing.priceLabel === true) drawEdgePriceTag(ctx, priceText(drawing.price, context.precision), frame.plotWidth, y, drawing.lineColor)
   },
 
   handles(drawing, frame) {
@@ -61,21 +60,3 @@ export const horizontalLineTool: DrawingToolModule<HorizontalLineDrawing> = {
   },
 }
 
-/** The price in a tag on the line, flush with the plot's right edge (the
- *  plot is clipped, so the axis itself is out of reach). */
-function drawEdgeTag(ctx: CanvasRenderingContext2D, text: string, right: number, y: number, color: string): void {
-  ctx.save()
-  ctx.globalAlpha = 1
-  ctx.setLineDash([])
-  ctx.font = LABEL_FONT
-  const width = ctx.measureText(text).width + 10
-  const height = 17
-  roundedRect(ctx, right - width - 2, y - height / 2, width, height, 3)
-  ctx.fillStyle = color
-  ctx.fill()
-  ctx.fillStyle = readableTextOn(color)
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(text, right - width / 2 - 2, y + 0.5)
-  ctx.restore()
-}

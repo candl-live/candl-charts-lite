@@ -99,10 +99,6 @@ export function isFibonacciDrawing(drawing: Drawing): drawing is FibonacciDrawin
   return drawing.kind === 'fibonacci-retracement' || drawing.kind === 'fibonacci-extension'
 }
 
-export function isPositionDrawing(drawing: Drawing): drawing is PositionDrawing {
-  return drawing.kind === 'long-position' || drawing.kind === 'short-position'
-}
-
 export function isElliottWaveDrawing(drawing: Drawing): drawing is ElliottWaveDrawing {
   return drawing.kind === 'elliott-impulse'
     || drawing.kind === 'elliott-corrective'

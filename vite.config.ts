@@ -10,7 +10,7 @@ export default defineConfig({
   define: { __CANDL_CHARTS_VERSION__: JSON.stringify(version) },
   build: {
     lib: { entry: 'src/index.ts', name: 'CandlCharts', fileName: 'candl-charts', formats: ['es'] },
-    sourcemap: true,
+    sourcemap: 'hidden',
     rollupOptions: { output: { chunkFileNames: 'chunks/[name]-[hash].js' } },
   },
   worker: { format: 'es' },

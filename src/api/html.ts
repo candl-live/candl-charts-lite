@@ -1,4 +1,13 @@
 /** Text as it can go inside markup or an attribute. */
+/** Put a <style> with `id` in the page's head once, however many charts ask for it. */
+export function ensureStyleElement(id: string, css: string): void {
+  if (typeof document === 'undefined' || document.getElementById(id)) return
+  const style = document.createElement('style')
+  style.id = id
+  style.textContent = css
+  document.head.appendChild(style)
+}
+
 export function escapeHtml(text: string): string {
   return String(text).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 }

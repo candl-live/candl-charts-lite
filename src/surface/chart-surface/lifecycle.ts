@@ -1,5 +1,4 @@
 // Mounting, resizing and destroying the surface.
-import { reject } from '../../core/validate'
 import { TimeScale } from '../../chart/scales'
 import { forgetTextWidths } from '../text-width'
 import { forgetAxisTextWidth } from './axes'
@@ -7,7 +6,7 @@ import type { ChartSurface } from './index'
 
 export function mount(surface: ChartSurface, container: HTMLElement): void {
   if (surface.destroyed) {
-    reject('mount ignored — this chart was destroyed; create a new instance')
+    console.warn('[candl-charts] mount ignored: this chart was destroyed; create a new one')
     return
   }
   // Stage a remount so a DOM/observer failure cannot detach a previously

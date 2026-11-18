@@ -21,10 +21,6 @@ export const RANGES: ReadonlyArray<{ id: RangeId; interval: string; title: strin
   { id: 'All', interval: '1M', title: 'All data in 1 month intervals' },
 ]
 
-export function isRangeId(value: unknown): value is RangeId {
-  return RANGES.some((range) => range.id === value)
-}
-
 /** The interval a range button switches to. */
 export function rangeInterval(id: RangeId): string {
   return RANGES.find((range) => range.id === id)!.interval

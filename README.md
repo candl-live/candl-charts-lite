@@ -149,7 +149,7 @@ Copy only `dist/candl-charts.umd.js`. It is one file with everything in it (abou
 - **Serve the page from a web server.** Opening the HTML file straight from disk (`file://`) doesn't work for modules.
 - **Give the chart's element a height.** The chart fills its element and follows its size.
 - **Content Security Policy:** if your site sets one, the chart needs three things from it, listed under [Content Security Policy](#content-security-policy) below.
-- **The `.map` files** in `dist/` are for debugging; you don't need to copy them. `dist/types/` and `dist/types-cjs/` are only for TypeScript projects.
+- **Source maps** (`.map` files) are made by `npm run build` for debugging the package itself; they aren't in the installed package, and the built files don't point to them. `dist/types/` and `dist/types-cjs/` are only for TypeScript projects.
 - **Updating:** replace the whole folder with a fresh build. The chunk file names change with each build, so don't mix files from two builds.
 
 Everything the chart can be told is in [Configuration](docs/configuration.md).

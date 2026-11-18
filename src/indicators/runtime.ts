@@ -1,6 +1,6 @@
-import { isIntervalVisibility, isIntervalVisible, type IntervalVisibility } from '../chart/interval-visibility'
+import { isIntervalVisible, type IntervalVisibility } from '../chart/interval-visibility'
 import { isResolutionVisible, type ResolutionVisibility } from '../chart/resolution-visibility'
-import { displayFrom, type IndicatorDisplay } from './style'
+import { type IndicatorDisplay } from './style'
 import type { IndicatorAlertCondition, IndicatorDef, IndicatorLevel, IndicatorLevelFill, IndicatorOutput, IndicatorParam, IndicatorPlacement, IndicatorShapes, IndicatorStrategy, PlotStyleOverride } from './types'
 
 export interface IndicatorInstance {
@@ -57,20 +57,6 @@ export function isOnInterval(instance: IndicatorInstance, intervalMs: number): b
 }
 
 export type InstanceExtras = Pick<IndicatorInstance, 'placement' | 'paneSide' | 'intervalVisibility' | 'visibilityIntervalMs'> & IndicatorDisplay
-
-/** The optional per-instance fields (placement, interval visibility, style)
- *  read back from storage or a template, kept only when valid. */
-export function instanceExtras(source: Record<string, unknown>): InstanceExtras {
-  const extras: InstanceExtras = { ...displayFrom(source) }
-  if (source.placement === 'overlay' || source.placement === 'pane') extras.placement = source.placement
-  if (source.paneSide === 'above') extras.paneSide = 'above'
-  if (isIntervalVisibility(source.intervalVisibility) && source.intervalVisibility !== 'all'
-    && typeof source.visibilityIntervalMs === 'number' && Number.isFinite(source.visibilityIntervalMs)) {
-    extras.intervalVisibility = source.intervalVisibility
-    extras.visibilityIntervalMs = source.visibilityIntervalMs
-  }
-  return extras
-}
 
 export interface ComputedIndicator {
   instance: IndicatorInstance

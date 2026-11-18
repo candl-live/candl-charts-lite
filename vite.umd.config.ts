@@ -8,7 +8,7 @@ export default defineConfig({
   define: { __CANDL_CHARTS_VERSION__: JSON.stringify(version) },
   build: {
     lib: { entry: 'src/index.ts', name: 'CandlCharts', fileName: 'candl-charts', formats: ['umd'] },
-    sourcemap: true,
+    sourcemap: 'hidden',
     emptyOutDir: false,
     rollupOptions: { output: { inlineDynamicImports: true } },
   },

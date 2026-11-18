@@ -229,11 +229,6 @@ export function getIndicator(id: string): IndicatorDef | undefined {
   return definedIndicator(id) ?? registry.get(id)
 }
 
-/** Every built-in as it currently runs for this user, in menu order. */
-export function listIndicators(): IndicatorDef[] {
-  return registry.list()
-}
-
 /** Fires when any definition may have changed: an edit saved or reverted, or a declare pass finished. */
 export function onIndicatorDefinitionsChange(listener: () => void): () => void {
   const off = registry.onChange(listener)

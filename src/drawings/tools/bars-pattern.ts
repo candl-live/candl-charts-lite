@@ -5,6 +5,7 @@ import { dropInvalidFields, isBoolean, oneOf } from './optional-fields'
 import { drawTag } from './patterns-shared'
 import { candlesBox, drawGhostCandles, GHOST_OPACITY, inBox, moveAB, screenBox } from './projection-shared'
 import { drawSegment, isPoint, LINE_HIT_RADIUS } from './shared'
+import { lowerBound } from './smart-math'
 import type { DrawingToolModule, SettingsOption } from './types'
 
 /** How the copy draws: the default's candles (its default), or one of the usual modes. */
@@ -76,18 +77,6 @@ function drawBarsMode(ctx: CanvasRenderingContext2D, frame: SurfaceFrame, ghosts
   ctx.restore()
 }
 
-/** First candle opening at or after `time`. */
-function firstAtOrAfter(candles: readonly Candle[], time: number): number {
-  let low = 0
-  let high = candles.length
-  while (low < high) {
-    const middle = (low + high) >> 1
-    if (candles[middle].time < time) low = middle + 1
-    else high = middle
-  }
-  return low
-}
-
 /**
  * The candles between a and b, copied to start one bar after the last
  * candle, shifted in price so the copy's first open sits on the last close.
@@ -96,7 +85,7 @@ export function barsPatternGhosts(drawing: BarsPatternDrawing, candles: readonly
   if (candles.length === 0 || !(intervalMs > 0)) return []
   const from = Math.min(drawing.a.time, drawing.b.time)
   const to = Math.max(drawing.a.time, drawing.b.time)
-  const source = candles.slice(firstAtOrAfter(candles, from), firstAtOrAfter(candles, to + 1))
+  const source = candles.slice(lowerBound(candles, from), lowerBound(candles, to + 1))
   if (source.length === 0) return []
   const last = candles[candles.length - 1]
   const bars = transformBars(source, drawing.mirrored === true, drawing.flipped === true)

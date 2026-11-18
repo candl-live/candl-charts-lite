@@ -381,7 +381,6 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = Object.freeze({
   sessionLineStyle: 'dotted',
 })
 
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -514,10 +513,6 @@ export function sanitizeWatermark(raw: Record<string, unknown>): WatermarkSettin
     watermarkColor: isColor(raw.watermarkColor) ? raw.watermarkColor.trim() : null,
     watermarkOpacity: typeof raw.watermarkOpacity === 'number' && Number.isFinite(raw.watermarkOpacity) ? Math.max(0.02, Math.min(1, raw.watermarkOpacity)) : d.watermarkOpacity,
   }
-}
-
-export function sanitizeBaselineLevel(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : DEFAULT_CHART_SETTINGS.baselineLevel
 }
 
 /** The chart's colours: the theme's, with the user's settings over them. */

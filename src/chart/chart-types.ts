@@ -45,11 +45,3 @@ export const CHART_TYPE_GROUPS = [
 
 export type ChartType = typeof CHART_TYPE_GROUPS[number]['options'][number][0]
 
-const CHART_TYPES = new Set<string>(
-  CHART_TYPE_GROUPS.flatMap((group) => group.options.map(([id]) => id)),
-)
-
-export function isChartType(value: string | undefined): value is ChartType {
-  return value !== undefined && CHART_TYPES.has(value)
-}
-

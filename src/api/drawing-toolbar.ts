@@ -5,7 +5,7 @@ import type { DrawingKind, DrawingTool } from '../drawings/types'
 
 /** The sidebar's width (px): the chart draws to its right. */
 import { TOOLBAR_WIDTH } from './toolbar-width'
-import { escapeHtml } from './html'
+import { ensureStyleElement, escapeHtml } from './html'
 export { TOOLBAR_WIDTH }
 
 /** What the sidebar works on. */
@@ -47,13 +47,7 @@ const STYLE = `
 .candl-tool-menu svg { width: 22px; height: 22px; flex: none; }
 `
 
-function ensureStyle(): void {
-  if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return
-  const style = document.createElement('style')
-  style.id = STYLE_ID
-  style.textContent = STYLE
-  document.head.appendChild(style)
-}
+const ensureStyle = (): void => ensureStyleElement(STYLE_ID, STYLE)
 
 const POINTER_LABELS: Record<string, string> = { crosshair: 'Cross', arrow: 'Arrow', measure: 'Measure' }
 

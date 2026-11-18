@@ -89,9 +89,9 @@ npm run build
 
 ### As a module (recommended)
 
-Copy everything in `dist/browser/`: `candl-charts.js` and its `chunks/` folder. This is the build made for serving as it is: minified, without source maps. Keep `chunks/` next to `candl-charts.js`; the chart fetches from it. The page first downloads about 80 kB gzipped, and fetches the drawing tools and built-in indicators only when a chart uses them.
+Copy everything in `dist/browser/`: `candl-charts.js` and its `chunks/` folder. This is the build made for serving as it is: minified, without source maps. Keep `chunks/` next to `candl-charts.js`; the chart fetches from it. The page first downloads about 83 kB gzipped, and fetches the drawing tools and built-in indicators only when a chart uses them.
 
-(`dist/candl-charts.js` and `dist/chunks/` are the same code left readable, for a bundler to minify: about 104 kB gzipped if served as they are.)
+(`dist/candl-charts.js` and `dist/chunks/` are the same code left readable, for a bundler to minify: about 108 kB gzipped if served as they are.)
 
 ```
 your-site/
@@ -181,7 +181,7 @@ Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; styl
 | [Indicators](docs/indicators.md) | Adding, hiding and removing indicators; indicators from your own function |
 | [Built-in indicators](docs/built-in-indicators.md) | All 112, by category, with their names and inputs |
 | [Drawing tools](docs/drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
-| [What a page downloads](docs/loading.md) | The core (about 80 kB gzipped), what is fetched on first use, and `chart.ready()` |
+| [What a page downloads](docs/loading.md) | The core (about 83 kB gzipped), what is fetched on first use, and `chart.ready()` |
 | [API reference](docs/api.md) | Every export, method and event, with what it returns |
 | [Developing the package](docs/development.md) | Building, the tests, and the measurements |
 

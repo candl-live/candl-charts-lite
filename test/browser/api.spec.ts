@@ -255,6 +255,55 @@ test.describe('the view and the pointer', () => {
     expect(result.refused).toBe('TypeError')
   })
 
+  test('a pointer move over a still chart repaints only the overlay, and a drawing under the pointer still lights up', async ({ page }) => {
+    await openHarness(page)
+    const json = drawingsJson(1, 0, 500, 200)
+    await page.evaluate(async (json) => {
+      const chart = window.makeChart('chart', { count: 500, options: { drawings: {} } })
+      await window.barsLoaded
+      await chart.ready()
+      chart.importDrawings(json)
+      chart.setVisibleRange({ from: window.loaded[300].timestamp, to: window.loaded[499].timestamp })
+      await window.settled()
+      await window.drawn(2)
+    }, json)
+    const frame = (): Promise<unknown> => page.evaluate(() => {
+      const surface = (window.chart as unknown as { surface: { lastFrame: object | null } }).surface
+      const seen = (window as unknown as { paintSeen?: WeakMap<object, number>; next?: number })
+      seen.paintSeen ??= new WeakMap()
+      if (!surface.lastFrame) return null
+      if (!seen.paintSeen.has(surface.lastFrame)) seen.paintSeen.set(surface.lastFrame, (seen.next = (seen.next ?? 0) + 1))
+      return seen.paintSeen.get(surface.lastFrame)
+    })
+    const box = (await page.locator('#chart canvas').first().boundingBox())!
+    // Far below the line, where nothing lights up.
+    await page.mouse.move(box.x + 60, box.y + box.height - 60)
+    await page.evaluate(() => window.drawn(2))
+    const before = await frame()
+    for (let i = 0; i < 10; i += 1) await page.mouse.move(box.x + 60 + i * 8, box.y + box.height - 60)
+    await page.evaluate(() => window.drawn(2))
+    expect(await frame()).toBe(before)
+    const overlayDrawn = await page.evaluate(() => {
+      const overlay = document.querySelector('#chart canvas.candl-overlay') as HTMLCanvasElement
+      const pixels = overlay.getContext('2d')!.getImageData(0, 0, overlay.width, overlay.height).data
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) return true
+      return false
+    })
+    expect(overlayDrawn).toBe(true)
+    // Onto the trend line: the drawings ask for a whole paint, to light it up.
+    const onLine = await page.evaluate(() => {
+      const chart = window.chart as unknown as { surface: { lastFrame: { timeToX(t: number): number; priceToY(p: number): number } } }
+      const drawing = JSON.parse(window.chart.exportDrawings())[0] as { a: { time: number; price: number }; b: { time: number; price: number } }
+      const frame = chart.surface.lastFrame
+      const t = (drawing.a.time + drawing.b.time) / 2
+      const p = (drawing.a.price + drawing.b.price) / 2
+      return { x: frame.timeToX(t), y: frame.priceToY(p) }
+    })
+    await page.mouse.move(box.x + onLine.x, box.y + onLine.y)
+    await page.evaluate(() => window.drawn(2))
+    expect(await frame()).not.toBe(before)
+  })
+
   test('crosshairMove and click say where the pointer is, and stop when unsubscribed', async ({ page }) => {
     await openHarness(page)
     await page.evaluate(async () => {

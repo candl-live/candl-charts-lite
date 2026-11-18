@@ -332,12 +332,12 @@ export class CrosshairLayer implements Layer {
       if (row.label) {
         ctx.fillStyle = frame.colors.text
         fillTextWithHalo(ctx, row.label, x, y, frame.colors.bg)
-        x += textWidth(ctx, `${row.label}  `)
+        x += textWidth(ctx, `${row.label}  `, LEGEND_FONT)
       }
       if (values) {
         ctx.fillStyle = row.failed ? frame.colors.down : row.color
         fillTextWithHalo(ctx, values, x, y, frame.colors.bg)
-        x += textWidth(ctx, values)
+        x += textWidth(ctx, values, LEGEND_FONT)
       }
       boxes.push({ id: row.id, y: Math.round(y), right: x, hidden: row.hidden })
     }
@@ -376,18 +376,18 @@ export class CrosshairLayer implements Layer {
     ctx.textBaseline = 'middle'
     const y = frame.plotTop + LEGEND_TOP
     let x = LEGEND_LEFT
-    const titleWidth = title ? textWidth(ctx, `${title}   `) : 0
+    const titleWidth = title ? textWidth(ctx, `${title}   `, LEGEND_FONT) : 0
     // On a narrow chart the values make way: Vol first, then O, H and L; the close stays.
     const room = frame.plotWidth - x - titleWidth - 8
     for (const key of ['Vol', 'O', 'H', 'L', 'change']) {
-      if (parts.length <= 1 || textWidth(ctx, line()) <= room) break
+      if (parts.length <= 1 || textWidth(ctx, line(), LEGEND_FONT) <= room) break
       const at = parts.findIndex((part) => part.key === key)
       if (at >= 0) parts.splice(at, 1)
     }
     if (settings.legendBackground) {
       ctx.globalAlpha = settings.legendBackgroundOpacity
       ctx.fillStyle = frame.colors.bg
-      roundedRect(ctx, x - 4, y - 10, titleWidth + textWidth(ctx, line()) + 8, 20, 4)
+      roundedRect(ctx, x - 4, y - 10, titleWidth + textWidth(ctx, line(), LEGEND_FONT) + 8, 20, 4)
       ctx.fill()
       ctx.globalAlpha = 1
     }
@@ -402,14 +402,14 @@ export class CrosshairLayer implements Layer {
       if (part.label) {
         ctx.fillStyle = labelColor
         fillTextWithHalo(ctx, `${part.label} `, x, y, frame.colors.bg)
-        x += textWidth(ctx, `${part.label} `)
+        x += textWidth(ctx, `${part.label} `, LEGEND_FONT)
         ctx.fillStyle = part.color
         fillTextWithHalo(ctx, part.text, x, y, frame.colors.bg)
-        x += textWidth(ctx, `${part.text}   `)
+        x += textWidth(ctx, `${part.text}   `, LEGEND_FONT)
       } else {
         ctx.fillStyle = part.color
         fillTextWithHalo(ctx, piece(part), x, y, frame.colors.bg)
-        x += textWidth(ctx, `${piece(part)}   `)
+        x += textWidth(ctx, `${piece(part)}   `, LEGEND_FONT)
       }
     }
     ctx.restore()

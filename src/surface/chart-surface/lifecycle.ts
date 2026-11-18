@@ -18,6 +18,8 @@ export function mount(surface: ChartSurface, container: HTMLElement): void {
   let nextObserver: ResizeObserver | null = null
   try {
     container.appendChild(surface.canvas)
+    // After the chart's canvas, so it is the first canvas in the container still.
+    container.appendChild(surface.overlay.canvas)
     nextObserver = new ResizeObserver(() => surface.resize())
     nextObserver.observe(container)
     surface.input.attach()
@@ -57,6 +59,7 @@ export function destroy(surface: ChartSurface): void {
   surface.scaleModeListeners.clear()
   surface.userViewListeners.clear()
   surface.canvas.remove()
+  surface.overlay.destroy()
   surface.container = null
   surface.canvas.width = 0
   surface.canvas.height = 0
@@ -157,6 +160,7 @@ export function resize(surface: ChartSurface): void {
   surface.height = height
   if (surface.canvas.width !== pixelWidth) surface.canvas.width = pixelWidth
   if (surface.canvas.height !== pixelHeight) surface.canvas.height = pixelHeight
+  surface.overlay.size(pixelWidth, pixelHeight)
   // A narrower chart may draw fewer bars (zoom.ts).
   surface.ts.plotWidth = Math.max(0, surface.width - surface.axisWidth)
   if (surface.restingFitPending && surface.width > 0 && surface.ts.count > 0) {

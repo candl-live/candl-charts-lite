@@ -5,6 +5,7 @@ import { resolvedColors, type ChartColors } from '../../chart/themes'
 import { PriceScale, computeTimeTicks, indexedTicks, percentTicks, type TimeStyle } from '../../chart/scales'
 import type { Layer, SurfaceFrame } from '../types'
 import { axisTagsMoved } from './axes'
+import { paintOverlay } from './overlay'
 import type { ChartSurface } from './index'
 
 export function paint(surface: ChartSurface): void {
@@ -89,13 +90,16 @@ export function paint(surface: ChartSurface): void {
   // layers, low -> high z
   const frame = surface.makeFrame(plotWidth, plotTop, plotHeight, contentHeight, scale, colors, percentBaseline, time)
   surface.lastFrame = frame
-  renderLayers(ctx, surface.layers.map((entry) => entry.layer), frame, surface.width, surface.height, surface.dpr)
+  const lists = surface.layerLists()
+  renderLayers(ctx, lists.base, frame, surface.width, surface.height, surface.dpr)
 
   // The scale's buttons, over the layers: they stay at the axis's foot and
   // cover a price tag passing under them rather than jumping out of its way.
   surface.drawPriceLogControl(ctx, colors)
 
   ctx.restore()
+  // The crosshair and the legend, on their own canvas over this one, on the same frame.
+  paintOverlay(surface, lists.over)
   // The labels on the price axis were drawn for the tags of the paint before: once more if they moved.
   if (hasBars && axisTagsMoved(surface)) surface.invalidate()
 }

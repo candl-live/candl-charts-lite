@@ -30,6 +30,7 @@ import { buildPriceScale, emitScaleMode, savedPriceScale, restorePriceScale, set
 import { scaleControlRects, setScaleButtons, priceLogControlHit, activatePendingScaleControl, setPriceLogControlHover, scaleButtonsShown, drawPriceLogControl } from './scale-controls'
 import { updateAxisWidth, drawSessionBreaks, drawAxisLabels } from './axes'
 import { paint, makeFrame } from './paint'
+import { Overlay, composite, paintOverlay } from './overlay'
 import { mount, destroy, resize } from './lifecycle'
 
 export type { SavedPriceScale } from '../../chart/price-scale-state'
@@ -59,6 +60,17 @@ export type ScaleControlId = 'log' | 'percent' | 'auto'
 interface LayerEntry {
   layer: Layer
   z: number
+  overlay: boolean
+}
+
+/** A surface's layers, in the orders its paints and pointer moves walk them. */
+interface LayerLists {
+  lowest: readonly Layer[]
+  topmost: readonly Layer[]
+  /** On the chart's canvas, lowest first. */
+  base: readonly Layer[]
+  /** On the overlay, lowest first. */
+  over: readonly Layer[]
 }
 
 /** The bar-index window currently on screen (see {@link ChartSurface.visibleRange}). */
@@ -163,6 +175,8 @@ export class ChartSurface {
   /** The last frame handed to layers — exposed for coordinate-transform tests. */
   /** @internal */ lastFrame: SurfaceFrame | null = null
   /** @internal */ input: SurfaceInputController
+  /** The canvas over the chart that the crosshair and the legend draw on. */
+  /** @internal */ readonly overlay = new Overlay()
 
   constructor(opts: ChartSurfaceOptions = {}) {
     this.theme = opts.theme ?? 'dark'
@@ -233,6 +247,7 @@ export class ChartSurface {
         this.emitUserView()
       },
       invalidate: () => this.invalidate(),
+      invalidateOverlay: () => this.invalidateOverlay(),
     })
   }
 
@@ -278,19 +293,28 @@ export class ChartSurface {
 
   // ----- layers ------------------------------------------------------------
 
-  private layerListCache: { from: LayerEntry[]; lowest: readonly Layer[]; topmost: readonly Layer[] } | null = null
+  private layerListCache: LayerLists & { from: LayerEntry[] } | null = null
 
-  /** The layers from the lowest up and from the topmost down: the lists every pointer move walks, made once per change. */
-  private layerLists(): { lowest: readonly Layer[]; topmost: readonly Layer[] } {
+  /**
+   * The layers from the lowest up and from the topmost down (the lists every pointer move walks), and those
+   * on the chart's canvas and on the overlay (the lists each paint draws): made once per change.
+   */
+  /** @internal */ layerLists(): LayerLists {
     const cached = this.layerListCache
     if (cached && cached.from === this.layers) return cached
     const lowest = this.layers.map((entry) => entry.layer)
-    this.layerListCache = { from: this.layers, lowest, topmost: [...lowest].reverse() }
+    this.layerListCache = {
+      from: this.layers,
+      lowest,
+      topmost: [...lowest].reverse(),
+      base: this.layers.filter((entry) => !entry.overlay).map((entry) => entry.layer),
+      over: this.layers.filter((entry) => entry.overlay).map((entry) => entry.layer),
+    }
     return this.layerListCache
   }
 
   registerLayer(layer: Layer, opts: RegisterOptions): () => void {
-    const entry: LayerEntry = { layer, z: opts.z }
+    const entry: LayerEntry = { layer, z: opts.z, overlay: opts.overlay === true }
     this.layers.push(entry)
     this.layers.sort((a, b) => a.z - b.z)
     this.layerListCache = null
@@ -493,6 +517,28 @@ export class ChartSurface {
       for (const listener of this.viewListeners) listener(range)
     }
     this.invalidate()
+  }
+
+  /**
+   * Repaint only the overlay (the crosshair and the legend), on the frame of the last full paint. A full paint
+   * waiting draws the overlay too, so this asks for nothing then.
+   */
+  invalidateOverlay(): void {
+    if (this.dirty || this.destroyed) return
+    if (!this.onScreen) {
+      this.missedPaint = true
+      return
+    }
+    this.overlay.request(() => {
+      if (this.dirty || this.destroyed) return
+      this.paintTimes.push(performance.now())
+      paintOverlay(this, this.layerLists().over)
+    })
+  }
+
+  /** @internal The chart and its overlay as one canvas, for a picture of it. */
+  pictureCanvas(): HTMLCanvasElement {
+    return composite(this)
   }
 
   invalidate(): void {

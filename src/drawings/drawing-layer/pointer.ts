@@ -19,8 +19,15 @@ export function cancelDraft(layer: DrawingLayer): void {
 }
 
 export function hover(layer: DrawingLayer, x: number, y: number): string | null {
+  const lit = layer.hoveredId
   const cursor = layer.hoverAt(x, y)
   layer.reportCrosshair()
+  // The chart repaints only its overlay on a pointer move: the drawings ask for a whole paint when what they
+  // show under the pointer changed (a drawing lit up or not), or while their own crosshair follows it (a tool armed).
+  // A drawing being placed and a measure ask for theirs in hoverAt.
+  const ownCrosshair = layer.showsCrosshair() && !layer.crosshairSuppressed && layer.hoverPos !== null
+  if (layer.hoveredId !== lit || ownCrosshair || cursor !== layer.lastHoverCursor) layer.repaint?.()
+  layer.lastHoverCursor = cursor
   return cursor
 }
 

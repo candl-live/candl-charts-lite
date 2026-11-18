@@ -600,8 +600,7 @@ export class Chart {
     if (this.disposed) return ''
     // Drawn now: a chart off screen isn't painted, and a change made a moment ago waits for the next frame.
     this.surface.paintForPicture()
-    const canvas = this.host.querySelector('canvas')
-    return canvas ? canvas.toDataURL(options.type ?? 'image/png', options.quality) : ''
+    return this.surface.pictureCanvas().toDataURL(options.type ?? 'image/png', options.quality)
   }
 
   /** Take an indicator off the chart, by the id createIndicator returned. */

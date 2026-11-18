@@ -97,6 +97,8 @@ export class DrawingLayer implements Layer {
   magnetBypass = false
   /** @internal */
   hoverPos: { x: number; y: number } | null = null
+  /** The cursor the last hover gave: a change of it may light something up. */
+  /** @internal */ lastHoverCursor: string | null = null
   /** @internal */
   /** The drawing under the pointer, found once as the pointer moves (see hoverAt). */
   hoveredId: string | null = null

@@ -137,4 +137,6 @@ export interface Layer {
 export interface RegisterOptions {
   /** Paint + input priority. Higher = on top / first refusal. */
   z: number
+  /** Draws on the overlay canvas, over every other layer: it follows the pointer, and repaints without the rest (needs the highest z). */
+  overlay?: boolean
 }

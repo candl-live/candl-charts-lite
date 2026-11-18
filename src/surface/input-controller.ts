@@ -75,6 +75,8 @@ export interface SurfaceInputHost {
   invalidateGeometry(): void
   /** Schedule a visual-only paint; cached actionable geometry remains valid. */
   invalidate(): void
+  /** Repaint only what follows the pointer (the crosshair and the legend). */
+  invalidateOverlay(): void
 }
 
 /** Owns DOM input listeners and the pan/pinch/capture state for ChartSurface. */
@@ -512,7 +514,8 @@ export class SurfaceInputController {
       this.canvas.style.cursor = next
       this.lastCursor = next
     }
-    this.host.invalidate()
+    // A layer whose look changed under the pointer asked for a whole paint itself.
+    this.host.invalidateOverlay()
   }
 
   private onPointerUp = (e: PointerEvent): void => {

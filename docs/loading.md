@@ -2,7 +2,7 @@
 
 [← All docs](README.md)
 
-The chart itself is one small file and the core chunk it imports: about 260 kB, 80 kB gzipped, in the minified build (`dist/browser/`). What only some charts use is fetched the first time a chart needs it, from the `chunks/` folder beside it:
+The chart itself is one small file and the core chunk it imports: about 270 kB, 83 kB gzipped, in the minified build (`dist/browser/`). What only some charts use is fetched the first time a chart needs it, from the `chunks/` folder beside it:
 
 | Part | Fetched when | Size (gzipped) |
 |---|---|---|
@@ -12,7 +12,7 @@ The chart itself is one small file and the core chunk it imports: about 260 kB, 
 
 Indicators of your own (`createCustomIndicator`) need none of these.
 
-`dist/candl-charts.js` and `dist/chunks/` hold the same code left readable, for a bundler to minify; served as they are, they are about a quarter larger (the core is about 104 kB gzipped). The build fails when the core, a chunk or the UMD file grows past its budget (`scripts/check-entry.mjs`).
+`dist/candl-charts.js` and `dist/chunks/` hold the same code left readable, for a bundler to minify; served as they are, they are about a quarter larger (the core is about 108 kB gzipped). The build fails when the core, a chunk or the UMD file grows past its budget (`scripts/check-entry.mjs`).
 
 Calls don't wait: `createIndicator` returns its id at once, and a tool armed or drawings imported before the drawing tools arrive are applied when they do. Until then `getDrawings()` lists nothing. `chart.ready()` resolves once everything the chart has asked for has loaded, with `true`, or with `false` when a part could not be fetched (the chart's `error` event says which, and the next call that needs that part tries again):
 

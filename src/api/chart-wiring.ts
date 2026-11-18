@@ -40,8 +40,9 @@ export function wireLayers(surface: ChartSurface, candles: CandleLayer, indicato
   indicators.setPriceTagBand(() => candles.axisTagBand())
   surface.registerLayer(new PaneDividerLayer(indicators), { z: 38 })
   // On top of everything, and never in the way: the crosshair and the legend.
-  crosshair.onNeedsPaint(() => surface.invalidate())
-  surface.registerLayer(crosshair, { z: 40 })
+  // It draws on the overlay canvas, so a pointer move repaints it alone.
+  crosshair.onNeedsPaint(() => surface.invalidateOverlay())
+  surface.registerLayer(crosshair, { z: 40, overlay: true })
 }
 
 const PERIOD_UNITS: Record<string, string> = { second: 's', minute: 'm', hour: 'H', day: 'D', week: 'W', month: 'M', year: 'Y' }

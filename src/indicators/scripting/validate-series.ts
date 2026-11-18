@@ -58,6 +58,28 @@ export function shiftColors(series: readonly (string | null)[], offset: number):
  * A colour for each bar, null where there is none or it isn't one a canvas can use. A script colours its bars
  * from a handful of colours, so each distinct string is checked once, not once a bar.
  */
+/** Colours the worker sent packed: each once in `palette`, each bar's as its place there plus one (0: none). */
+export interface PackedColorSeries {
+  palette: readonly unknown[]
+  index: Uint16Array
+}
+
+export function isPackedColors(value: unknown): value is PackedColorSeries {
+  return typeof value === 'object' && value !== null && Array.isArray((value as PackedColorSeries).palette) && (value as PackedColorSeries).index instanceof Uint16Array
+}
+
+/** Packed colours as a colour a bar: each colour checked once, and every bar of it sharing the one string. */
+export function packedColorSeries(value: PackedColorSeries, length: number): (string | null)[] {
+  const palette = value.palette.map((color) => (typeof color === 'string' && isColor(color) ? color : null))
+  const out: (string | null)[] = new Array(length)
+  const end = Math.min(length, value.index.length)
+  for (let i = 0; i < length; i++) {
+    const place = i < end ? value.index[i] : 0
+    out[i] = place > 0 ? palette[place - 1] ?? null : null
+  }
+  return out
+}
+
 export function colorSeries(value: readonly unknown[], length: number): (string | null)[] {
   const out: (string | null)[] = new Array(length)
   const end = Math.min(length, value.length)

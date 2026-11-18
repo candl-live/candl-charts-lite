@@ -289,7 +289,10 @@ describe('the worker, in a realm of its own', () => {
     expect((answer.levels![0].name as string).length).toBe(500)
     expect(Object.keys(answer.outputs![0]).sort()).toEqual(['color', 'colors', 'name', 'style', 'values'])
     expect((answer.outputs![0].color as string).length).toBe(500)
-    expect(Array.from(answer.outputs![0].colors as unknown[])).toEqual(['#fff', null, null])
+    // Bar colours go packed: each colour once, each bar as its place in the palette plus one (0: none).
+    const colors = answer.outputs![0].colors as { palette: unknown[]; index: ArrayLike<number> }
+    expect(Array.from(colors.palette)).toEqual(['#fff'])
+    expect(Array.from(colors.index)).toEqual([1, 0, 0])
     expect(Object.keys(answer.shapes!.labels[0]).sort()).toEqual(['index', 'price', 'text'])
     expect((answer.shapes!.labels[0].text as string).length).toBe(500)
   })
@@ -346,7 +349,7 @@ describe('the worker, in a realm of its own', () => {
     const arrived = (value: unknown): unknown => {
       if (ArrayBuffer.isView(value)) {
         const view = value as unknown as ArrayLike<number> & { BYTES_PER_ELEMENT: number }
-        return view.BYTES_PER_ELEMENT === 1 ? Uint8Array.from(view) : Float64Array.from(view)
+        return view.BYTES_PER_ELEMENT === 1 ? Uint8Array.from(view) : view.BYTES_PER_ELEMENT === 2 ? Uint16Array.from(view) : Float64Array.from(view)
       }
       if (Array.isArray(value)) return value.map(arrived)
       if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, arrived(entry)]))

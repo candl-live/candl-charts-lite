@@ -84,13 +84,34 @@ function pick(entry: unknown, fields: readonly string[]): Record<string, unknown
 }
 
 /** A color for each bar: the texts (a color's name is short), null for anything else. */
-function plainColors(colors: unknown[]): (string | null)[] {
-  const out = new Array<string | null>(colors.length)
+/**
+ * A bar-by-bar colour series as the page takes it: each colour once in `palette`, and each bar's as its place
+ * there plus one (0: none). A typed array goes to the page without being copied, and a chart of 100,000 bars in
+ * two colours sends two strings, not 100,000. More colours than an index can hold go as they are.
+ */
+function plainColors(colors: unknown[], transfer: Transferable[]): PackedColors | (string | null)[] {
+  const palette: string[] = []
+  const places = new Map<string, number>()
+  const index = new Uint16Array(colors.length)
   for (let i = 0; i < colors.length; i++) {
     const color = colors[i]
-    out[i] = typeof color === 'string' && color.length <= 64 ? color : null
+    if (typeof color !== 'string' || color.length > 64) continue
+    let place = places.get(color)
+    if (place === undefined) {
+      if (palette.length === 0xffff) return colors.map((c) => (typeof c === 'string' && c.length <= 64 ? c : null))
+      palette.push(color)
+      place = palette.length
+      places.set(color, place)
+    }
+    index[i] = place
   }
-  return out
+  transfer.push(index.buffer)
+  return { palette, index }
+}
+
+interface PackedColors {
+  palette: string[]
+  index: Uint16Array
 }
 
 const compiled = new Map<string, CompiledScript>()
@@ -234,7 +255,7 @@ function handle(data: Record<string, unknown>): void {
         const plain = pick(output, OUTPUT_FIELDS)
         plain.values = pack(output.values)
         if (output.fillTo !== undefined) plain.fillTo = pack(output.fillTo)
-        if (Array.isArray(output.colors)) plain.colors = plainColors(output.colors)
+        if (Array.isArray(output.colors)) plain.colors = plainColors(output.colors, transfer)
         return plain
       })
       const shapes = {

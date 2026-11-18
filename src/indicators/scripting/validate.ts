@@ -1,5 +1,5 @@
 import type { IndicatorAlertCondition, IndicatorLevel, IndicatorLevelFill, IndicatorOutput, IndicatorParam, IndicatorResult, IndicatorShapes, IndicatorStrategy, PlotStyle } from '../types'
-import { boxedSeries, colorSeries, numericSeries, shiftColors, shiftSeries } from './validate-series'
+import { boxedSeries, colorSeries, isPackedColors, numericSeries, packedColorSeries, shiftColors, shiftSeries } from './validate-series'
 import { validateShapes } from './validate-shapes'
 import { REQUEST_FIELDS, SCRIPT_MAX_ALERT_CONDITIONS, SCRIPT_MAX_INPUTS, SCRIPT_MAX_REQUESTS, scriptInterval, type RequestField, type ScriptDeclaration, type ScriptHeader, type ScriptRequest } from './engine'
 import { strategyShapes } from './strategy-shapes'
@@ -193,6 +193,7 @@ export function validateOutputs(outputs: unknown, length: number, allowEmpty = f
       output.fillOpacity = clampNumber(record.fillOpacity, 0, 1, 0.15)
     }
     if (Array.isArray(record.colors)) output.colors = colorSeries(record.colors, length)
+    else if (isPackedColors(record.colors)) output.colors = packedColorSeries(record.colors, length)
     // offset shifts the plot by N bars (+ right); a positive one
     // draws into the bars after the last candle.
     const offset = typeof record.offset === 'number' && Number.isFinite(record.offset) ? Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, Math.round(record.offset))) : 0

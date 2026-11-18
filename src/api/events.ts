@@ -37,6 +37,13 @@ export interface DataLoadedEvent {
   total: number
 }
 
+/** The chart started or stopped waiting on the data loader. */
+export interface LoadingEvent {
+  type: DataLoadType
+  /** true when the loader was asked; false once it answered, failed or ran out of time. */
+  loading: boolean
+}
+
 /** Every event a chart sends, and what its handler is given. */
 export interface ChartEventMap {
   /** A load, the live subscription or a part of the library failed. */
@@ -49,12 +56,14 @@ export interface ChartEventMap {
   click: ChartPointerEvent
   /** Bars arrived from the data loader. */
   dataLoaded: DataLoadedEvent
+  /** The chart asked the data loader for bars, or stopped waiting on it. */
+  loading: LoadingEvent
 }
 
 export type ChartEventName = keyof ChartEventMap
 export type ChartEventHandler<Name extends ChartEventName> = (event: ChartEventMap[Name]) => void
 
-const NAMES: readonly ChartEventName[] = ['error', 'visibleRangeChange', 'crosshairMove', 'click', 'dataLoaded']
+const NAMES: readonly ChartEventName[] = ['error', 'visibleRangeChange', 'crosshairMove', 'click', 'dataLoaded', 'loading']
 
 /** Handlers by event name. A handler that throws is reported and doesn't stop the others, or the chart. */
 export class ChartEvents {

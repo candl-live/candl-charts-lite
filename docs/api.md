@@ -31,6 +31,7 @@ Calling a method that changes a chart after it was disposed throws `This chart w
 | `getPeriod()` | the period, or `null` | |
 | `setDataLoader({ getBars, subscribeBar?, unsubscribeBar? })` | nothing | Where the bars come from: see [Getting started](getting-started.md#the-data-loader) |
 | `getDataList()` | `BarData[]` | The bars the chart holds, oldest first |
+| `reload()` | nothing | Drops the bars and asks the loader for them again: after a failed first load, or when the data changed underneath |
 
 A bar is `{ timestamp, open, high, low, close, volume? }`: `timestamp` in milliseconds, the rest numbers. A bar without valid numbers is dropped.
 
@@ -46,7 +47,8 @@ off()
 
 | Event | The handler gets | When |
 |---|---|---|
-| `error` | `{ phase, error, chunk? }` | A load failed (`phase` is `'init'`, `'backward'` or `'forward'`), the loader's `subscribeBar` threw (`'subscribe'`), or a part of the library could not be fetched (`'chunk'`, with `chunk` `'drawings'` or `'indicators'`). `error` is what was thrown. See [When a load fails](getting-started.md#when-a-load-fails) |
+| `error` | `{ phase, error, chunk? }` | A load failed (`phase` is `'init'`, `'backward'` or `'forward'`), the loader's `subscribeBar` threw (`'subscribe'`), or a part of the library could not be fetched (`'chunk'`, with `chunk` `'drawings'` or `'indicators'`). `error` is what was thrown, or a `LoadTimeoutError` when the loader didn't answer in time. See [When a load fails](getting-started.md#when-a-load-fails) |
+| `loading` | `{ type, loading }` | The chart asked the loader for bars (`loading: true`), or stopped waiting: it answered, failed or ran out of time (`false`). `type` is `'init'`, `'backward'` or `'forward'` |
 | `dataLoaded` | `{ type, count, total }` | Bars arrived and are on the chart: `type` is `'init'`, `'backward'` or `'forward'`, `count` how many the loader handed over, `total` how many the chart holds now |
 | `visibleRangeChange` | `{ from, to }` | The time window moved: a scroll, a zoom, new bars, or `setVisibleRange`. Milliseconds |
 | `crosshairMove` | `{ x, y, time, price, bar }`, or `null` | The pointer moved over the chart; `null` when it left. `x` and `y` are CSS pixels from the chart's top left; `time` is the time under the pointer; `price` is `null` outside the price chart; `bar` is the bar there, or `null` |

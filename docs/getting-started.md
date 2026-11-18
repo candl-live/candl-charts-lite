@@ -55,12 +55,25 @@ chart.on('error', ({ phase, error }) => {
   // phase: 'init', 'backward' or 'forward' (a load), 'subscribe' (the live updates), 'chunk' (a part of the library)
   showMessage(phase === 'init' ? 'The chart could not load its bars.' : 'More bars could not be loaded.')
 })
-chart.on('dataLoaded', ({ type, count, total }) => hideSpinner())
+chart.on('loading', ({ type, loading }) => showBusy(loading))
 ```
 
-- A first load that fails leaves the chart empty. Calling `setDataLoader`, `setSymbol` or `setPeriod` again loads again.
-- A page of older or newer bars that fails is asked for again after a wait: 1 second, then 2, 4 and so on up to 30, and at once when a page arrives.
-- A `getBars` that never calls `callback` and never fails keeps that load open: no more pages are asked for until the symbol, period or loader changes.
+- A load that fails is asked for again after a wait: 1 second, then 2, 4 and so on up to 30, and at once when another load answers. This covers the first load too.
+- A `getBars` that doesn't answer within 20 seconds counts as failed: the `error` event gets a `LoadTimeoutError`, the answer is ignored if it comes later, and the load is asked for again.
+- While the first bars load, a small spinner turns in the middle of the chart (after 150 ms, so a fast loader never shows it).
+- `chart.reload()` drops the bars and loads them again. Calling `setDataLoader`, `setSymbol` or `setPeriod` loads again too.
+
+All of this can be changed with the `loading` option:
+
+```ts
+init('chart', {
+  loading: {
+    timeout: 10_000,   // milliseconds the loader has to answer; false waits as long as it takes (default 20000)
+    retry: false,      // don't ask again after a failure (default true)
+    indicator: false,  // no spinner: show your own on the 'loading' event (default true)
+  },
+})
+```
 
 Every event and what its handler gets is in the [API reference](api.md#events).
 

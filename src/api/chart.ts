@@ -15,6 +15,7 @@ import { toBarData } from './bars'
 import { listenForKeys } from './chart-keys'
 import { drawingsIn, legendPartsOf, titlesOf, wireLayers } from './chart-wiring'
 import { ChartEvents, type ChartEventHandler, type ChartEventName, type VisibleRange } from './events'
+import { LoadingIndicator, loadingSettings, type LoadingSettings } from './loading'
 import { mergedParams, recoloured, type IndicatorColors, type IndicatorParams, type UpdateIndicatorOptions } from './indicator-update'
 import { LoadWatch } from './load-watch'
 import { PointerEvents } from './pointer-events'
@@ -89,6 +90,8 @@ export class Chart {
   private disposed = false
   private readonly events = new ChartEvents()
   private readonly loads: LoadWatch
+  private readonly loading: LoadingSettings
+  private readonly spinner: LoadingIndicator | null
   private readonly pointer: PointerEvents
   /** Line colours given in line order for an indicator that hasn't drawn yet: applied once it has. */
   private readonly pendingColors = new Map<string, readonly string[]>()
@@ -186,6 +189,9 @@ export class Chart {
     })
     requestAnimationFrame(placeControls)
 
+    this.loading = loadingSettings(options.loading)
+    this.spinner = this.loading.indicator ? new LoadingIndicator(this.host, this.theme) : null
+
     const refresh = (): void => indicators.setCandles(candles.data)
     this.feed = new Feed({
       setBars: (bars) => {
@@ -205,18 +211,32 @@ export class Chart {
       appendBars: (bars) => {
         if (candles.appendCandles(bars) > 0) refresh()
       },
+      loadStarted: (phase) => {
+        if (phase === 'init') this.spinner?.show()
+        this.events.emit('loading', { type: phase, loading: true })
+      },
+      loaded: (phase, count) => {
+        this.loads.succeeded()
+        if (phase === 'init') this.spinner?.hide()
+        this.events.emit('loading', { type: phase, loading: false })
+        this.events.emit('dataLoaded', { type: phase, count, total: candles.data.length })
+      },
       loadFailed: (phase, error) => {
-        // The feed waits before it asks for that page again; the chart asks once the wait is over.
-        if (phase !== 'init') this.loads.pageFailed()
+        // The feed waits before it asks again; the chart asks once the wait is over.
+        if (this.loading.retry) this.loads.failed()
+        if (phase === 'init') this.spinner?.hide()
+        this.events.emit('loading', { type: phase, loading: false })
         this.events.emit('error', { phase, error })
       },
       oldestTime: () => candles.data[0]?.time ?? null,
       newestTime: () => candles.data[candles.data.length - 1]?.time ?? null,
     })
+    this.feed.setLoadTimeout(this.loading.timeoutMs)
     this.loads = new LoadWatch({
-      loaded: (type, count) => this.events.emit('dataLoaded', { type, count, total: candles.data.length }),
       subscribeFailed: (error) => this.events.emit('error', { phase: 'subscribe', error }),
-      retry: () => this.page(),
+      retry: () => {
+        if (!this.feed.retry()) this.page()
+      },
     })
     this.applyPriceAxisButtons(options.controls?.priceAxis)
     // The drawing tools are their own download: fetched now when the chart is given them, else when first used.
@@ -295,6 +315,13 @@ export class Chart {
     const usable = typeof loader === 'object' && loader !== null && typeof loader.getBars === 'function'
     this.feed.setDataLoader(usable ? this.loads.wrap(loader) : loader)
     this.loads.reset()
+  }
+
+  /** Drop the bars and load them again from the data loader: after a failed first load, or when the data changed underneath. */
+  reload(): void {
+    this.assertAlive()
+    this.loads.reset()
+    this.feed.reload()
   }
 
   /** The bars the chart holds, oldest first. */
@@ -574,6 +601,7 @@ export class Chart {
     this.surface.setTheme(this.theme)
     this.controls.setTheme(this.theme)
     this.toolbar?.setTheme(this.theme)
+    this.spinner?.setTheme(this.theme)
   }
 
   /**
@@ -690,6 +718,7 @@ export class Chart {
     this.disposed = true
     this.feed.dispose()
     this.loads.dispose()
+    this.spinner?.dispose()
     this.pointer.destroy()
     this.events.clear()
     this.pendingColors.clear()

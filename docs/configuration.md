@@ -31,6 +31,7 @@ Every option is optional. What you leave out keeps its default, and a key the ch
 | `controls` | The buttons on the chart, its panes, indicator rows and price axis | all groups, shown on hover | `setControls(groups)` | [Buttons](controls.md) |
 | `drawings` | The drawing tools, their sidebar, magnet, keyboard and callbacks | no sidebar, all tools, magnet off | drawing methods | [Drawing tools](drawing-tools.md) |
 | `styles` | Colours, chart type, grid, axes, price marks, watermark, time zone | the theme's defaults | `setStyles(styles)` | [Styles](styles.md) |
+| `loading` | How long the loader has to answer, retrying after a failure, the spinner while the first bars load | 20 s, retry, spinner | (set at `init`) | [When a load fails](getting-started.md#when-a-load-fails) |
 
 The symbol, period and data loader aren't options: they're set with `setSymbol`, `setPeriod` and `setDataLoader` (see [Getting started](getting-started.md)). Indicators are added with `createIndicator` (see [Indicators](indicators.md)).
 

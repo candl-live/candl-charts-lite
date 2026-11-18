@@ -134,6 +134,61 @@ test.describe('loading, as the page hears of it', () => {
     expect(result).toEqual({ older: 1, phases: ['backward'] })
   })
 
+  test('a first load that fails is asked for again after a second, and loading says when the chart waits', async ({ page }) => {
+    await openHarness(page)
+    const result = await page.evaluate(async () => {
+      const bars = window.makeBars(80)
+      let calls = 0
+      const loading: string[] = []
+      const chart = window.lib.init('chart')
+      chart.on('loading', (event: { type: string; loading: boolean }) => loading.push(`${event.type}:${event.loading}`))
+      window.makeChart('chart', {
+        loader: {
+          getBars: ({ callback }: { callback: (bars: unknown[]) => void }) => {
+            calls += 1
+            if (calls === 1) throw new Error('offline')
+            callback(bars)
+          },
+        },
+      })
+      await new Promise((resolve) => setTimeout(resolve, 1_300))
+      return { calls, loading, held: chart.getDataList().length }
+    })
+    expect(result).toEqual({ calls: 2, loading: ['init:true', 'init:false', 'init:true', 'init:false'], held: 80 })
+  })
+
+  test('a loader that never answers runs out of time: the spinner shows while it waits, and goes', async ({ page }) => {
+    await openHarness(page)
+    const result = await page.evaluate(async () => {
+      const chart = window.lib.init('chart', { loading: { timeout: 600, retry: false } })
+      const errors: string[] = []
+      chart.on('error', (event: { phase: string; error: Error }) => errors.push(`${event.phase}:${event.error.name}`))
+      window.makeChart('chart', { loader: { getBars: () => undefined } })
+      const spinner = (): string => getComputedStyle(document.querySelector('#chart .candl-loading')!).display
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      const waiting = spinner()
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      return { waiting, after: spinner(), errors }
+    })
+    expect(result).toEqual({ waiting: 'block', after: 'none', errors: ['init:LoadTimeoutError'] })
+  })
+
+  test('reload asks the loader again, and the spinner can be switched off', async ({ page }) => {
+    await openHarness(page)
+    const result = await page.evaluate(async () => {
+      let calls = 0
+      const chart = window.lib.init('chart', { loading: { indicator: false } })
+      window.makeChart('chart', {
+        loader: { getBars: ({ callback }: { callback: (bars: unknown[]) => void }) => { calls += 1; callback(window.makeBars(calls * 10)) } },
+      })
+      await window.settled()
+      chart.reload()
+      await window.settled()
+      return { calls, held: chart.getDataList().length, spinner: document.querySelector('#chart .candl-loading') }
+    })
+    expect(result).toEqual({ calls: 2, held: 20, spinner: null })
+  })
+
   test('when a part of the library fails to load, ready() says false and an error event says which', async ({ page }) => {
     await page.route(/drawing-feature/, (route) => route.abort())
     await openHarness(page)

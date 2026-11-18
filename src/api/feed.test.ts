@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Candle } from '../core/types'
-import { Feed, MAX_BAR_TIME, MAX_BAR_VALUE, toCandle, toCandles, type BarSink } from './feed'
+import { Feed, LoadTimeoutError, MAX_BAR_TIME, MAX_BAR_VALUE, toCandle, toCandles, type BarSink } from './feed'
 import type { DataLoader, DataLoaderGetBarsParams, BarData } from './types'
 
 function sink(): BarSink & { bars: Candle[] } {
@@ -353,5 +353,106 @@ describe('numbers no chart can show', () => {
     expect(toCandle({ ...ok, volume: 1e300 })?.volume).toBe(0)
     expect(toCandle({ ...ok, open: MAX_BAR_VALUE })).not.toBeNull()
     expect(toCandle({ ...ok, timestamp: MAX_BAR_TIME })).not.toBeNull()
+  })
+})
+
+describe('a loader that is slow, fails or never answers', () => {
+  const ready = (feed: Feed, loader: DataLoader): void => {
+    feed.setSymbol({ ticker: 'TEST' })
+    feed.setPeriod({ span: 1, type: 'day' })
+    feed.setDataLoader(loader)
+  }
+
+  it('runs out of time, says so, and ignores the answer that comes after', async () => {
+    vi.useFakeTimers()
+    try {
+      let answer: DataLoaderGetBarsParams['callback'] = () => undefined
+      const bars = Object.assign(sink(), { loadFailed: vi.fn(), loadStarted: vi.fn(), loaded: vi.fn() })
+      const feed = new Feed(bars)
+      feed.setLoadTimeout(5_000)
+      ready(feed, { getBars: ({ callback }) => { answer = callback } })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(bars.loadStarted).toHaveBeenCalledWith('init')
+      await vi.advanceTimersByTimeAsync(4_999)
+      expect(bars.loadFailed).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(bars.loadFailed).toHaveBeenCalledTimes(1)
+      const [phase, error] = bars.loadFailed.mock.calls[0]
+      expect(phase).toBe('init')
+      expect(error).toBeInstanceOf(LoadTimeoutError)
+      expect((error as LoadTimeoutError).timeoutMs).toBe(5_000)
+      answer([bar(1)])
+      expect(bars.bars).toHaveLength(0)
+      expect(bars.loaded).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('with no time limit, waits as long as it takes', async () => {
+    vi.useFakeTimers()
+    try {
+      let answer: DataLoaderGetBarsParams['callback'] = () => undefined
+      const bars = Object.assign(sink(), { loadFailed: vi.fn(), loaded: vi.fn() })
+      const feed = new Feed(bars)
+      feed.setLoadTimeout(null)
+      ready(feed, { getBars: ({ callback }) => { answer = callback } })
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      answer([bar(1), bar(2)])
+      expect(bars.loadFailed).not.toHaveBeenCalled()
+      expect(bars.loaded).toHaveBeenCalledWith('init', 2)
+      expect(bars.bars).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('asks for a failed first load again once its wait is over, and not before', async () => {
+    let now = 0
+    const bars = Object.assign(sink(), { loadFailed: vi.fn() })
+    let calls = 0
+    const getBars = vi.fn(({ callback }: DataLoaderGetBarsParams) => {
+      calls += 1
+      if (calls === 1) throw new Error('offline')
+      callback([bar(1)])
+    })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const feed = new Feed(bars, (run) => queueMicrotask(run), () => now)
+    ready(feed, { getBars })
+    await flush()
+    expect(bars.loadFailed).toHaveBeenCalledWith('init', expect.any(Error))
+    expect(feed.retry()).toBe(false)
+    now = 1_000
+    expect(feed.retry()).toBe(true)
+    expect(getBars).toHaveBeenCalledTimes(2)
+    expect(bars.bars).toHaveLength(1)
+    expect(feed.retry()).toBe(false)
+    warn.mockRestore()
+  })
+
+  it('reload drops the bars and asks again', async () => {
+    const getBars = vi.fn(({ callback }: DataLoaderGetBarsParams) => callback([bar(1), bar(2)]))
+    const bars = sink()
+    const feed = new Feed(bars)
+    ready(feed, { getBars })
+    await flush()
+    feed.reload()
+    await flush()
+    expect(getBars).toHaveBeenCalledTimes(2)
+    expect(getBars.mock.calls[1][0].type).toBe('init')
+    expect(bars.bars).toHaveLength(2)
+  })
+
+  it('a handler that throws does not stop the load', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const bars = Object.assign(sink(), {
+      loadStarted: () => { throw new Error('host') },
+      loaded: () => { throw new Error('host') },
+    })
+    const feed = new Feed(bars)
+    ready(feed, { getBars: ({ callback }) => callback([bar(1)]) })
+    await flush()
+    expect(bars.bars).toHaveLength(1)
+    warn.mockRestore()
   })
 })

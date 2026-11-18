@@ -7,7 +7,9 @@ import type { ChartOptions } from './api/types'
 
 export { Chart }
 export type { ChartIndicator, CreateIndicatorOptions } from './api/chart'
-export type { ChartErrorEvent, ChartEventHandler, ChartEventMap, ChartEventName, ChartPointerEvent, DataLoadedEvent, VisibleRange } from './api/events'
+export type { ChartErrorEvent, ChartEventHandler, ChartEventMap, ChartEventName, ChartPointerEvent, DataLoadedEvent, LoadingEvent, VisibleRange } from './api/events'
+export type { LoadingOptions } from './api/loading'
+export { LoadTimeoutError } from './api/feed'
 export type { IndicatorColors, IndicatorParams, UpdateIndicatorOptions } from './api/indicator-update'
 export type { CrosshairOptions, CrosshairParts, LegendOptions, LegendParts } from './api/options'
 export type { ChartStyles, ChartStylesInput, ChartType, LineStyle } from './api/styles'

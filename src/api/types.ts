@@ -76,4 +76,6 @@ export interface ChartOptions {
   styles?: import('./styles').ChartStylesInput
   /** The hover buttons over the chart and its indicator panes (see setControls). */
   controls?: import('./controls').ControlsOptions
+  /** How long the data loader has to answer, whether a failed load is tried again, and the spinner while the first bars load. */
+  loading?: import('./loading').LoadingOptions
 }

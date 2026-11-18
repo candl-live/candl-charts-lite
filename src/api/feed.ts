@@ -12,8 +12,12 @@ export interface BarSink {
   updateBar(bar: Candle): void
   /** A page of newer bars, taken in one go. Without it they go through `updateBar`, one at a time. */
   appendBars?(bars: Candle[]): void
-  /** A load failed: the first one, a page of older bars or a page of newer ones. */
+  /** A load failed or timed out: the first one, a page of older bars or a page of newer ones. */
   loadFailed?(phase: LoadPhase, error: unknown): void
+  /** The loader was asked for bars. */
+  loadStarted?(phase: LoadPhase): void
+  /** The loader answered and its bars are in; `count` is how many it sent. */
+  loaded?(phase: LoadPhase, count: number): void
   /** The oldest and newest bar times held, or null with none. */
   oldestTime(): number | null
   newestTime(): number | null
@@ -26,9 +30,19 @@ export const MAX_BAR_VALUE = 1e21
 /** The latest and earliest times a date can hold, in milliseconds. */
 export const MAX_BAR_TIME = 8.64e15
 
-/** How long after a failed page before the next try: a second, doubling with each failure in a row up to half a minute. */
+/** How long after a failed load before the next try: a second, doubling with each failure in a row up to half a minute. */
 const RETRY_FIRST_MS = 1_000
 const RETRY_MAX_MS = 30_000
+/** How long the loader has to answer before the load counts as failed. */
+export const DEFAULT_LOAD_TIMEOUT_MS = 20_000
+
+/** The loader didn't answer in time. Its answer, if it comes later, is ignored, and the load is asked for again. */
+export class LoadTimeoutError extends Error {
+  constructor(readonly phase: LoadPhase, readonly timeoutMs: number) {
+    super(`getBars did not answer the ${phase} load within ${timeoutMs} ms`)
+    this.name = 'LoadTimeoutError'
+  }
+}
 
 function withinValue(value: number): boolean {
   return Number.isFinite(value) && Math.abs(value) <= MAX_BAR_VALUE
@@ -88,6 +102,9 @@ export class Feed {
   /** Pages that failed in a row, and when the next may be asked for. */
   private failures = 0
   private retryAt = 0
+  /** The first load failed: retry() asks for it again. */
+  private initFailed = false
+  private timeoutMs: number | null = DEFAULT_LOAD_TIMEOUT_MS
 
   constructor(
     private readonly sink: BarSink,
@@ -127,6 +144,24 @@ export class Feed {
     this.restart()
   }
 
+  /** How long the loader has to answer, in milliseconds; null or 0 waits as long as it takes. Applies from the next request. */
+  setLoadTimeout(ms: number | null): void {
+    this.timeoutMs = typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms : null
+  }
+
+  /** Start over: drop the bars and ask the loader for them again. */
+  reload(): void {
+    this.restart()
+  }
+
+  /** If the first load failed and its wait is over, ask for it again. True when it asked. */
+  retry(): boolean {
+    if (this.disposed || !this.initFailed || this.loading || this.scheduled || this.now() < this.retryAt) return false
+    this.initFailed = false
+    this.request('init', null)
+    return true
+  }
+
   /** Ask for bars older than the oldest held, if the loader said there are more. */
   loadOlder(): void {
     if (this.applying) this.askedOlder = true
@@ -161,6 +196,7 @@ export class Feed {
     this.hasNewer = false
     this.failures = 0
     this.retryAt = 0
+    this.initFailed = false
     if (this.scheduled) return
     this.scheduled = true
     this.schedule(() => {
@@ -177,10 +213,16 @@ export class Feed {
     const generation = this.generation
     this.loading = true
     let answered = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const stopClock = (): void => {
+      if (timer !== undefined) clearTimeout(timer)
+      timer = undefined
+    }
     const callback = (data: BarData[], more?: DataLoadMore): void => {
-      // A loader that answers twice, or after the chart moved on, is ignored.
+      // A loader that answers twice, after the chart moved on, or after its time ran out, is ignored.
       if (answered || generation !== this.generation || this.disposed) return
       answered = true
+      stopClock()
       this.failures = 0
       this.retryAt = 0
       const bars = toCandles(data)
@@ -206,6 +248,7 @@ export class Feed {
         this.applying = false
         this.loading = false
       }
+      this.tell(() => this.sink.loaded?.(type, Array.isArray(data) ? data.length : 0))
       if (type === 'init') {
         this.subscribe(loader, symbol, period, generation)
         return
@@ -216,24 +259,23 @@ export class Feed {
     }
     const failed = (error: unknown): void => {
       if (generation !== this.generation || this.disposed) return
-      // A loader that answered and then failed: its bars are in, and nothing else changes.
+      // A loader that answered (or ran out of time) and then failed: nothing else changes.
       if (answered) {
-        console.warn('[candl-charts] getBars failed', error)
+        if (!(error instanceof LoadTimeoutError)) console.warn('[candl-charts] getBars failed', error)
         return
       }
       answered = true
+      stopClock()
       this.loading = false
-      if (type !== 'init') {
-        this.failures += 1
-        this.retryAt = this.now() + Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** (this.failures - 1))
-      }
+      this.failures += 1
+      this.retryAt = this.now() + Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** (this.failures - 1))
+      if (type === 'init') this.initFailed = true
       console.warn('[candl-charts] getBars failed', error)
-      try {
-        this.sink.loadFailed?.(type, error)
-      } catch (hostError) {
-        console.warn('[candl-charts] the load-failure handler threw', hostError)
-      }
+      this.tell(() => this.sink.loadFailed?.(type, error))
     }
+    this.tell(() => this.sink.loadStarted?.(type))
+    const limit = this.timeoutMs
+    if (limit !== null) timer = setTimeout(() => failed(new LoadTimeoutError(type, limit)), limit)
     try {
       const pending = loader.getBars({ type, timestamp, symbol: { ...symbol }, period: { ...period }, callback })
       if (pending && typeof (pending as Promise<void>).catch === 'function') {
@@ -241,6 +283,15 @@ export class Feed {
       }
     } catch (error) {
       failed(error)
+    }
+  }
+
+  /** Call the host, without letting what it throws stop the feed. */
+  private tell(call: () => void): void {
+    try {
+      call()
+    } catch (hostError) {
+      console.warn('[candl-charts] a load handler threw', hostError)
     }
   }
 

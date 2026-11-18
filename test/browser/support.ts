@@ -1,5 +1,6 @@
 import fs from 'node:fs'
-import type { Page } from '@playwright/test'
+import { test, type Page } from '@playwright/test'
+import { describeCpu, startCpuProfile, stopCpuProfile } from './cpu-profile.mjs'
 
 const INSTRUMENT = fs.readFileSync(new URL('./instrument.js', import.meta.url), 'utf8')
 
@@ -98,8 +99,16 @@ const rounded = (ms: number): number => Math.round(ms * 100) / 100
  * asks for frames on the test page, so each one is a paint: its own time, not the wait for the display.
  */
 export async function frameTimes(page: Page, act: () => Promise<void>): Promise<FrameTimes> {
+  // CPU_PROFILE=1 samples the main thread while the frames are timed, and attaches where the time went.
+  const session = process.env.CPU_PROFILE ? await page.context().newCDPSession(page) : null
+  if (session) await startCpuProfile(session)
   await page.evaluate(() => (window as unknown as { __probe: { startFrames(): void } }).__probe.startFrames())
   await act()
+  if (session) {
+    const said = describeCpu(await stopCpuProfile(session, test.info().titlePath.slice(1).join(' ')))
+    test.info().annotations.push({ type: 'cpu', description: said })
+    console.log(`${test.info().title}\n${said}`)
+  }
   const taken = await page.evaluate(() => (window as unknown as { __probe: { stopFrames(): Array<[number, number]> } }).__probe.stopFrames())
   const spent = taken.map(([, ms]) => ms).sort((a, b) => a - b)
   const gaps = taken.slice(1).map(([began], index) => began - taken[index][0]).sort((a, b) => a - b)

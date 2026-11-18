@@ -25,6 +25,15 @@ npx playwright test target-fps    # can it feed a display of 60, 120, 144 or 240
 npm run load-times     # what a page downloads and how long it takes to show a chart, plain and with
                        # indicators and drawings, unthrottled and on a slow connection
 npm run soak           # memory over 5 minutes of live updates (SOAK_MINUTES to change)
+npm run test:browser:chrome   # the browser tests in the installed Chrome, with its window shown
+npm run soak:chrome           # the soak in the installed Chrome, shown, with CPU profiling
+
+# Switches for any of the browser runs:
+#   HEADED=1        show the browser window
+#   BROWSER=chrome  the installed Chrome instead of the bundled Chromium
+#   CPU_PROFILE=1   sample the page's main thread (the frame-time tests and the soak): prints how busy
+#                   it was and its dearest functions, and writes profiles/<name>.cpuprofile, which
+#                   Chrome DevTools opens (Performance, Load profile). The indicator workers aren't sampled
 ```
 
 Every push and pull request runs the type check, the unit tests, the build and the browser tests (`.github/workflows/ci.yml`); the frame-rate, frame-time and target-rate tests are left to a machine of your own.

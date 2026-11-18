@@ -7,6 +7,7 @@ export default defineConfig({
   workers: 1,
   timeout: 60_000,
   reporter: [['list']],
-  use: { baseURL: 'http://127.0.0.1:5520', viewport: { width: 1200, height: 700 } },
+  // HEADED=1 shows the browser; BROWSER=chrome runs the installed Chrome instead of the bundled Chromium.
+  use: { baseURL: 'http://127.0.0.1:5520', viewport: { width: 1200, height: 700 }, headless: !process.env.HEADED, ...(process.env.BROWSER ? { channel: process.env.BROWSER } : {}) },
   webServer: { command: 'node test/browser/server.mjs', url: 'http://127.0.0.1:5520/test/browser/pages/harness.html', reuseExistingServer: true },
 })

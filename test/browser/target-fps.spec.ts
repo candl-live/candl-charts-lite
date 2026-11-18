@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { drivenFrames, openHarness } from './support'
+import { drivenFrames, openHarness, drawingsJson } from './support'
 
 // Can the chart keep a display of 60, 120, 144 or 240 frames a second fed? The browser here
 // doesn't hold its frames to the display's rate, and the chart is changed on every one of them
@@ -18,19 +18,6 @@ const TARGETS = [60, 120, 144, 240]
 const MINUTE = 60_000
 const START = Date.UTC(2026, 0, 1)
 
-function drawingsJson(lines: number, notes: number, bars: number, span: number): string {
-  const at = (index: number): number => START + (bars - span + (index % span)) * MINUTE
-  const base = (id: string) => ({ id, lineColor: '#2962ff', lineOpacity: 1, lineWidth: 1, lineStyle: 'solid', locked: false })
-  const out: unknown[] = []
-  for (let i = 0; i < lines; i++) {
-    const from = (i * 37) % (span - 60)
-    out.push({ ...base(`line-${i}`), kind: 'trend-line', name: `Trend Line ${i + 1}`, a: { time: at(from), price: 80 + (i % 40) }, b: { time: at(from + 50), price: 84 + (i % 40) } })
-  }
-  for (let i = 0; i < notes; i++) {
-    out.push({ ...base(`note-${i}`), kind: 'note', name: `Note ${i + 1}`, point: { time: at((i * 53) % span), price: 85 + (i % 30) }, text: `Note ${i + 1}: a level worth watching`, textColor: '#131722', fontSize: 14, bold: false, italic: false, fillColor: '#fff59d', fillOpacity: 1 })
-  }
-  return JSON.stringify(out)
-}
 
 interface Scenario {
   name: string

@@ -7,7 +7,7 @@ Everything the package exports and every method on a chart. Types for all of it 
 ## From the package
 
 ```ts
-import { init, dispose, getSupportedIndicators, getSupportedDrawingTools, getDefaultStyles, version } from 'candl-charts'
+import { init, dispose, getSupportedIndicators, getSupportedDrawingTools, getDefaultStyles, setLocale, getLocale, LoadTimeoutError, version } from 'candl-charts'
 ```
 
 | Function | Returns | Notes |
@@ -17,6 +17,9 @@ import { init, dispose, getSupportedIndicators, getSupportedDrawingTools, getDef
 | `getSupportedIndicators()` | `IndicatorInfo[]` | Every [built-in indicator](built-in-indicators.md): `name`, `aliases`, `title`, `pane`, `category`, `params` |
 | `getSupportedDrawingTools()` | `DrawingToolInfo[]` | Every [drawing tool](drawing-tools.md): `name`, `title`, `group`, `placement` |
 | `getDefaultStyles(theme?)` | `ChartStyles` | Every style a new chart starts with in `'light'` (default) or `'dark'`, colours written out |
+| `setLocale({ locale?, words? })` | nothing | The language every chart on the page writes in: numbers, month and day names, the chart's own words. See [The language](saving-and-language.md#the-language) |
+| `getLocale()` | `{ locale, words }` | The language set now |
+| `LoadTimeoutError` | (a class) | What the `error` event gets when the data loader didn't answer in time: `phase` and `timeoutMs` |
 | `version` | string | The package's version, as its `package.json` has it |
 
 Calling a method that changes a chart after it was disposed throws `This chart was disposed; call init() for a new one.`
@@ -31,6 +34,8 @@ Calling a method that changes a chart after it was disposed throws `This chart w
 | `getPeriod()` | the period, or `null` | |
 | `setDataLoader({ getBars, subscribeBar?, unsubscribeBar? })` | nothing | Where the bars come from: see [Getting started](getting-started.md#the-data-loader) |
 | `getDataList()` | `BarData[]` | The bars the chart holds, oldest first |
+| `getState()` | `ChartState` | Everything a page would want back next time, as plain JSON. See [Saving and restoring a chart](saving-and-language.md) |
+| `setState(state, parts?)` | nothing | Puts back what `getState` gave; `parts` leaves some out |
 | `reload()` | nothing | Drops the bars and asks the loader for them again: after a failed first load, or when the data changed underneath |
 
 A bar is `{ timestamp, open, high, low, close, volume? }`: `timestamp` in milliseconds, the rest numbers. A bar without valid numbers is dropped.

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openHarness } from './support'
+import { drawingsJson, openHarness } from './support'
 
 // The public API, driven as a page would drive it.
 
@@ -473,5 +473,99 @@ test.describe('look and indicators', () => {
     expect(result.second).not.toContain('onmouseover')
     expect(result).toMatchObject({ clicked: 1, ran: 0 })
     expect(watch.warnings.some((warning) => warning.includes('button of your own needs an icon'))).toBe(true)
+  })
+})
+
+test.describe('saving and restoring a chart', () => {
+  test('getState gives plain JSON, and setState on a fresh chart puts everything back', async ({ page }) => {
+    await openHarness(page)
+    const json = drawingsJson(3, 1, 500, 200)
+    const result = await page.evaluate(async (json) => {
+      const chart = window.makeChart('chart', { count: 500, options: { drawings: {} } })
+      await window.barsLoaded
+      chart.setTheme('dark')
+      chart.setStyles({ grid: { show: false } })
+      chart.setLegend({ volume: false })
+      const ma = chart.createIndicator('MA', { params: { period: 30 } })!
+      const rsi = chart.createIndicator('RSI')!
+      await chart.ready()
+      await window.settled()
+      chart.updateIndicator(ma, { colors: { MA: '#ff0000' } })
+      chart.setIndicatorVisible(rsi, false)
+      chart.importDrawings(json)
+      const bars = chart.getDataList()
+      chart.setVisibleRange({ from: bars[300].timestamp, to: bars[420].timestamp })
+      await window.drawn()
+      const saved = JSON.parse(JSON.stringify(chart.getState()))
+
+      window.lib.dispose(chart)
+      localStorage.clear()
+      const fresh = window.makeChart('chart', { count: 500, options: { drawings: {} } })
+      fresh.setState(saved)
+      await window.barsLoaded
+      await fresh.ready()
+      await window.settled()
+      await window.drawn()
+      const restored = fresh.getState()
+      return { saved, restored }
+    }, json)
+    const { saved, restored } = result
+    expect(saved.version).toBe(1)
+    expect(restored.theme).toBe('dark')
+    expect(restored.styles).toEqual(saved.styles)
+    expect(restored.legend.volume).toBe(false)
+    expect(restored.indicators).toEqual(saved.indicators)
+    expect(saved.indicators).toEqual([
+      { name: 'MA', params: expect.objectContaining({ period: 30 }), pane: 'main', visible: true, colors: { MA: '#ff0000' } },
+      { name: 'RSI', params: expect.any(Object), pane: 'separate', visible: false },
+    ])
+    expect(restored.drawings).toHaveLength(4)
+    expect(restored.drawings).toEqual(saved.drawings)
+    expect(restored.visibleRange).toEqual(saved.visibleRange)
+  })
+
+  test('setState can leave parts out, and refuses what getState did not give', async ({ page }) => {
+    await openHarness(page)
+    const result = await page.evaluate(async () => {
+      const chart = window.makeChart('chart', { count: 200 })
+      await window.barsLoaded
+      const state = chart.getState()
+      state.theme = 'dark'
+      state.symbol = { ticker: 'OTHER' }
+      chart.setState(state, { symbol: false, look: false })
+      let refused = ''
+      try {
+        chart.setState({ version: 2 } as never)
+      } catch (error) {
+        refused = (error as Error).name
+      }
+      return { theme: chart.getTheme(), ticker: chart.getSymbol()!.ticker, refused }
+    })
+    expect(result).toEqual({ theme: 'light', ticker: 'TEST', refused: 'TypeError' })
+  })
+})
+
+
+test.describe('the page language', () => {
+  test('setLocale renames the buttons of a chart already on the page, and redraws it without errors', async ({ page }) => {
+    const watch = await openHarness(page)
+    const result = await page.evaluate(async () => {
+      const chart = window.makeChart('chart', { options: { controls: { main: { show: 'always' } } } })
+      chart.createIndicator('RSI')
+      await chart.ready()
+      await window.settled()
+      const zoomIn = (): string => document.querySelector('#chart [data-main="zoomIn"]')!.getAttribute('title')!
+      const before = zoomIn()
+      window.lib.setLocale({ locale: 'de-DE', words: { zoomIn: 'Vergrößern', removeIndicator: 'Indikator <entfernen>' } })
+      await window.drawn(2)
+      const after = zoomIn()
+      const remove = document.querySelector('#chart [data-row-button="remove"]')?.getAttribute('title') ?? null
+      const locale = window.lib.getLocale().locale
+      window.lib.setLocale({})
+      await window.drawn(2)
+      return { before, after, remove, locale, back: zoomIn() }
+    })
+    expect(result).toEqual({ before: 'Zoom in', after: 'Vergrößern', remove: 'Indikator <entfernen>', locale: 'de-DE', back: 'Zoom in' })
+    expect(watch.errors).toEqual([])
   })
 })

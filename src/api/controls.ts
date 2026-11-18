@@ -1,4 +1,5 @@
 import { formatCompact, formatFullTime, formatPrice } from '../chart/scales'
+import { localeVersion, numberFormat, words, type ChartWords } from '../core/locale'
 import type { Candle } from '../core/types'
 import type { IndicatorLayer } from '../indicators/indicator-layer'
 import type { ChartSurface } from '../surface/chart-surface'
@@ -75,12 +76,12 @@ const ICONS = {
   eyeOff: icon('<path d="M4 4l16 16M9.9 5.7A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.2 3.9M6.3 7.6A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a9.4 9.4 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
 }
 
-const MAIN_TITLES: Record<MainButton, string> = {
-  zoomOut: 'Zoom out',
-  zoomIn: 'Zoom in',
-  scrollLeft: 'Scroll left',
-  scrollRight: 'Scroll right',
-  reset: 'Reset chart view',
+const MAIN_TITLES: Record<MainButton, keyof ChartWords> = {
+  zoomOut: 'zoomOut',
+  zoomIn: 'zoomIn',
+  scrollLeft: 'scrollLeft',
+  scrollRight: 'scrollRight',
+  reset: 'resetView',
 }
 
 /** Each zoom press zooms this much; each scroll press moves this share of the view. */
@@ -219,7 +220,7 @@ export class ChartControls {
     this.nav = document.createElement('div')
     this.nav.className = 'candl-nav'
     this.nav.setAttribute('role', 'toolbar')
-    this.nav.setAttribute('aria-label', 'Chart view')
+    this.nav.setAttribute('aria-label', words().chartView)
     this.panes = document.createElement('div')
     this.details = document.createElement('div')
     this.details.className = 'candl-bar-details'
@@ -284,6 +285,16 @@ export class ChartControls {
     this.root.dataset.theme = theme
   }
 
+  /** The page's language changed: write the buttons' names in it. */
+  refreshWords(): void {
+    this.nav.setAttribute('aria-label', words().chartView)
+    this.renderNav()
+    this.paneKey = ''
+    this.rowKey = ''
+    this.renderPanes()
+    this.renderRows()
+  }
+
   /** Put the buttons where the chart's axes and panes are now. */
   layout(): void {
     const { surface } = this.host
@@ -318,7 +329,8 @@ export class ChartControls {
     this.nav.innerHTML = buttons.map((button, index) => {
       if (typeof button === 'string') {
         const start = button === 'scrollLeft' || button === 'reset'
-        return `<button type="button" data-main="${button}" class="${start && index > 0 ? 'is-group-start' : ''}" aria-label="${MAIN_TITLES[button]}" title="${MAIN_TITLES[button]}">${ICONS[button]}</button>`
+        const title = escapeHtml(words()[MAIN_TITLES[button]])
+        return `<button type="button" data-main="${button}" class="${start && index > 0 ? 'is-group-start' : ''}" aria-label="${title}" title="${title}">${ICONS[button]}</button>`
       }
       const start = index > 0 && typeof buttons[index - 1] === 'string'
       return `<button type="button" data-custom="${index}" class="${start ? 'is-group-start' : ''}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${iconMarkup(button.icon, button)}</button>`
@@ -328,20 +340,21 @@ export class ChartControls {
   private renderPanes(): void {
     const { show, buttons } = this.pane
     const controls = show === 'never' ? [] : this.host.indicators.paneControls()
-    const key = controls.map((c) => `${c.uid}|${c.label}|${c.canMoveUp}|${c.canMoveDown}|${c.collapsed}|${c.maximized}`).join('~') + `#${show}#${buttons.length}`
+    const key = controls.map((c) => `${c.uid}|${c.label}|${c.canMoveUp}|${c.canMoveDown}|${c.collapsed}|${c.maximized}`).join('~') + `#${show}#${buttons.length}#${localeVersion()}`
     if (key !== this.paneKey) {
       this.paneKey = key
+      const said = words()
       this.panes.innerHTML = controls.map((c) => {
         const markup = buttons.map((button, index) => {
           if (typeof button !== 'string') {
             return `<button type="button" data-custom="${index}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${iconMarkup(button.icon, button)}</button>`
           }
           switch (button) {
-            case 'moveUp': return c.canMoveUp ? this.paneButton(button, 'Move pane up', ICONS.moveUp) : ''
-            case 'moveDown': return c.canMoveDown ? this.paneButton(button, 'Move pane down', ICONS.moveDown) : ''
-            case 'remove': return this.paneButton(button, 'Remove indicator', ICONS.remove)
-            case 'collapse': return c.maximized ? '' : this.paneButton(button, c.collapsed ? 'Expand pane' : 'Collapse pane', c.collapsed ? ICONS.expand : ICONS.collapse)
-            case 'maximize': return this.paneButton(button, c.maximized ? 'Restore pane' : 'Maximize pane', c.maximized ? ICONS.restore : ICONS.maximize)
+            case 'moveUp': return c.canMoveUp ? this.paneButton(button, said.movePaneUp, ICONS.moveUp) : ''
+            case 'moveDown': return c.canMoveDown ? this.paneButton(button, said.movePaneDown, ICONS.moveDown) : ''
+            case 'remove': return this.paneButton(button, said.removeIndicator, ICONS.remove)
+            case 'collapse': return c.maximized ? '' : this.paneButton(button, c.collapsed ? said.expandPane : said.collapsePane, c.collapsed ? ICONS.expand : ICONS.collapse)
+            case 'maximize': return this.paneButton(button, c.maximized ? said.restorePane : said.maximizePane, c.maximized ? ICONS.restore : ICONS.maximize)
           }
         }).join('')
         return `<div class="candl-pane-buttons" role="toolbar" aria-label="${escapeHtml(c.label)} pane" data-show="${show}" data-pane="${escapeHtml(c.uid)}">${markup}</div>`
@@ -369,21 +382,23 @@ export class ChartControls {
   private renderRows(): void {
     const { show, buttons } = this.indicator
     const rows = show === 'never' ? [] : this.rowBoxes
-    const key = rows.map((row) => `${row.id}|${row.hidden}`).join('~') + `#${show}#${buttons.length}`
+    const key = rows.map((row) => `${row.id}|${row.hidden}`).join('~') + `#${show}#${buttons.length}#${localeVersion()}`
     if (key !== this.rowKey) {
       this.rowKey = key
+      const said = words()
       this.rows.innerHTML = rows.map((row) => {
         const markup = buttons.map((button, index) => {
           if (typeof button !== 'string') {
             return `<button type="button" data-custom="${index}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${iconMarkup(button.icon, button)}</button>`
           }
           if (button === 'visibility') {
-            const title = row.hidden ? 'Show indicator' : 'Hide indicator'
+            const title = escapeHtml(row.hidden ? said.showIndicator : said.hideIndicator)
             return `<button type="button" data-row-button="visibility" aria-label="${title}" title="${title}">${row.hidden ? ICONS.eyeOff : ICONS.eye}</button>`
           }
-          return `<button type="button" data-row-button="remove" aria-label="Remove indicator" title="Remove indicator">${ICONS.remove}</button>`
+          const remove = escapeHtml(said.removeIndicator)
+          return `<button type="button" data-row-button="remove" aria-label="${remove}" title="${remove}">${ICONS.remove}</button>`
         }).join('')
-        return `<div class="candl-row-buttons" role="toolbar" aria-label="Indicator" data-show="${show}" data-row="${escapeHtml(row.id)}">${markup}</div>`
+        return `<div class="candl-row-buttons" role="toolbar" aria-label="${escapeHtml(said.indicator)}" data-show="${show}" data-row="${escapeHtml(row.id)}">${markup}</div>`
       }).join('')
       this.rowGroups = new Map([...this.rows.querySelectorAll<HTMLElement>('[data-row]')].map((group) => [group.dataset.row ?? '', { group, top: '', left: '' }]))
     }
@@ -428,7 +443,8 @@ export class ChartControls {
   }
 
   private paneButton(button: PaneButton, title: string, svg: string): string {
-    return `<button type="button" data-pane-button="${button}" aria-label="${title}" title="${title}">${svg}</button>`
+    const name = escapeHtml(title)
+    return `<button type="button" data-pane-button="${button}" aria-label="${name}" title="${name}">${svg}</button>`
   }
 
   private showPane(uid: string | null): void {
@@ -562,25 +578,26 @@ export class ChartControls {
     const signed = (value: number, text: string): string => (value > 0 ? `+${text}` : text)
     const percent = (value: number, base: number): string => (base !== 0 ? `${signed(value, ((value / Math.abs(base)) * 100).toFixed(2))}%` : '—')
     const up = bar.close >= bar.open
+    const said = words()
     const rows: Array<[string, string, ('up' | 'down')?]> = []
     if (target.volume) {
-      rows.push(['Volume', bar.volume.toLocaleString(undefined, { maximumFractionDigits: 8 }), up ? 'up' : 'down'])
-      if (Math.abs(bar.volume) >= 1000) rows.push(['Compact', formatCompact(bar.volume)])
+      rows.push([said.volume, numberFormat(0, 8).format(bar.volume), up ? 'up' : 'down'])
+      if (Math.abs(bar.volume) >= 1000) rows.push([said.compact, formatCompact(bar.volume)])
       if (previous) {
         const change = bar.volume - previous.volume
-        rows.push(['vs previous', previous.volume > 0 ? percent(change, previous.volume) : '—', change >= 0 ? 'up' : 'down'])
+        rows.push([said.vsPrevious, previous.volume > 0 ? percent(change, previous.volume) : '—', change >= 0 ? 'up' : 'down'])
       }
-      rows.push(['Bar', up ? 'Up (close ≥ open)' : 'Down (close < open)', up ? 'up' : 'down'])
+      rows.push([said.bar, up ? said.barUp : said.barDown, up ? 'up' : 'down'])
     } else {
-      rows.push(['Open', price(bar.open)], ['High', price(bar.high)], ['Low', price(bar.low)], ['Close', price(bar.close), up ? 'up' : 'down'])
+      rows.push([said.open, price(bar.open)], [said.high, price(bar.high)], [said.low, price(bar.low)], [said.close, price(bar.close), up ? 'up' : 'down'])
       const base = previous?.close ?? bar.open
       const change = bar.close - base
-      rows.push([previous ? 'Change' : 'Change (from open)', `${signed(change, price(change))} (${percent(change, base)})`, change >= 0 ? 'up' : 'down'])
-      rows.push(['Range', `${price(bar.high - bar.low)} (${percent(bar.high - bar.low, bar.low)})`.replace('(+', '(')])
-      rows.push(['Volume', formatCompact(bar.volume)])
+      rows.push([previous ? said.change : said.changeFromOpen, `${signed(change, price(change))} (${percent(change, base)})`, change >= 0 ? 'up' : 'down'])
+      rows.push([said.range, `${price(bar.high - bar.low)} (${percent(bar.high - bar.low, bar.low)})`.replace('(+', '(')])
+      rows.push([said.volume, formatCompact(bar.volume)])
     }
     const time = formatFullTime(bar.time, this.host.intervalMs(), surface.timeStyle())
-    const title = target.volume ? 'Volume' : this.host.title()
+    const title = target.volume ? said.volume : this.host.title()
     this.details.innerHTML = `<div class="candl-bar-details-head"><span class="candl-bar-details-title">${escapeHtml(title)}</span><span class="candl-bar-details-time">${escapeHtml(time)}</span></div>`
       + `<dl>${rows.map(([name, value, tone]) => `<dt>${escapeHtml(name)}</dt><dd${tone ? ` class="is-${tone}"` : ''}>${escapeHtml(value)}</dd>`).join('')}</dl>`
     const colors = this.host.barColors()

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { frameTimes, liveFeed, openHarness, type FrameTimes } from './support'
+import { frameTimes, liveFeed, openHarness, type FrameTimes, drawingsJson } from './support'
 
 // The time one frame's painting takes (its own work, not the wait for the display), as the
 // middle frame of a few seconds of use. A display at 60 frames a second leaves 16.7 ms for a
@@ -9,21 +9,7 @@ import { frameTimes, liveFeed, openHarness, type FrameTimes } from './support'
 
 const MINUTE = 60_000
 const START = Date.UTC(2026, 0, 1)
-const base = (id: string) => ({ id, lineColor: '#2962ff', lineOpacity: 1, lineWidth: 1, lineStyle: 'solid', locked: false })
 
-/** `lines` trend lines and `notes` notes spread over the last `span` bars of `bars`. */
-function drawingsJson(lines: number, notes: number, bars: number, span: number): string {
-  const at = (index: number): number => START + (bars - span + (index % span)) * MINUTE
-  const out: unknown[] = []
-  for (let i = 0; i < lines; i++) {
-    const from = (i * 37) % (span - 60)
-    out.push({ ...base(`line-${i}`), kind: 'trend-line', name: `Trend Line ${i + 1}`, a: { time: at(from), price: 80 + (i % 40) }, b: { time: at(from + 50), price: 84 + (i % 40) } })
-  }
-  for (let i = 0; i < notes; i++) {
-    out.push({ ...base(`note-${i}`), kind: 'note', name: `Note ${i + 1}`, point: { time: at((i * 53) % span), price: 85 + (i % 30) }, text: `Note ${i + 1}: a level worth watching`, textColor: '#131722', fontSize: 14, bold: false, italic: false, fillColor: '#fff59d', fillOpacity: 1 })
-  }
-  return JSON.stringify(out)
-}
 
 /** Drag the chart left and right and turn the wheel for about `ms`. */
 async function panAndZoom(page: Page, ms: number): Promise<void> {

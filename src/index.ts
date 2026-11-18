@@ -9,6 +9,8 @@ export { Chart }
 export type { ChartIndicator, CreateIndicatorOptions } from './api/chart'
 export type { ChartErrorEvent, ChartEventHandler, ChartEventMap, ChartEventName, ChartPointerEvent, DataLoadedEvent, LoadingEvent, VisibleRange } from './api/events'
 export type { LoadingOptions } from './api/loading'
+export type { ChartState, SavedIndicator, SetStateOptions } from './api/state'
+export { getLocale, setLocale, type ChartWords, type LocaleOptions } from './core/locale'
 export { LoadTimeoutError } from './api/feed'
 export type { IndicatorColors, IndicatorParams, UpdateIndicatorOptions } from './api/indicator-update'
 export type { CrosshairOptions, CrosshairParts, LegendOptions, LegendParts } from './api/options'

@@ -1,4 +1,5 @@
 import { DEFAULT_LOAD_TIMEOUT_MS } from './feed'
+import { words } from '../core/locale'
 import type { ChartTheme } from './types'
 
 /** How the chart loads its bars. */
@@ -56,7 +57,7 @@ export class LoadingIndicator {
     this.element = document.createElement('div')
     this.element.className = 'candl-loading'
     this.element.setAttribute('role', 'status')
-    this.element.setAttribute('aria-label', 'Loading')
+    this.element.setAttribute('aria-label', words().loading)
     this.element.style.cssText = `position:absolute;left:50%;top:50%;width:${SIZE}px;height:${SIZE}px;margin:${-SIZE / 2}px 0 0 ${-SIZE / 2}px;`
       + 'box-sizing:border-box;border-radius:50%;border:3px solid;pointer-events:none;display:none;z-index:3'
     this.paint()

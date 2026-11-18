@@ -11,6 +11,7 @@
 | [Indicators](indicators.md) | Adding, hiding and removing indicators; indicators from your own function |
 | [Built-in indicators](built-in-indicators.md) | All 112, by category, with their names and inputs |
 | [Drawing tools](drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
+| [Saving a chart, and its language](saving-and-language.md) | `getState` and `setState`; `setLocale` for numbers, dates and the chart's words |
 | [What a page downloads](loading.md) | The core, what is fetched on first use, and `chart.ready()` |
 | [API reference](api.md) | Every export and every method, with what it returns |
 | [Developing the package](development.md) | Building, the tests, and the measurements |

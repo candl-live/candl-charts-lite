@@ -3,6 +3,7 @@
  * plus number/time formatting helpers shared by the renderers.
  */
 
+import { monthNames, numberFormat, weekdayNames } from '../core/locale'
 import { UTC_CLOCK, type ZoneClock } from './timezones'
 
 /** Fractional bar-index viewport. Bar i occupies [i, i+1); its center is i + 0.5. */
@@ -288,22 +289,13 @@ export function decimalsForStep(step: number): number {
   return Math.max(0, Math.min(8, -Math.floor(Math.log10(step) + 1e-9)))
 }
 
-/** One cached Intl.NumberFormat per precision — toLocaleString in hot render
- *  paths re-derives locale rules on every call, which is measurable at
- *  dozens-of-labels × 60fps. */
-const priceFormatters = new Map<number, Intl.NumberFormat>()
-
-/** Fixed-precision price with thousands separators. Zero never gets a minus
+/** Fixed-precision price with thousands separators, in the page's language (core/locale: one
+ *  cached format per precision, as toLocaleString in hot render paths is measurably slow). Zero never gets a minus
  *  sign, whether it's -0 (a scale's ticks below zero start at -0 × step) or a
  *  small negative that rounds to zero (pane scales read "-0.00"). */
 export function formatPrice(value: number, precision: number): string {
   if (!isFinite(value)) return '—'
-  let f = priceFormatters.get(precision)
-  if (!f) {
-    f = new Intl.NumberFormat('en-US', { minimumFractionDigits: precision, maximumFractionDigits: precision })
-    priceFormatters.set(precision, f)
-  }
-  const text = f.format(value)
+  const text = numberFormat(precision).format(value)
   return /^-[0.,]+$/.test(text) ? text.slice(1) : text
 }
 
@@ -440,8 +432,6 @@ export function computeTimeTicks(ts: TimeScaleView, clock: ZoneClock = UTC_CLOCK
   return out
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 function pad2(n: number): string {
   return n < 10 ? '0' + n : String(n)
@@ -478,7 +468,7 @@ export function formatDate(d: Date, format: DateFormat): string {
   return format.replace(/yyyy|yy|MMM|MM|dd|QQ/g, (token) => {
     if (token === 'yyyy') return String(year)
     if (token === 'yy') return pad2(year % 100)
-    if (token === 'MMM') return MONTHS[month]
+    if (token === 'MMM') return monthNames()[month]
     if (token === 'MM') return pad2(month + 1)
     if (token === 'dd') return pad2(d.getUTCDate())
     return `Q${Math.floor(month / 3) + 1}`
@@ -516,13 +506,13 @@ export function formatTimeTickLabel(
     const d = new Date(time)
     const p = prevTime !== null ? new Date(prevTime) : null
     if (p && d.getUTCFullYear() !== p.getUTCFullYear()) return String(d.getUTCFullYear())
-    if (!p || d.getUTCMonth() !== p.getUTCMonth()) return MONTHS[d.getUTCMonth()]
+    if (!p || d.getUTCMonth() !== p.getUTCMonth()) return monthNames()[d.getUTCMonth()]
     return String(d.getUTCDate())
   }
   const d = new Date(time + style.clock.offsetMs(time))
   const p = prevTime !== null ? new Date(prevTime + style.clock.offsetMs(prevTime)) : null
   if (!p || d.getUTCDate() !== p.getUTCDate() || d.getUTCMonth() !== p.getUTCMonth() || d.getUTCFullYear() !== p.getUTCFullYear()) {
-    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
+    return `${d.getUTCDate()} ${monthNames()[d.getUTCMonth()]}`
   }
   return clockLabel(d, style.hour12)
 }
@@ -532,7 +522,7 @@ export function formatTimeTickLabel(
 export function formatFullTime(time: number, intervalMs: number, style: TimeStyle = DEFAULT_TIME_STYLE): string {
   const daily = intervalMs >= 86_400_000
   const d = new Date(daily ? time : time + style.clock.offsetMs(time))
-  const date = `${style.dayOfWeek ? `${WEEKDAYS[d.getUTCDay()]} ` : ''}${formatDate(d, style.dateFormat)}`
+  const date = `${style.dayOfWeek ? `${weekdayNames()[d.getUTCDay()]} ` : ''}${formatDate(d, style.dateFormat)}`
   return daily ? date : `${date}  ${clockLabel(d, style.hour12)}`
 }
 

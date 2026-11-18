@@ -16,7 +16,9 @@ import { listenForKeys } from './chart-keys'
 import { drawingsIn, legendPartsOf, titlesOf, wireLayers } from './chart-wiring'
 import { ChartEvents, type ChartEventHandler, type ChartEventName, type VisibleRange } from './events'
 import { LoadingIndicator, loadingSettings, type LoadingSettings } from './loading'
-import { mergedParams, recoloured, type IndicatorColors, type IndicatorParams, type UpdateIndicatorOptions } from './indicator-update'
+import { onLocaleChange } from '../core/locale'
+import { applyState, stateOf, type ChartState, type SetStateOptions } from './state'
+import { lineColors, mergedParams, recoloured, type IndicatorColors, type IndicatorParams, type UpdateIndicatorOptions } from './indicator-update'
 import { LoadWatch } from './load-watch'
 import { PointerEvents } from './pointer-events'
 import type { DrawingToolbar } from './drawing-toolbar'
@@ -55,6 +57,8 @@ export interface ChartIndicator {
   params: Record<string, number>
   pane: IndicatorPane
   visible: boolean
+  /** Line colours by line name, where they were changed with updateIndicator. */
+  colors?: Record<string, string>
 }
 
 /** A chart on a page: made by init(), removed by dispose(). */
@@ -189,6 +193,13 @@ export class Chart {
     })
     requestAnimationFrame(placeControls)
 
+    // A new language for the page: axis labels change width, and the buttons' names change.
+    this.cleanups.push(onLocaleChange(() => {
+      surface.invalidateLayout()
+      surface.invalidate()
+      this.controls.refreshWords()
+    }))
+
     this.loading = loadingSettings(options.loading)
     this.spinner = this.loading.indicator ? new LoadingIndicator(this.host, this.theme) : null
 
@@ -315,6 +326,25 @@ export class Chart {
     const usable = typeof loader === 'object' && loader !== null && typeof loader.getBars === 'function'
     this.feed.setDataLoader(usable ? this.loads.wrap(loader) : loader)
     this.loads.reset()
+  }
+
+  /**
+   * Everything a page would want back next time, as plain JSON: the symbol and
+   * period, the theme, styles, legend and crosshair, the indicators, this
+   * symbol's drawings and the time window. Give it to setState to restore.
+   */
+  getState(): ChartState {
+    return stateOf(this)
+  }
+
+  /**
+   * Put back what getState gave. The bars load through the data loader as
+   * usual and the time window is restored once they're in. `options` leaves
+   * parts out, e.g. { symbol: false, period: false } to keep what the chart shows.
+   */
+  setState(state: ChartState, options?: SetStateOptions): void {
+    this.assertAlive()
+    applyState(this, state, options)
   }
 
   /** Drop the bars and load them again from the data loader: after a failed first load, or when the data changed underneath. */
@@ -591,7 +621,11 @@ export class Chart {
     return this.instances.map((instance) => {
       const definition = resolveIndicator(this.names.get(instance.uid) ?? '')
       const placement = instance.placement ?? definition?.placement ?? 'overlay'
-      return { id: instance.uid, name: this.names.get(instance.uid) ?? instance.id, params: { ...instance.params }, pane: placement === 'overlay' ? 'main' : 'separate', visible: instance.hidden !== true }
+      const colors = lineColors(instance.styles as Record<string, { color?: unknown }> | undefined)
+      return {
+        id: instance.uid, name: this.names.get(instance.uid) ?? instance.id, params: { ...instance.params },
+        pane: placement === 'overlay' ? 'main' : 'separate', visible: instance.hidden !== true, ...(colors ? { colors } : {}),
+      }
     })
   }
 

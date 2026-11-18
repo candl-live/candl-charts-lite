@@ -2,6 +2,7 @@ import { ensureContrast, fillTextWithHalo } from '../../chart/contrast'
 import { formatCompact, formatFullTime, formatIndexed, formatPercentChange, formatPrice } from '../../chart/scales'
 import { textWidth } from '../text-width'
 import { LEGEND_FONT, dashPattern, scaleFont, tagHeight } from '../../chart/themes'
+import { words } from '../../core/locale'
 import type { Candle } from '../../core/types'
 import type { Layer, SurfaceFrame } from '../types'
 
@@ -353,15 +354,16 @@ export class CrosshairLayer implements Layer {
       const value = ensureContrast(up ? frame.colors.up : frame.colors.down, frame.colors.bg)
       const tone = (change: number): string => ensureContrast(change >= 0 ? frame.colors.up : frame.colors.down, frame.colors.bg)
       const legend = this.legend
-      if (legend.open) parts.push({ key: 'O', label: 'O', text: formatPrice(candle.open, this.precision), color: value })
-      if (legend.high) parts.push({ key: 'H', label: 'H', text: formatPrice(candle.high, this.precision), color: value })
-      if (legend.low) parts.push({ key: 'L', label: 'L', text: formatPrice(candle.low, this.precision), color: value })
-      if (legend.close) parts.push({ key: 'C', label: 'C', text: formatPrice(candle.close, this.precision), color: value })
+      const said = words()
+      if (legend.open) parts.push({ key: 'O', label: said.legendOpen, text: formatPrice(candle.open, this.precision), color: value })
+      if (legend.high) parts.push({ key: 'H', label: said.legendHigh, text: formatPrice(candle.high, this.precision), color: value })
+      if (legend.low) parts.push({ key: 'L', label: said.legendLow, text: formatPrice(candle.low, this.precision), color: value })
+      if (legend.close) parts.push({ key: 'C', label: said.legendClose, text: formatPrice(candle.close, this.precision), color: value })
       if (legend.change) {
         const base = index > 0 ? candles[index - 1].close : candle.open
         parts.push({ key: 'change', label: '', text: changeText(candle.close - base, base, this.precision), color: tone(candle.close - base) })
       }
-      if (legend.volume) parts.push({ key: 'Vol', label: 'Vol', text: formatCompact(candle.volume), color: value })
+      if (legend.volume) parts.push({ key: 'Vol', label: said.legendVolume, text: formatCompact(candle.volume), color: value })
     }
     const { symbol, period, exchange } = this.titleParts
     const title = [this.legend.symbol ? symbol : '', this.legend.period ? period : '', this.legend.exchange ? exchange : ''].filter(Boolean).join(' · ')

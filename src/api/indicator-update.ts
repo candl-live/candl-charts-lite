@@ -51,3 +51,13 @@ export function recoloured(instance: IndicatorInstance, colors: IndicatorColors,
   }
   return { ...instance, styles }
 }
+
+/** The colours set on an indicator's lines, by line name (a second line of the same name can't be named, so isn't listed). */
+export function lineColors(styles: Readonly<Record<string, { color?: unknown }>> | undefined): Record<string, string> | undefined {
+  if (!styles) return undefined
+  const colors: Record<string, string> = {}
+  for (const [key, style] of Object.entries(styles)) {
+    if (key.startsWith('plot:') && !key.includes('#') && typeof style?.color === 'string') colors[key.slice(5)] = style.color
+  }
+  return Object.keys(colors).length > 0 ? colors : undefined
+}

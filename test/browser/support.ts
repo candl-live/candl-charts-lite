@@ -208,3 +208,21 @@ declare global {
     events: { onChange: number; onToolChange: number; unsubscribed: number }
   }
 }
+
+const BAR_MINUTE = 60_000
+const BARS_START = Date.UTC(2026, 0, 1)
+
+/** `lines` trend lines and `notes` notes spread over the last `span` of `bars` one-minute bars (the harness's bars), as importDrawings takes them. */
+export function drawingsJson(lines: number, notes: number, bars: number, span: number): string {
+  const at = (index: number): number => BARS_START + (bars - span + (index % span)) * BAR_MINUTE
+  const base = (id: string) => ({ id, lineColor: '#2962ff', lineOpacity: 1, lineWidth: 1, lineStyle: 'solid', locked: false })
+  const out: unknown[] = []
+  for (let i = 0; i < lines; i++) {
+    const from = (i * 37) % Math.max(1, span - 60)
+    out.push({ ...base(`line-${i}`), kind: 'trend-line', name: `Trend Line ${i + 1}`, a: { time: at(from), price: 80 + (i % 40) }, b: { time: at(from + 50), price: 84 + (i % 40) } })
+  }
+  for (let i = 0; i < notes; i++) {
+    out.push({ ...base(`note-${i}`), kind: 'note', name: `Note ${i + 1}`, point: { time: at((i * 53) % span), price: 85 + (i % 30) }, text: `Note ${i + 1}: a level worth watching`, textColor: '#131722', fontSize: 14, bold: false, italic: false, fillColor: '#fff59d', fillOpacity: 1 })
+  }
+  return JSON.stringify(out)
+}

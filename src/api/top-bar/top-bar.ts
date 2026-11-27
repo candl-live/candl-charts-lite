@@ -1,7 +1,9 @@
 import type { ChartColors } from '../../chart/themes'
-import { onLocaleChange } from '../../core/locale'
+import { onLocaleChange, words as pageWords } from '../../core/locale'
 import { checkWords, uiWords as words } from './words'
+import { ENGLISH as KEY_WORDS } from '../ui/words-provider'
 import type { Chart } from '../chart'
+import type { ChartChrome } from '../chrome'
 import type { CustomButton, MainButtonContext } from '../controls'
 import { escapeHtml, iconMarkup } from '../html'
 import type { ChartType } from '../styles'
@@ -15,6 +17,9 @@ import { CUSTOM_MAX, CUSTOM_UNITS, customPeriod, periodLabel, periodName, period
 import { ensureStyle, ICONS, paint } from './style'
 
 export { periodLabel } from './periods'
+
+/** The key button's name: the page's word over English. */
+const keyWords = (): typeof KEY_WORDS => ({ ...KEY_WORDS, ...(pageWords() as Partial<typeof KEY_WORDS>) })
 
 /** Items with a thin line between two of them when they stand side by side (but none between the time frame and the chart type, which go together). */
 const BLOCKS: ReadonlySet<TopBarItem> = new Set(['symbol', 'periods', 'chartType', 'indicators'])
@@ -38,9 +43,13 @@ export class TopBar {
   /** The time frame menu's folded sections. */
   private readonly folded = new Set<Section>()
   private colors: ChartColors
+  /** The API_PROVIDER_KEY picker, its own chunk, made on the key button's first press. */
+  private picker: import('../ui/provider-picker').ProviderPicker | null = null
+  private gone = false
 
   constructor(private readonly container: HTMLElement, private readonly chart: Chart, private readonly menu: () => IndicatorMenu | null,
-    private readonly toggleMenu: () => void, theme: 'light' | 'dark', colors: ChartColors, private readonly addPeriod: (period: Period) => void) {
+    private readonly toggleMenu: () => void, theme: 'light' | 'dark', colors: ChartColors, private readonly addPeriod: (period: Period) => void,
+    private readonly chrome?: ChartChrome) {
     ensureStyle()
     checkWords()
     this.colors = colors
@@ -85,9 +94,19 @@ export class TopBar {
   }
 
   update(settings: TopBarSettings): void {
-    this.settings = { ...settings, items: usableItems(settings.items), periods: usablePeriods(settings.periods) }
+    this.settings = { ...settings, items: this.withKey(usableItems(settings.items)), periods: usablePeriods(settings.periods) }
     this.render()
     if (this.periodMenu?.isOpen()) this.periodMenu.render()
+  }
+
+  /** The items with the API_PROVIDER_KEY picker where the apiProviderKey option puts it: right after the spacer unless placed, none when it's off. */
+  private withKey(items: TopBarSettings['items']): TopBarSettings['items'] {
+    const option = this.chrome?.options.apiProviderKey
+    const on = option === true || (typeof option === 'object' && option !== null && option.show !== false)
+    if (!on) return items.filter((item) => item !== 'apiProviderKey')
+    if (items.includes('apiProviderKey')) return items
+    const spacer = items.indexOf('spacer')
+    return spacer < 0 ? [...items, 'apiProviderKey'] : [...items.slice(0, spacer + 1), 'apiProviderKey', ...items.slice(spacer + 1)]
   }
 
   /** The period, the chart type, the market or the theme changed: the buttons say so, in the chart's colours. */
@@ -99,6 +118,7 @@ export class TopBar {
       if (drop.isOpen()) drop.render()
     }
     this.button('theme')?.setAttribute('aria-checked', String(this.chart.getTheme() === 'dark'))
+    this.picker?.setTheme()
     const w = words()
     const period = this.button('periods')
     if (period) this.periodButton(period, w)
@@ -110,8 +130,11 @@ export class TopBar {
   }
 
   destroy(): void {
+    this.gone = true
     for (const cleanup of this.cleanups.splice(0)) cleanup()
     for (const drop of this.drops()) drop.destroy()
+    this.picker?.destroy()
+    this.picker = null
     const menu = this.menu()
     if (menu) {
       menu.anchor = null
@@ -156,6 +179,10 @@ export class TopBar {
           return `<button type="button" class="has-more" data-item="screenshot" aria-haspopup="menu" aria-expanded="${!!this.shotMenu?.isOpen()}" aria-label="${escapeHtml(w.screenshot)}" title="${escapeHtml(w.screenshot)}">${ICONS.camera}</button>`
         case 'fullscreen':
           return '<button type="button" data-item="fullscreen"></button>'
+        case 'apiProviderKey': {
+          const title = escapeHtml(keyWords().providerButton)
+          return `<button type="button" class="candl-apikey" data-item="apiProviderKey" aria-haspopup="dialog" aria-expanded="${!!this.picker?.isOpen()}" aria-label="${title}" title="${title}">${ICONS.key}</button>`
+        }
         default:
           return '<span class="candl-topbar-spacer"></span>'
       }
@@ -382,6 +409,10 @@ export class TopBar {
         this.closeDrops()
         this.toggleMenu()
         break
+      case 'apiProviderKey':
+        this.closeDrops()
+        this.toggleKey()
+        break
       case 'fullscreen':
         if (this.isFullscreen()) void document.exitFullscreen?.()
         else void this.container.requestFullscreen?.().catch((error: unknown) => console.warn('[candl-charts] full screen was refused', error))
@@ -393,6 +424,21 @@ export class TopBar {
         this.button('theme')?.focus()
         break
     }
+  }
+
+  /** The API_PROVIDER_KEY picker under its button: fetched the first time, then opened or closed. */
+  private toggleKey(): void {
+    const chrome = this.chrome
+    if (this.picker) {
+      this.picker.toggle()
+      return
+    }
+    if (!chrome) return
+    void chrome.part('providerPicker', () => import('../ui/provider-picker')).then((feature) => {
+      if (!feature || this.gone || chrome.host.disposed()) return
+      this.picker ??= new feature.ProviderPicker(chrome, () => this.button('apiProviderKey'), (open) => this.button('apiProviderKey')?.setAttribute('aria-expanded', String(open)))
+      this.picker.open()
+    })
   }
 
   /** The chart as a PNG file, named after its symbol and period. */

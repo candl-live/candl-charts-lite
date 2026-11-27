@@ -21,7 +21,7 @@ const STYLE = `
 .candl-topbar button > strong { font-weight: 400; translate: 0 -0.085em; }
 .candl-topbar button[data-item="periods"] > strong { translate: 0 -0.03em; }
 .candl-topbar button[data-item="indicators"] > strong { font-size: 14px; }
-.candl-topbar button:is([data-item="chartType"], [data-item="screenshot"], [data-item="fullscreen"], [data-item="theme"], [data-custom]) { width: 32px; padding: 0; }
+.candl-topbar button:is([data-item="chartType"], [data-item="screenshot"], [data-item="fullscreen"], [data-item="theme"], [data-item="apiProviderKey"], [data-custom]) { width: 32px; padding: 0; }
 .candl-topbar button:hover { color: var(--cb-fg); background: var(--cb-hover); }
 .candl-topbar button[aria-expanded="true"] { color: var(--cb-fg); background: var(--cb-active); }
 .candl-topbar .has-more { position: relative; }
@@ -62,6 +62,7 @@ export const ensureStyle = (): void => ensureStyleElement('candl-charts-top-bar'
 /** The top bar's icons, on the 24 px grid. */
 export const ICONS = {
   indicators: svg('<g opacity="0.6"><path d="M5.5 19.5V16.5M9.5 19.5V13.5M13.5 19.5V15.5M17.5 19.5V11.5"/></g><path d="M3.5 12.5C6 12.5 7.5 8.5 10 8.5C12.5 8.5 13.5 11.5 15.5 9.5L17.09 7.91"/><circle cx="18.5" cy="6.5" r="2"/>'),
+  key: svg('<circle cx="8.5" cy="15.5" r="3.5"/><path d="M11 13L19.5 4.5M16.5 7.5L19 10M14 10L16 12"/>'),
   camera: svg('<path d="M6 8.5H8L9.5 6.5H15.5L17 8.5H19A1.5 1.5 0 0 1 20.5 10V17A1.5 1.5 0 0 1 19 18.5H6A1.5 1.5 0 0 1 4.5 17V10A1.5 1.5 0 0 1 6 8.5Z"/><circle cx="12.5" cy="13.5" r="3"/>'),
   maximize: svg('<path d="M4.5 9.5V4.5H9.5"/><path d="M15.5 4.5H20.5V9.5"/><path d="M20.5 15.5V20.5H15.5"/><path d="M9.5 20.5H4.5V15.5"/>'),
   minimize: svg('<path d="M9.5 4.5V9.5H4.5"/><path d="M15.5 4.5V9.5H20.5"/><path d="M20.5 15.5H15.5V20.5"/><path d="M4.5 15.5H9.5V20.5"/>'),

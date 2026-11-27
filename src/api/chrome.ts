@@ -18,7 +18,7 @@ type RightBar = Instance<typeof import('./right-bar-feature')['RightBar']>
 type Menus = typeof import('./ui/menus-feature')
 type SelectionBar = Instance<typeof import('./ui/selection-bar-feature')['SelectionBar']>
 type Dialogs = typeof import('./ui/dialogs-feature')
-export type Chunk = 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'menus' | 'selectionBar' | 'dialogs'
+export type Chunk = 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'menus' | 'selectionBar' | 'dialogs' | 'providerPicker'
 
 // What the chart hands the room-keeping and the chunks it brings in.
 export interface ChromeHost {

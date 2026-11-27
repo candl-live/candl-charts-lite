@@ -23,7 +23,7 @@ export class ChromeUi {
         // A period of your own, from the custom row: listed for this chart from now on.
         chrome.settings = { ...chrome.settings, periods: [...chrome.settings.periods, period] }
         this.bar?.update(chrome.settings)
-      })
+      }, chrome)
       this.bar.update(chrome.settings)
     } else {
       this.bar?.destroy()

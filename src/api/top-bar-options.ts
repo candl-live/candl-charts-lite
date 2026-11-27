@@ -4,10 +4,11 @@ import type { Period } from './types'
 /**
  * The top bar's built-in items: the market (its logo and ticker), the time
  * frame menu, the chart type menu, the button that opens the indicator menu,
- * the light/dark switch, the picture (save or copy), full screen, and a spacer
- * that pushes what follows it to the right.
+ * the light/dark switch, the picture (save or copy), full screen, a spacer
+ * that pushes what follows it to the right, and the API_PROVIDER_KEY picker
+ * (shown with the apiProviderKey option, right after the spacer unless placed).
  */
-export type TopBarItem = 'symbol' | 'periods' | 'chartType' | 'indicators' | 'theme' | 'screenshot' | 'fullscreen' | 'spacer'
+export type TopBarItem = 'symbol' | 'periods' | 'chartType' | 'indicators' | 'theme' | 'screenshot' | 'fullscreen' | 'spacer' | 'apiProviderKey'
 
 /** A period the top bar offers; `label` replaces what it is called, on the button ('1D') and in the menu ('1 day'). */
 export interface TopBarPeriod extends Period {

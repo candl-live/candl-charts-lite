@@ -6,7 +6,7 @@ export interface ChartErrorEvent {
   /** What was thrown or rejected. */
   error: unknown
   /** For 'chunk': which part failed to load. */
-  chunk?: 'drawings' | 'indicators' | 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'indicatorMenu' | 'menus' | 'selectionBar' | 'dialogs'
+  chunk?: 'drawings' | 'indicators' | 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'indicatorMenu' | 'menus' | 'selectionBar' | 'dialogs' | 'providerPicker'
 }
 
 /** The time window the chart shows, in epoch milliseconds (it can reach past the loaded bars). */

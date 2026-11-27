@@ -1,4 +1,5 @@
 import { UI_PREFIXES, words, type ChartWords } from '../../core/locale'
+import { ENGLISH as KEY_WORDS } from '../ui/words-provider'
 
 /** The top bar's and the menus' words in English: setLocale replaces any of them. */
 export const ENGLISH = {
@@ -95,7 +96,7 @@ const warned = new Set<string>()
 /** setLocale takes any word whose name starts as the bars' do (their names live here, not in every page's download): warn once about one no bar has a use for. */
 export function checkWords(): void {
   for (const key of Object.keys(words())) {
-    if (UI_PREFIXES.test(key) && !(key in ENGLISH) && !warned.has(key)) {
+    if (UI_PREFIXES.test(key) && !/^(menu|settings|float|popup|inputs)[A-Z]/.test(key) && !(key in ENGLISH) && !(key in KEY_WORDS) && !warned.has(key)) {
       warned.add(key)
       console.warn(`[candl-charts] setLocale: no word is called "${key}"`)
     }

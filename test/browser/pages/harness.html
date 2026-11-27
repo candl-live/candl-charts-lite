@@ -6,7 +6,7 @@
     <title>candl-charts browser tests</title>
     <link rel="icon" href="data:," />
     <style>html, body { margin: 0; height: 100% } #chart, #a, #b { position: absolute; top: 0; bottom: 0 } #chart { left: 0; right: 0 } #a { left: 0; width: 50% } #b { left: 50%; right: 0 }</style>
-    <script type="importmap">{ "imports": { "candl-charts": "/dist/candl-charts.js" } }</script>
+    <script type="importmap">{ "imports": { "candl-charts-lite": "/dist/candl-charts.js" } }</script>
   </head>
   <body>
     <script>
@@ -14,7 +14,7 @@
       document.body.innerHTML = new URLSearchParams(location.search).has('two') ? '<div id="a"></div><div id="b"></div>' : '<div id="chart"></div>'
     </script>
     <script type="module">
-      import * as lib from 'candl-charts'
+      import * as lib from 'candl-charts-lite'
       window.lib = lib
       const MINUTE = 60_000
       /** `count` one-minute bars from 1 Jan 2026, a gentle wave with some noise. */

@@ -9,7 +9,7 @@ Give the chart an element to live in. It fills the element and follows its size,
 ```
 
 ```ts
-import { init, dispose } from 'candl-charts'
+import { init, dispose } from 'candl-charts-lite'
 
 const chart = init('chart')! // an element id, or the element itself; null (hence the !) when the page has no such element
 chart.setSymbol({ ticker: 'BTCUSDT', pricePrecision: 2 })

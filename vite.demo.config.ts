@@ -8,6 +8,6 @@ export default defineConfig({
   root: 'demo',
   define: { __CANDL_CHARTS_VERSION__: JSON.stringify(version) },
   resolve: {
-    alias: [{ find: /^candl-charts$/, replacement: fileURLToPath(new URL('./src/index.ts', import.meta.url)) }],
+    alias: [{ find: /^candl-charts-lite$/, replacement: fileURLToPath(new URL('./src/index.ts', import.meta.url)) }],
   },
 })

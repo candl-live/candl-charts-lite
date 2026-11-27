@@ -5,7 +5,7 @@
     <title>candl-charts load time</title>
     <link rel="icon" href="data:," />
     <style>html, body { margin: 0; height: 100% } #chart { position: absolute; inset: 0 }</style>
-    <script type="importmap">{ "imports": { "candl-charts": "/dist/candl-charts.js" } }</script>
+    <script type="importmap">{ "imports": { "candl-charts-lite": "/dist/candl-charts.js" } }</script>
   </head>
   <body>
     <div id="chart"></div>
@@ -15,7 +15,7 @@
       const withIndicators = query.has('indicators')
       const withDrawings = query.has('drawings')
       const timings = { start: performance.now() }
-      const lib = await import('candl-charts')
+      const lib = await import('candl-charts-lite')
       timings.libraryLoaded = performance.now()
       const bars = []
       let price = 100

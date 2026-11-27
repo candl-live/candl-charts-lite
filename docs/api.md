@@ -7,7 +7,7 @@ Everything the package exports and every method on a chart. Types for all of it 
 ## From the package
 
 ```ts
-import { init, dispose, getSupportedIndicators, getSupportedDrawingTools, getDefaultStyles, setLocale, getLocale, LoadTimeoutError, version } from 'candl-charts'
+import { init, dispose, getSupportedIndicators, getSupportedDrawingTools, getDefaultStyles, setLocale, getLocale, LoadTimeoutError, version } from 'candl-charts-lite'
 ```
 
 | Function | Returns | Notes |

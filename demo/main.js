@@ -1,6 +1,6 @@
 // The demo page: a chart of demo/sample-ohlcv.json, or with ?live a made-up market
 // that ticks every second. ?theme=dark or ?theme=light picks the theme.
-import { init } from 'candl-charts'
+import { init } from 'candl-charts-lite'
 
 // The theme: ?theme=dark or ?theme=light, else the system's.
 const asked = new URLSearchParams(location.search).get('theme')

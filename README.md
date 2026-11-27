@@ -1,4 +1,4 @@
-# candl-charts
+# candl-charts-lite
 
 Financial charts on canvas. Make a chart, tell it the symbol and period, give it a data loader, and it draws. Add any of 112 built-in indicators by name, or your own from a function.
 
@@ -11,7 +11,7 @@ Give the chart an element to live in. It fills the element and follows its size,
 ```
 
 ```ts
-import { init, dispose } from 'candl-charts'
+import { init, dispose } from 'candl-charts-lite'
 
 const chart = init('chart')! // an element id, or the element itself; null (hence the !) when the page has no such element
 chart.setSymbol({ ticker: 'BTCUSDT', pricePrecision: 2 })
@@ -57,11 +57,11 @@ chart.createIndicator('MA', { params: { period: 20 } })
 In a project that uses npm and a bundler, install the package straight from its repository. npm builds it as it installs, which takes about half a minute.
 
 ```sh
-npm install github:candl-live/candl-charts
+npm install github:candl-live/candl-charts-lite
 ```
 
 ```ts
-import { init } from 'candl-charts'
+import { init } from 'candl-charts-lite'
 ```
 
 Your bundler picks up the chart's core and keeps the drawing tools and built-in indicators as separate files, fetched when a chart uses them. The types work with `import` and with `require`, under TypeScript's `bundler`, `node16` and `nodenext` module resolution. To take a newer version later, run the same command again.
@@ -70,7 +70,7 @@ Things to know:
 
 - **What happens on install:** npm clones the repository and builds it on your machine (the `prepare` script), so `dist/` doesn't need to be in the repository. Running `npm install` inside the package itself builds it too.
 - **Access:** if the repository is private, the install works only for people who have access to it.
-- **Versions:** the command above takes the latest `main`. No releases are tagged yet; once they are, a version can be pinned with `npm install github:candl-live/candl-charts#v0.1.0` (the tag's name after the `#`).
+- **Versions:** the command above takes the latest `main`. No releases are tagged yet; once they are, a version can be pinned with `npm install github:candl-live/candl-charts-lite#v0.1.0` (the tag's name after the `#`).
 - **Licence:** the package has no licence file yet, so permission to use it has to come from its owners.
 
 ## Using it on your own website
@@ -80,7 +80,7 @@ You don't need npm on your site. Build the package once, copy the built files to
 **1. Build the files** (once, and again whenever the package changes):
 
 ```sh
-cd candl-charts
+cd candl-charts-lite
 npm install
 npm run build
 ```
@@ -120,11 +120,11 @@ your-site/
 </script>
 ```
 
-To import it by name (`from 'candl-charts'`) in several scripts, add an import map before them:
+To import it by name (`from 'candl-charts-lite'`) in several scripts, add an import map before them:
 
 ```html
 <script type="importmap">
-  { "imports": { "candl-charts": "./vendor/candl-charts/candl-charts.js" } }
+  { "imports": { "candl-charts-lite": "./vendor/candl-charts/candl-charts.js" } }
 </script>
 ```
 
@@ -192,7 +192,7 @@ The demo (`demo/index.html` and `demo/main.js`) shows a chart with every option 
 **From the source** (changes show at once):
 
 ```sh
-cd candl-charts
+cd candl-charts-lite
 npm install
 npm run dev
 ```
@@ -206,7 +206,7 @@ npm install
 npm run build
 ```
 
-Then serve the `candl-charts` folder itself, not `demo/`, because the demo loads `../dist/`. Open `demo/index.html`.
+Then serve the `candl-charts-lite` folder itself, not `demo/`, because the demo loads `../dist/`. Open `demo/index.html`.
 
 **Options in the address:**
 

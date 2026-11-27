@@ -5,7 +5,7 @@
 Everything a chart can be told, in one place: the options `init` takes, and the call that changes each one later. Each part has its own page with the details.
 
 ```ts
-import { init } from 'candl-charts'
+import { init } from 'candl-charts-lite'
 
 const chart = init('chart', {
   theme: 'dark',

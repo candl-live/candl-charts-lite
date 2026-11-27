@@ -1,11 +1,11 @@
 {
-  "name": "candl-charts",
+  "name": "candl-charts-lite",
   "version": "0.0.0",
   "private": true,
   "description": "Financial charts on canvas: init a chart, give it a data loader, and it draws.",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/candl-live/candl-charts.git"
+    "url": "git+ssh://git@github.com/candl-live/candl-charts-lite.git"
   },
   "engines": {
     "node": ">=20"

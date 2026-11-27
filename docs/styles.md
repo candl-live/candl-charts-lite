@@ -71,7 +71,7 @@ chart.setStyles({
 A chart starts with the light or dark defaults, by its theme (`init('chart', { theme: 'dark' })` or `chart.setTheme('dark')`). A colour you leave as `null` follows the theme when it changes; a colour you set stays. `getDefaultStyles('light')` and `getDefaultStyles('dark')` (imported from the package) return each set with its colours written out, to start your own from:
 
 ```ts
-import { getDefaultStyles } from 'candl-charts'
+import { getDefaultStyles } from 'candl-charts-lite'
 
 const mine = getDefaultStyles('dark')
 mine.candle.bar.upColor = '#26a69a'

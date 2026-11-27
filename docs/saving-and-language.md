@@ -41,7 +41,7 @@ if (saved) chart.setState(JSON.parse(saved))
 `setLocale` sets the language every chart on the page writes in: how numbers are written, the names of the months and days, and the chart's own words. It is one setting for the whole page. Charts already on the page redraw in it at once.
 
 ```ts
-import { setLocale } from 'candl-charts'
+import { setLocale } from 'candl-charts-lite'
 
 setLocale({ locale: 'de-DE' })                         // 1.234,50 · März · Mo
 setLocale({ locale: 'de-DE', words: { volume: 'Volumen', zoomIn: 'Vergrößern' } })

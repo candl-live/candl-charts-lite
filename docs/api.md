@@ -100,7 +100,7 @@ The chart listens for the pointer only while `crosshairMove` or `click` has a ha
 | `setIndicatorVisible(id, visible)` | whether it was there | A hidden indicator keeps its legend row, dimmed |
 | `removeIndicator(id)` | whether it was there | |
 | `getIndicators()` | `[{ id, name, params, pane, visible }]` | In the order they were added |
-| `openIndicatorMenu()` / `closeIndicatorMenu()` | nothing | The indicator popup (candl.live's indicator window: search, favourites, the indicators on the chart), with or without the top bar. See [Indicator popup](indicator-popup.md) |
+| `openIndicatorMenu()` / `closeIndicatorMenu()` | nothing | The indicator popup (candl.live's indicator window: search, favourites, adding by keyboard, how many are on the chart and Clear all), with or without the top bar. See [Indicator popup](indicator-popup.md) |
 | `openIndicatorSettings(id)` | nothing | An indicator's settings: Inputs, Style (line colours), Visibility; changes go through `updateIndicator` and `setIndicatorVisible`, Cancel puts them back. See [Indicator settings](indicator-settings.md) |
 
 ## Drawings

@@ -3,7 +3,7 @@
 // setLegend and setCrosshair. Pure: the dialog (chart-settings.ts) draws it, the tests read it.
 import { DATE_FORMATS, formatDate } from '../../chart/scales'
 import { LINE_DASHES, SCALE_TEXT_SIZES } from '../../chart/themes'
-import { CITY_ZONES, clockFor, EXCHANGE_ZONE, LOCAL_ZONE, UTC_ZONE } from '../../chart/timezones'
+import { CITY_ZONES, clockFor, LOCAL_ZONE, UTC_ZONE } from '../../chart/timezones'
 import type { CrosshairParts, LegendParts } from '../options'
 import type { ChartStyles, ChartStylesInput, LineStyle } from '../styles'
 import type { ENGLISH } from './words'
@@ -159,13 +159,13 @@ export function offsetText(offsetMs: number): string {
   return `UTC${minutes > 0 ? '+' : '-'}${Math.floor(Math.abs(minutes) / 60)}${rest ? `:${String(rest).padStart(2, '0')}` : ''}`
 }
 
-/** The time zone list, candl.live's: UTC, Exchange and This computer, then the cities by today's offset, "(UTC+5:30) Kolkata". */
+/** The time zone list, candl.live's: UTC and This computer, then the cities by today's offset, "(UTC+5:30) Kolkata". (candl.live's
+ *  Exchange follows the market's own zone, which the package doesn't know, so it isn't offered.) */
 function zoneChoices(w: Words, now = Date.now()): Choice[] {
   const cities = CITY_ZONES.map(([zone, city], order) => ({ zone, city, order, offset: clockFor(zone).offsetMs(now) }))
     .sort((a, b) => a.offset - b.offset || a.order - b.order)
   return [
     { value: UTC_ZONE, label: 'UTC' },
-    { value: EXCHANGE_ZONE, label: w.settingsZoneExchange },
     { value: LOCAL_ZONE, label: w.settingsZoneLocal },
     ...cities.map(({ zone, city, offset }) => ({ value: zone, label: `(${offsetText(offset)}) ${city}` })),
   ]

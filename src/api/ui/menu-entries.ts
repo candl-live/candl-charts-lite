@@ -77,6 +77,7 @@ export function priceAxisEntries(chrome: ChartChrome, openSettings: (tab: 'scale
   return [
     { id: 'auto', label: w.menuAuto, checked: surface.isPriceAuto(), run: () => surface.setPriceAuto(!surface.isPriceAuto()) },
     { id: 'lockRatio', label: w.menuLockRatio, checked: surface.lockRatio !== null, disabled: surface.priceMode === 'log', run: () => surface.setLockRatio(surface.lockRatio === null) },
+    { id: 'mainOnly', label: w.menuMainOnly, checked: surface.mainSeriesOnly, run: () => surface.setMainSeriesOnly(!surface.mainSeriesOnly) },
     { id: 'invert', label: w.menuInvert, checked: surface.priceInverted, run: () => surface.setPriceInverted(!surface.priceInverted) },
     { separator: true },
     mode('regular', w.menuRegular, 'regular'),

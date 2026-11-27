@@ -4,7 +4,7 @@
 /** The right-click menus' ids, as `exclude` takes them (see docs/context-menus.md). */
 export type ContextMenuItem =
   | 'resetView' | 'copyPrice' | 'paste' | 'lockCursor' | 'objectTree' | 'removeDrawings' | 'removeIndicators' | 'settings'
-  | 'auto' | 'lockRatio' | 'invert' | 'regular' | 'percent' | 'indexed' | 'log' | 'labels' | 'lines' | 'moreSettings'
+  | 'auto' | 'lockRatio' | 'mainOnly' | 'invert' | 'regular' | 'percent' | 'indexed' | 'log' | 'labels' | 'lines' | 'moreSettings'
   | 'visualOrder' | 'intervals' | 'clone' | 'copy' | 'lock' | 'hide' | 'delete' | 'drawingSettings'
   | 'moveTo' | 'visibility' | 'indicatorSettings' | 'remove'
 

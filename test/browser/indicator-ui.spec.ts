@@ -139,4 +139,18 @@ test.describe('the indicator settings', () => {
     expect(JSON.stringify(after.colors ?? {})).not.toContain('#2962ff')
     expect(await page.evaluate((id) => window.chart.getIndicators()[0].id === id, id)).toBe(true)
   })
+
+  test('the gear on the indicator\'s legend row opens its settings, as on candl.live', async ({ page }) => {
+    await openHarness(page)
+    await page.evaluate(async () => {
+      window.makeChart('chart', { options: { controls: { indicator: { show: 'always' } } } })
+      window.chart.createIndicator('RSI')
+      await window.chart.ready()
+      for (let tries = 0; tries < 100 && !document.querySelector('#chart [data-row-button="settings"]'); tries += 1) await new Promise((done) => setTimeout(done, 30))
+    })
+    const gear = page.locator('#chart [data-row-button="settings"]')
+    await expect(gear).toHaveAttribute('aria-label', 'Settings')
+    await gear.click()
+    await expect(page.getByRole('dialog', { name: 'Relative Strength Index' })).toBeVisible()
+  })
 })

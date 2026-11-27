@@ -9,8 +9,8 @@ import { ensureStyleElement, escapeHtml, iconMarkup, isIcon } from './html'
 export type MainButton = 'zoomOut' | 'zoomIn' | 'scrollLeft' | 'scrollRight' | 'reset'
 /** An indicator pane's buttons, shown at its top right. */
 export type PaneButton = 'moveUp' | 'moveDown' | 'remove' | 'collapse' | 'maximize'
-/** An indicator's buttons, shown after its row in the legend: show or hide it, remove it. */
-export type IndicatorButton = 'visibility' | 'remove'
+/** An indicator's buttons, shown after its row in the legend: show or hide it, its settings, remove it. */
+export type IndicatorButton = 'visibility' | 'settings' | 'remove'
 /** The price axis's buttons, at its foot. */
 export type PriceAxisButton = 'auto' | 'log' | 'percent'
 
@@ -54,7 +54,7 @@ export interface ControlsOptions {
 
 export const MAIN_BUTTONS: readonly MainButton[] = ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset']
 export const PANE_BUTTONS: readonly PaneButton[] = ['moveUp', 'moveDown', 'remove', 'collapse', 'maximize']
-export const INDICATOR_BUTTONS: readonly IndicatorButton[] = ['visibility', 'remove']
+export const INDICATOR_BUTTONS: readonly IndicatorButton[] = ['visibility', 'settings', 'remove']
 
 const icon = (path: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`
@@ -73,6 +73,7 @@ const ICONS = {
   maximize: icon('<path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/>'),
   restore: icon('<path d="M9 5v4H5M19 9h-4V5M15 19v-4h4M5 15h4v4"/>'),
   eye: icon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+  settings: icon('<circle cx="12" cy="12" r="3.1"/><path d="M19.2 12a7.2 7.2 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7.4 7.4 0 0 0-2.1-1.2L14.3 3h-4l-.4 2.7a7.4 7.4 0 0 0-2.1 1.2l-2.3-1-2 3.4 2 1.5a7.2 7.2 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7.4 7.4 0 0 0 2.1 1.2l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 2.1-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/>'),
   eyeOff: icon('<path d="M4 4l16 16M9.9 5.7A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.2 3.9M6.3 7.6A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a9.4 9.4 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
 }
 
@@ -401,6 +402,10 @@ export class ChartControls {
             const title = escapeHtml(row.hidden ? said.showIndicator : said.hideIndicator)
             return `<button type="button" data-row-button="visibility" aria-label="${title}" title="${title}">${row.hidden ? ICONS.eyeOff : ICONS.eye}</button>`
           }
+          if (button === 'settings') {
+            const title = escapeHtml(said.indicatorSettings)
+            return `<button type="button" data-row-button="settings" aria-label="${title}" title="${title}">${ICONS.settings}</button>`
+          }
           const remove = escapeHtml(said.removeIndicator)
           return `<button type="button" data-row-button="remove" aria-label="${remove}" title="${remove}">${ICONS.remove}</button>`
         }).join('')
@@ -442,6 +447,8 @@ export class ChartControls {
     if (button.dataset.rowButton === 'visibility') {
       const row = this.rowBoxes.find((entry) => entry.id === id)
       this.host.setIndicatorVisible(id, row ? row.hidden : true)
+    } else if (button.dataset.rowButton === 'settings') {
+      (this.host.chart as { openIndicatorSettings(id: string): void }).openIndicatorSettings(id)
     } else if (button.dataset.rowButton === 'remove') {
       this.host.removeIndicator(id)
       this.hoveredRow = null

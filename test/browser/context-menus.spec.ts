@@ -56,7 +56,7 @@ test.describe('right-click menus', () => {
     const { price } = await places(page)
     await page.mouse.click(price[0], price[1], { button: 'right' })
     await expect(page.getByRole('menu', { name: 'Price scale' })).toBeVisible()
-    expect(await items(page)).toEqual(['Auto (fits data to screen)', 'Lock price to bar ratio', 'Invert scale', '---', 'Regular', 'Percent', 'Indexed to 100', 'Logarithmic',
+    expect(await items(page)).toEqual(['Auto (fits data to screen)', 'Lock price to bar ratio', 'Scale price chart only', 'Invert scale', '---', 'Regular', 'Percent', 'Indexed to 100', 'Logarithmic',
       '---', 'Labels', 'Lines', '---', 'More settings…'])
     await page.getByRole('menuitemradio', { name: 'Logarithmic' }).click()
     expect(await page.evaluate(() => (window.chart as unknown as { surface: { priceMode: string } }).surface.priceMode)).toBe('log')

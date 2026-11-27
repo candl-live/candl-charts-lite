@@ -15,7 +15,7 @@ Every change shows on the chart at once and goes through the public API: `setSty
 | Tab | Section | Rows | What they set |
 |---|---|---|---|
 | Symbol | the chart type's name | Candles, Heikin Ashi, Volume Candles, Range: Colour bars based on previous close, Body, Borders, Wick (each on/off with its up and down colours). Hollow Candles: Body, Borders, Wick. Bars, HLC Bars, High-Low: previous close, Up colour, Down colour, Thin bars. Line, Step: Line (colour, width). Area, HLC Area: Line, Fill (top and bottom, with opacity). Columns: previous close, Up, Down. The rest: Up and Down colours | `candle.bar`, `candle.area` |
-| | Data modification | Timezone (UTC, Exchange, This computer, then the cities by today's offset) | `timezone` |
+| | Data modification | Timezone (UTC, This computer, then the cities by today's offset) | `timezone` |
 | Status line | Instrument | Status line (the legend at all), Title (symbol, interval, exchange), Chart values (O, H, L, C), Bar change values, Volume | `setLegend` |
 | | Indicators | Titles, Inputs, Values | `setLegend` (`indicators`, `indicatorInputs`, `indicatorValues`) |
 | Scales and lines | Price labels & lines | Countdown to bar close; Symbol (value, line, and the price line's colour, width and style); Indicators (value); High and low (value, line) | `candle.priceMark`, `indicator.lastValueMark` |

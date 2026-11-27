@@ -7,7 +7,7 @@ A right-click (or a long press where the browser turns one into a `contextmenu`)
 | Where | Menu | Items (ids for `exclude`) |
 |---|---|---|
 | The chart's background, or an indicator pane away from its line | **Chart** | Reset chart view (`resetView`); Copy price … (`copyPrice`), Paste (`paste`); Lock vertical cursor line by time (`lockCursor`); Object tree (`objectTree`); Remove *n* drawings (`removeDrawings`), Remove *n* indicators (`removeIndicators`); Settings… (`settings`) |
-| The price axis | **Price scale** | Auto (fits data to screen) (`auto`), Lock price to bar ratio (`lockRatio`), Invert scale (`invert`); Regular, Percent, Indexed to 100, Logarithmic (`regular`, `percent`, `indexed`, `log`); Labels › (`labels`), Lines › (`lines`); More settings… (`moreSettings`) |
+| The price axis | **Price scale** | Auto (fits data to screen) (`auto`), Lock price to bar ratio (`lockRatio`), Scale price chart only (`mainOnly`), Invert scale (`invert`); Regular, Percent, Indexed to 100, Logarithmic (`regular`, `percent`, `indexed`, `log`); Labels › (`labels`), Lines › (`lines`); More settings… (`moreSettings`) |
 | A drawing (it is selected first) | **Drawing** | Visual order › (`visualOrder`), Visibility on intervals › (`intervals`); Clone (`clone`), Copy (`copy`); Lock or Unlock (`lock`), Hide (`hide`), Delete (`delete`); Settings… (`drawingSettings`) |
 | An indicator's line, or its row in the legend | **Indicator** | Move to › Main chart / Pane below main chart (`moveTo`); Hide or Show (`visibility`), Settings… (`indicatorSettings`); Remove (`remove`) |
 | The time axis | none | candl.live has no menu there either; the browser's own menu doesn't open |

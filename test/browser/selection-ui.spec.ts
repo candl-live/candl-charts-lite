@@ -37,6 +37,11 @@ test.describe('the bar over a selection', () => {
     const box = await bar.boundingBox()
     expect(box!.height).toBe(40)
     expect(await bar.locator('[data-action="width"]').evaluate((button) => button.getBoundingClientRect().height)).toBe(28)
+    // More opens the drawing's own menu; its items act.
+    await bar.locator('[data-action="more"]').click()
+    await expect(page.getByRole('menu', { name: 'Drawing' })).toBeVisible()
+    await page.getByRole('menuitem', { name: 'Lock' }).click()
+    await expect.poll(() => page.evaluate(() => window.chart.getDrawings()[0].locked)).toBe(true)
     // A press in empty chart lets the drawing go, and the bar goes.
     await page.mouse.click(300, 600)
     await expect(bar).toBeHidden()
@@ -118,6 +123,13 @@ test.describe('the bar over a selection', () => {
     const bar = page.getByRole('toolbar', { name: 'Selection' })
     await expect(bar).toBeVisible()
     expect(await bar.locator('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-action')))).toEqual(['move', 'settings', 'visibility', 'remove', 'more'])
+    // More opens the indicator's own menu; Settings… in it opens its settings.
+    await bar.locator('[data-action="more"]').click()
+    await expect(page.getByRole('menu', { name: 'Indicator' })).toBeVisible()
+    await page.getByRole('menuitem', { name: 'Settings…' }).click()
+    await expect(page.getByRole('dialog', { name: 'Simple Moving Average' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'Simple Moving Average' })).toBeHidden()
     await bar.locator('[data-action="visibility"]').click()
     await expect.poll(() => page.evaluate(() => window.chart.getIndicators()[0].visible)).toBe(false)
     await bar.locator('[data-action="remove"]').click()

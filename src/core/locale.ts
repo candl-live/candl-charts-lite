@@ -44,6 +44,8 @@ export interface ChartWords extends UiWords, IndicatorUiWords, DrawingUiWords, P
   movePaneUp: string
   movePaneDown: string
   removeIndicator: string
+  /** An indicator's row button that opens its settings. */
+  indicatorSettings: string
   showIndicator: string
   hideIndicator: string
   indicator: string
@@ -176,6 +178,7 @@ export const DEFAULT_WORDS: Readonly<ChartWords> = Object.freeze({
   movePaneUp: 'Move pane up',
   movePaneDown: 'Move pane down',
   removeIndicator: 'Remove indicator',
+  indicatorSettings: 'Settings',
   showIndicator: 'Show indicator',
   hideIndicator: 'Hide indicator',
   indicator: 'Indicator',

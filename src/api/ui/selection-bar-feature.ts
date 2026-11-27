@@ -8,7 +8,8 @@ import { openPalette } from './drawing-colour'
 import { ensureDrawingStyle } from './drawing-style'
 import { icon } from './icons'
 import { openContextMenu } from './menu'
-import { drawingMenuEntries, indicatorMenuEntries } from './menu-entries'
+import { drawingMenuEntries, indicatorMenuEntries, menuOptions, withoutExcluded } from './menu-entries'
+import { ui } from './words'
 import { drawingWords } from './words-drawings'
 
 type Drawing = import('../../drawings/types').Drawing
@@ -214,8 +215,16 @@ export class SelectionBar {
     const indicator = this.chrome.host.indicators.getSelected()
     if (action === 'move') return
     if (action === 'more') {
-      const entries = drawing ? drawingMenuEntries(this.chrome, drawing.id) : indicator ? indicatorMenuEntries(this.chrome, indicator) : []
-      if (entries.length > 0) openContextMenu(container, entries, button, { label: button.getAttribute('aria-label') ?? '', paint: (element) => paint(element, this.chrome.host.theme(), this.chrome.host.colors()) })
+      // The same menu a right-click on it opens, less what the contextMenu option leaves out.
+      const said = ui()
+      const entries = withoutExcluded(drawing ? drawingMenuEntries(this.chrome, drawing.id) : indicator ? indicatorMenuEntries(this.chrome, indicator) : [], menuOptions(this.chrome).exclude)
+      if (entries.length === 0) return
+      const menu = openContextMenu(container, entries, button, {
+        label: drawing ? said.menuDrawing : said.menuIndicator,
+        paint: (element) => paint(element, this.chrome.host.theme(), this.chrome.host.colors()),
+        onClose: () => this.chrome.closers.delete(menu.close),
+      })
+      this.chrome.closers.add(menu.close)
       return
     }
     if (!drawing) {

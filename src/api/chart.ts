@@ -24,7 +24,7 @@ import { PointerEvents } from './pointer-events'
 import type { DrawingToolbar } from './drawing-toolbar'
 import { ChartChrome } from './chrome'
 import type { LogoOptions, LogoSettings } from './logo'
-import type { TopBarOptions, TopBarSettings } from './top-bar-options'
+import type { BottomBarOptions, BottomBarSettings, RightBarOptions, RightBarSettings, TopBarOptions, TopBarSettings } from './top-bar-options'
 import { parseDrawingsJson, resolveDrawingTool, supportedDrawingTools, type ChartDrawing, type DrawingOptions } from './drawings'
 import { DEFAULT_CROSSHAIR, DEFAULT_LEGEND, mergeParts, type CrosshairOptions, type CrosshairParts, type LegendOptions, type LegendParts } from './options'
 import { defineCustomIndicator, isBuiltinIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
@@ -258,9 +258,9 @@ export class Chart {
     })
     this.chrome = new ChartChrome({
       chart: this, container, host: this.host, cleared: Promise.resolve(true), events: this.events, disposed: () => this.disposed,
-      theme: () => this.theme, colors: () => resolvedColors(this.theme, this.settings), sidebar: () => this.toolbar?.element ?? null,
-      relayout: () => this.setSize(), surface,
-    }, options.topBar, options.indicatorMenu, this.drawingOptions.toolbar === true, options.logo)
+      theme: () => this.theme, colors: () => resolvedColors(this.theme, this.settings), sidebar: () => this.toolbar,
+      drawings: () => this.drawings, relayout: () => this.setSize(), surface,
+    }, options.topBar, options.indicatorMenu, this.drawingOptions.toolbar === true, options.logo, options.bottomBar, options.rightBar)
     this.applyPriceAxisButtons(options.controls?.priceAxis)
     // The drawing tools are their own download: fetched now when the chart is given them, else when first used.
     if (options.drawings) void this.loadDrawings()
@@ -306,6 +306,7 @@ export class Chart {
     if (this.drawings) this.drawings.setStorageScope(symbol.ticker)
     else if (drawingsIn(this.storedDrawings()).length > 0) void this.loadDrawings()
     this.updateWatermark()
+    this.chrome.sync()
   }
 
   getSymbol(): SymbolInfo | null {
@@ -629,7 +630,6 @@ export class Chart {
     this.theme = theme === 'dark' ? 'dark' : 'light'
     this.surface.setTheme(this.theme)
     this.controls.setTheme(this.theme)
-    this.toolbar?.setTheme(this.theme)
     this.spinner?.setTheme(this.theme)
     this.chrome.sync()
   }
@@ -742,6 +742,26 @@ export class Chart {
 
   getTopBar(): TopBarSettings {
     return this.chrome.getTopBar()
+  }
+
+  /** The bar under the chart: ranges, Go to, a UTC clock (see BottomBarOptions). */
+  setBottomBar(options: boolean | BottomBarOptions): void {
+    this.assertAlive()
+    this.chrome.setBottomBar(options)
+  }
+
+  getBottomBar(): BottomBarSettings {
+    return this.chrome.getBottomBar()
+  }
+
+  /** The bar down the right edge, with Layers (see RightBarOptions). */
+  setRightBar(options: boolean | RightBarOptions): void {
+    this.assertAlive()
+    this.chrome.setRightBar(options)
+  }
+
+  getRightBar(): RightBarSettings {
+    return this.chrome.getRightBar()
   }
 
   /** The CandL logo at the bottom left: true/false, or { show, link } (link: null for none; default https://candl.live). */
@@ -913,6 +933,7 @@ export class Chart {
       toolChanged: () => this.toolChanged(), cleanups: this.cleanups,
       changed: () => {
         this.toolbar?.sync()
+        this.chrome.changed()
         this.drawingOptions.onChange?.()
       },
     })
@@ -921,8 +942,9 @@ export class Chart {
       this.toolbar = new DrawingToolbar(this.container, sidebarHost(drawings, (kind) => this.allowedTools.has(kind), () => {
         this.toolChanged()
         this.host.parentElement?.focus({ preventScroll: true })
-      }), this.theme)
+      }, this, this.drawingOptions.themeButton !== false), this.theme)
       this.chrome.place()
+      this.chrome.sync()
     }
     const tool = this.pendingTool
     this.pendingTool = null

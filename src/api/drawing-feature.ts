@@ -4,3 +4,4 @@
 export { listedDrawings, makeDrawingLayer } from './drawing-attach'
 export { DrawingToolbar, sidebarHost } from './drawing-toolbar'
 export { drawingKeys } from './drawing-keys'
+export { icon as drawingIcon } from '../drawings/drawing-icons'

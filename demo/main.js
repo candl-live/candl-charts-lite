@@ -10,15 +10,23 @@ document.documentElement.dataset.theme = theme
 const params = new URLSearchParams(location.search)
 const live = params.has('live')
 
+const SAMPLE_LOGO = logo('#7c3aed', 'T')
+const LIVE_LOGO = logo('#0e9f6e', 'L')
+
 const chart = init('chart', {
   theme,
 
-  // The bar along the top: the periods the data loader below can answer, the indicator menu, the theme switch and a picture.
+  // The bar along the top: the market (its logo and ticker; a press calls onSymbolClick), the time frame menu with the
+  // periods the data loader below can answer, the chart type menu, the indicator menu, then a picture of the chart
+  // (save, copy or open it) and full screen. 'theme' puts the light/dark switch here too.
   topBar: {
-    items: ['periods', 'indicators', 'spacer', 'theme', 'screenshot'],
+    items: ['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen'],
     periods: live
       ? [{ span: 1, type: 'minute' }, { span: 5, type: 'minute' }, { span: 15, type: 'minute' }, { span: 1, type: 'hour' }]
       : [{ span: 1, type: 'day' }, { span: 1, type: 'week' }, { span: 1, type: 'month' }],
+    // No row for a time frame of your own: the loaders below answer only the periods listed.
+    customPeriod: false,
+    onSymbolClick: ({ chart }) => console.log('symbol pressed:', chart.getSymbol()?.ticker),
   },
 
   // The indicator menu (the top bar's Indicators button, or chart.openIndicatorMenu()): favourites first.
@@ -29,8 +37,23 @@ const chart = init('chart', {
     custom: true,                // list the indicators made with createCustomIndicator
   },
 
+  // The bar under the chart: range buttons, Go to and the time in UTC. Each range switches to a period the loader below
+  // answers (null leaves a button out): the sample has daily, weekly and monthly bars; ?live has 1m, 5m, 15m and 1h.
+  bottomBar: {
+    ranges: live
+      ? { '1D': { span: 1, type: 'minute' }, '5D': { span: 5, type: 'minute' }, '1M': { span: 1, type: 'hour' }, '3M': { span: 1, type: 'hour' },
+          '6M': null, YTD: null, '1Y': null, '5Y': null, All: { span: 1, type: 'hour' } }
+      : { '1D': null, '5D': null, '1M': { span: 1, type: 'day' }, '3M': { span: 1, type: 'day' }, '6M': { span: 1, type: 'day' },
+          YTD: { span: 1, type: 'day' }, '1Y': { span: 1, type: 'day' }, '5Y': { span: 1, type: 'week' }, All: { span: 1, type: 'month' } },
+    goTo: true,   // the calendar: scroll to a date
+    clock: true,  // the time now, in UTC
+  },
+
+  // The bar down the right edge: Layers, the drawings and indicators on the chart (open: 'layers' opens it at once).
+  rightBar: { items: ['layers'], open: null },
+
   // The CandL logo at the bottom left, a link to candl.live.
-  logo: { show: true, link: 'https://candl.live' },
+  logo: { show: true, link: 'https://candl.live/' },
 
   // The legend at the top left: one switch for each part.
   legend: {
@@ -66,12 +89,13 @@ const chart = init('chart', {
     main: { show: 'hover', buttons: ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset'] },
     pane: { show: 'hover', buttons: ['moveUp', 'moveDown', 'remove', 'collapse', 'maximize'] },
     indicator: { show: 'hover', buttons: ['visibility', 'remove'] },
-    priceAxis: { show: 'hover', buttons: ['auto', 'log'] },  // also 'percent'
+    priceAxis: { show: 'always', buttons: ['auto', 'log'] },  // also 'percent'
   },
 
   // The drawing tools.
   drawings: {
     toolbar: true,       // the sidebar down the left edge
+    themeButton: true,   // the light/dark switch at its foot
     magnet: 'weak',     // 'off', 'weak' or 'strong'
     keyboard: true,     // Escape, Delete, Enter, Ctrl/Cmd+Z and +Shift+Z (or +Y) while the chart has focus
     tools: [
@@ -155,12 +179,12 @@ const chart = init('chart', {
 window.chart = chart
 if (live) {
   // ?live: a made-up market on 1-minute bars that ticks every second, shown in 1m, 5m, 15m or 1h bars.
-  chart.setSymbol({ ticker: 'LIVE-DEMO', exchange: 'Demo Exchange' })
+  chart.setSymbol({ ticker: 'LIVE-DEMO', name: 'A made-up live market', exchange: 'Demo Exchange', logo: LIVE_LOGO })
   chart.setPeriod({ span: 1, type: 'minute' })
   chart.setStyles({ candle: { priceMark: { last: { countdown: true } } } })
   chart.setDataLoader(liveLoader(11349.5))
 } else {
-  chart.setSymbol({ ticker: 'TestSymbol', exchange: 'Demo Exchange' })
+  chart.setSymbol({ ticker: 'TestSymbol', name: 'Sample daily bars', exchange: 'Demo Exchange', logo: SAMPLE_LOGO })
   chart.setPeriod({ span: 1, type: 'day' })
   // 978 daily bars, from demo/sample-ohlcv.json, and the same as weekly and monthly bars.
   const daily = await fetch('./sample-ohlcv.json').then((response) => response.json())
@@ -168,6 +192,12 @@ if (live) {
   chart.setDataLoader({
     getBars: ({ period, callback }) => callback(byPeriod[period.type] ?? [], false),
   })
+}
+
+/** A round logo for the top bar, as an inline SVG: any image URL works (setSymbol's `logo`). */
+function logo(fill, letter) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="${fill}"/><text x="10" y="14.2" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#fff">${letter}</text></svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 
 /** Bars joined into longer ones: `bucketOf` gives the start of the bar each one goes in. Oldest first, in and out. */

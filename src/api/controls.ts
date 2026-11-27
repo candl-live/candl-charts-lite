@@ -164,7 +164,7 @@ export function priceAxisGroup(group: ControlsOptions['priceAxis']): { buttons: 
     console.warn(`[candl-charts] no price axis button is called "${button}"; they are: ${known.join(', ')}`)
     return false
   })
-  const show = group === false ? 'never' : group?.show === 'always' || group?.show === 'never' ? group.show : 'hover'
+  const show = group === false ? 'never' : group?.show === 'hover' || group?.show === 'never' ? group.show : 'always'
   return { buttons, show }
 }
 

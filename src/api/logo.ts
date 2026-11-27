@@ -8,7 +8,7 @@ export interface LogoSettings {
   link: string | null
 }
 
-export const DEFAULT_LOGO: Readonly<LogoSettings> = { show: true, link: 'https://candl.live' }
+export const DEFAULT_LOGO: Readonly<LogoSettings> = { show: true, link: 'https://candl.live/' }
 
 /** `current` with `given` applied (the logo itself leaves out, with a warning, a link that isn't http or https). */
 export function resolveLogo(current: LogoSettings, given: LogoOptions | undefined): LogoSettings {

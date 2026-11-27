@@ -276,11 +276,11 @@ test.describe('the view and the pointer', () => {
       return seen.paintSeen.get(surface.lastFrame)
     })
     const box = (await page.locator('#chart canvas').first().boundingBox())!
-    // Far below the line, where nothing lights up.
-    await page.mouse.move(box.x + 60, box.y + box.height - 60)
+    // Far below the line, where nothing lights up (and clear of the logo at the bottom left).
+    await page.mouse.move(box.x + 200, box.y + box.height - 60)
     await page.evaluate(() => window.drawn(2))
     const before = await frame()
-    for (let i = 0; i < 10; i += 1) await page.mouse.move(box.x + 60 + i * 8, box.y + box.height - 60)
+    for (let i = 0; i < 10; i += 1) await page.mouse.move(box.x + 200 + i * 8, box.y + box.height - 60)
     await page.evaluate(() => window.drawn(2))
     expect(await frame()).toBe(before)
     const overlayDrawn = await page.evaluate(() => {

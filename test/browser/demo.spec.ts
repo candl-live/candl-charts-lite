@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { frames, steady } from './support'
+import { frames, pickTimeFrame, steady, timeFrames } from './support'
 
 // The demo page, as someone opening it sees it.
 
@@ -36,22 +36,25 @@ test.describe('the demo', () => {
     expect(errors).toEqual([])
   })
 
-  test('the price axis buttons show only while the pointer is on the axis', async ({ page }) => {
-    const box = { x: 1110, y: 380, width: 90, height: 100 }
-    await page.mouse.move(600, 300)
-    const away = await steady(page, box)
-    await page.mouse.move(1170, 300)
-    await expect.poll(async () => (await page.screenshot({ clip: box })).equals(away)).toBe(false)
-    await page.mouse.move(600, 300)
-    await expect.poll(async () => (await page.screenshot({ clip: box })).equals(away)).toBe(true)
+  test('the price axis buttons A and L show at its foot all the time, A lit while the scale is automatic', async ({ page }) => {
+    const shown = await page.evaluate(() => {
+      const surface = (window.chart as unknown as { surface: { scaleControlRects(): Array<{ id: string }>; scaleButtonsShown(): boolean; isPriceAuto(): boolean } }).surface
+      return { ids: surface.scaleControlRects().map((rect) => rect.id), shown: surface.scaleButtonsShown(), auto: surface.isPriceAuto() }
+    })
+    expect(shown).toEqual({ ids: ['auto', 'log'], shown: true, auto: true })
   })
 
-  test('its top bar offers 1D, 1W and 1M, each answered by the loader; the indicator menu opens from it', async ({ page }) => {
+  test('its top bar shows the market and offers 1D, 1W and 1M, each answered by the loader; the indicator menu opens from it', async ({ page }) => {
     const bar = page.getByRole('toolbar', { name: 'Chart tools' })
-    expect(await bar.getByRole('group', { name: 'Bar length' }).getByRole('button').allTextContents()).toEqual(['1D', '1W', '1M'])
+    await expect(bar.locator('[data-item="symbol"] strong')).toHaveText('TestSymbol')
+    await expect(bar.locator('[data-item="symbol"] img')).toHaveAttribute('src', /^data:image\/svg\+xml,/)
+    expect(await timeFrames(page)).toEqual(['1 day', '1 week', '1 month'])
+    // No row for a time frame of your own: the loader answers only these.
+    await expect(page.locator('.candl-pop-custom')).toHaveCount(0)
+    await page.keyboard.press('Escape')
     const daily = await page.evaluate(() => window.chart.getDataList().length)
-    for (const [label, type] of [['1W', 'week'], ['1M', 'month']] as const) {
-      await bar.getByRole('button', { name: label, exact: true }).click()
+    for (const [label, type] of [['1 week', 'week'], ['1 month', 'month']] as const) {
+      await pickTimeFrame(page, label)
       await expect.poll(() => page.evaluate(() => window.chart.getPeriod()?.type)).toBe(type)
       await expect.poll(() => page.evaluate(() => window.chart.getDataList().length)).toBeGreaterThan(0)
       expect(await page.evaluate(() => window.chart.getDataList().length)).toBeLessThan(daily)
@@ -67,10 +70,10 @@ test.describe('the demo with ?live', () => {
     await page.goto('/demo/index.html?live')
     await page.waitForFunction(() => (window as unknown as { demoReady?: boolean }).demoReady === true)
     await page.waitForFunction(() => window.chart.getDataList().length > 0)
-    const bar = page.getByRole('toolbar', { name: 'Chart tools' })
-    expect(await bar.getByRole('group', { name: 'Bar length' }).getByRole('button').allTextContents()).toEqual(['1m', '5m', '15m', '1h'])
-    for (const [label, ms] of [['5m', 300_000], ['15m', 900_000], ['1h', 3_600_000]] as const) {
-      await bar.getByRole('button', { name: label, exact: true }).click()
+    expect(await timeFrames(page)).toEqual(['1 minute', '5 minutes', '15 minutes', '1 hour'])
+    await page.keyboard.press('Escape')
+    for (const [label, ms] of [['5 minutes', 300_000], ['15 minutes', 900_000], ['1 hour', 3_600_000]] as const) {
+      await pickTimeFrame(page, label)
       await expect.poll(() => page.evaluate((ms) => {
         const bars = window.chart.getDataList()
         return bars.length > 100 && bars.every((entry: { timestamp: number }) => entry.timestamp % ms === 0)

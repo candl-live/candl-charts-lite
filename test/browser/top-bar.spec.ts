@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openHarness } from './support'
+import { openHarness, pickTimeFrame } from './support'
 
 // The top bar, the indicator menu and the logo: their chunks come only when they
 // are asked for.
@@ -15,11 +15,11 @@ test.describe('the top bar and the indicator menu', () => {
       await window.chart.ready()
       await window.settled()
     })
-    expect(await page.evaluate(() => document.querySelector('#chart canvas')!.getBoundingClientRect().top)).toBe(38)
+    expect(await page.evaluate(() => document.querySelector('#chart canvas')!.getBoundingClientRect().top)).toBe(44)
     const bar = page.getByRole('toolbar', { name: 'Chart tools' })
     await expect(bar).toBeVisible()
-    // The chart is on 1-minute bars: that button is lit.
-    await expect(bar.getByRole('button', { name: '1m', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    // The chart is on 1-minute bars: the time frame button says so.
+    await expect(bar.getByRole('button', { name: 'Time frame: 1 minute' })).toHaveText('1m')
     await bar.getByRole('button', { name: 'Indicators' }).click()
     const menu = page.getByRole('dialog', { name: 'Indicators' })
     await expect(menu).toBeVisible()
@@ -86,21 +86,23 @@ test.describe('the top bar and the indicator menu', () => {
     await expect(page.getByRole('dialog', { name: 'Indicators' })).toBeHidden()
   })
 
-  test('period buttons set the period; the theme switch and your own buttons work', async ({ page }) => {
+  test('a period from the menu, by its label; the theme switch and your own buttons work', async ({ page }) => {
     await openHarness(page)
     await page.evaluate(async () => {
       ;(window as unknown as { pressed: number }).pressed = 0
       window.makeChart('chart', { options: { topBar: { items: ['periods', 'theme', 'screenshot', { icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>', title: 'Mine', onClick: () => { (window as unknown as { pressed: number }).pressed++ } }], periods: [{ span: 1, type: 'minute' }, { span: 5, type: 'minute', label: 'Five' }] } } })
       await window.chart.ready()
     })
-    await page.getByRole('button', { name: 'Five' }).click()
+    await pickTimeFrame(page, 'Five')
     expect(await page.evaluate(() => window.chart.getPeriod())).toEqual({ span: 5, type: 'minute' })
-    await expect(page.getByRole('button', { name: 'Five' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Time frame: Five' })).toHaveText('Five')
+    await expect(page.getByRole('menu', { name: 'Time frame' })).toBeHidden()
     await page.getByRole('switch', { name: 'Dark theme' }).click()
     expect(await page.evaluate(() => window.chart.getTheme())).toBe('dark')
     await expect(page.getByRole('switch', { name: 'Dark theme' })).toHaveAttribute('aria-checked', 'true')
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Save a picture' }).click()
+    await page.getByRole('button', { name: 'Chart snapshot' }).click()
+    await page.getByRole('menuitem', { name: 'Download image' }).click()
     expect((await download).suggestedFilename()).toBe('TEST-5m.png')
     await page.getByRole('button', { name: 'Mine' }).click()
     expect(await page.evaluate(() => (window as unknown as { pressed: number }).pressed)).toBe(1)
@@ -145,22 +147,25 @@ test.describe('the logo', () => {
       await window.settled()
     })
     const logo = page.getByRole('link', { name: 'CandL' })
-    await expect(logo).toHaveAttribute('href', 'https://candl.live')
+    await expect(logo).toHaveAttribute('href', 'https://candl.live/')
     await expect(logo).toHaveAttribute('target', '_blank')
     await expect(logo).toHaveAttribute('rel', 'noopener')
     const box = (await logo.boundingBox())!
     // Right of the drawing sidebar, clear of the time axis at the foot.
-    expect(box.x).toBeGreaterThanOrEqual(46)
-    expect(box.height).toBeLessThanOrEqual(20)
+    expect(box.x).toBeGreaterThanOrEqual(48)
+    // The mark 28 px high and the word in 18 px, in a 36 px box.
+    expect(box.height).toBe(36)
+    expect(await logo.locator('svg').evaluate((element) => element.getBoundingClientRect().height)).toBe(28)
+    expect(await logo.evaluate((element) => getComputedStyle(element).fontSize)).toBe('18px')
     const axis = await page.evaluate(() => (window.chart as unknown as { surface: { timeAxisHeight(): number } }).surface.timeAxisHeight())
     expect(box.y + box.height).toBeLessThanOrEqual(700 - axis)
-    expect(await logo.evaluate((element) => getComputedStyle(element).opacity)).toBe('0.6')
+    expect(await logo.evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
     // On the picture too: without it the picture differs.
     const withLogo = await page.evaluate(() => window.chart.toImage())
     await page.evaluate(() => window.chart.setLogo(false))
     await expect(logo).toHaveCount(0)
     expect(await page.evaluate(() => window.chart.toImage())).not.toBe(withLogo)
-    expect(await page.evaluate(() => window.chart.getLogo())).toEqual({ show: false, link: 'https://candl.live' })
+    expect(await page.evaluate(() => window.chart.getLogo())).toEqual({ show: false, link: 'https://candl.live/' })
     // No link: a labelled picture.
     await page.evaluate(() => window.chart.setLogo({ link: null }))
     await expect(page.getByRole('img', { name: 'CandL' })).toBeVisible()

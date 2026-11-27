@@ -2,12 +2,12 @@ import { expect, test } from '@playwright/test'
 import { openHarness, probe } from './support'
 
 test.describe('dispose', () => {
-  test('leaves nothing behind: elements, listeners, timers, frames, workers, observers', async ({ page }) => {
+  test('leaves nothing behind: elements, listeners, timers (the clock\'s too), frames, workers, observers', async ({ page }) => {
     const watch = await openHarness(page)
     await page.waitForTimeout(300)
     const before = await probe(page)
     await page.evaluate(async () => {
-      window.makeChart('chart', { count: 2000, options: { drawings: { toolbar: true }, topBar: true } })
+      window.makeChart('chart', { count: 2000, options: { drawings: { toolbar: true }, topBar: true, bottomBar: true, rightBar: { open: 'layers' } } })
       window.chart.createIndicator('RSI')
       window.chart.createIndicator('MA')
       window.chart.openIndicatorMenu()

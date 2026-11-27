@@ -15,6 +15,8 @@ const chart = init('chart', {
   controls: { priceAxis: { show: 'hover', buttons: ['auto', 'log'] } },
   drawings: { toolbar: true, magnet: 'weak' },
   topBar: true,
+  bottomBar: true,
+  rightBar: true,
   indicatorMenu: { favorites: ['VOL', 'MA', 'RSI'] },
   styles: { candle: { type: 'candles' } },
 })!
@@ -32,7 +34,9 @@ Every option is optional. What you leave out keeps its default, and a key the ch
 | `barDetails` | The card shown when the mouse is held on a bar | `true` | `setBarDetails(on)` | [Bar details](#bar-details) |
 | `controls` | The buttons on the chart, its panes, indicator rows and price axis | all groups, shown on hover | `setControls(groups)` | [Buttons](controls.md) |
 | `drawings` | The drawing tools, their sidebar, magnet, keyboard and callbacks | no sidebar, all tools, magnet off | drawing methods | [Drawing tools](drawing-tools.md) |
-| `topBar` | The bar along the top: periods, the indicator menu's button, the theme switch, a picture, your own buttons | off | `setTopBar(options)` | [Top bar](top-bar.md#the-top-bar) |
+| `topBar` | The bar along the top: the market, the time frame and chart type menus, the indicator menu's button, a picture, full screen, your own buttons | off | `setTopBar(options)` | [Top bar](top-bar.md#the-top-bar) |
+| `bottomBar` | The bar under the chart: range buttons (1D to All), Go to, a UTC clock | off | `setBottomBar(options)` | [Bottom bar](bottom-bar.md) |
+| `rightBar` | The bar down the right edge, with Layers: the drawings and indicators on the chart | off | `setRightBar(options)` | [Right bar](top-bar.md#the-right-bar) |
 | `indicatorMenu` | Which indicators the indicator menu lists, and which first | all built-ins and custom ones | (set at `init`); open it with `openIndicatorMenu()` | [Indicator menu](top-bar.md#the-indicator-menu) |
 | `logo` | The CandL logo at the bottom left of the price chart, a link to candl.live | on | `setLogo(options)` | [Logo](top-bar.md#the-logo) |
 | `styles` | Colours, chart type, grid, axes, price marks, watermark, time zone | the theme's defaults | `setStyles(styles)` | [Styles](styles.md) |
@@ -100,7 +104,7 @@ Four groups, each with `show` (`'hover'`, `'always'` or `'never'`) and `buttons`
 | `controls.main` | Bottom middle of the chart | `zoomOut`, `zoomIn`, `scrollLeft`, `scrollRight`, `reset` | all, on hover |
 | `controls.pane` | Top right of each indicator pane | `moveUp`, `moveDown`, `remove`, `collapse`, `maximize` | all, on hover |
 | `controls.indicator` | After each indicator's row in the legend | `visibility`, `remove` | both, on hover |
-| `controls.priceAxis` | Foot of the price axis | `auto`, `log`, `percent` | `auto` and `log`, on hover |
+| `controls.priceAxis` | Foot of the price axis | `auto`, `log`, `percent` | `auto` and `log`, always shown |
 
 ## Drawings
 
@@ -108,7 +112,8 @@ Full details are in [Drawing tools](drawing-tools.md).
 
 | Option | What it sets | Default |
 |---|---|---|
-| `drawings.toolbar` | The drawing sidebar down the chart's left edge. Without it the chart starts at the element's left edge | `false` |
+| `drawings.toolbar` | The drawing sidebar: a 40 px panel 4 px in from the chart's left edge, with the tools by group, measure, the magnet (its corner opens Weak and Strong), lock, hide and remove all, and a light/dark switch. Without it the chart starts at the element's left edge | `false` |
+| `drawings.themeButton` | The light/dark switch at the sidebar's foot | `true` |
 | `drawings.tools` | Which tools may be used, by name | all 63 |
 | `drawings.magnet` | Points (and the crosshair) snap to the nearest open, high, low or close: `'off'`, `'weak'` or `'strong'` | `'off'` |
 | `drawings.keyboard` | Escape, Delete, Enter, Ctrl/Cmd+Z and +Shift+Z (or +Y) while the chart has focus | `true` |
@@ -117,22 +122,29 @@ Full details are in [Drawing tools](drawing-tools.md).
 
 Giving the `drawings` option fetches the drawing tools when the chart is made. Without it they're fetched the first time a drawing method is called, or when the symbol has saved drawings (see [What a page downloads](loading.md)).
 
-## Top bar, indicator menu and logo
+## Top bar, bottom bar, right bar, indicator menu and logo
 
-Full details are in [Top bar, indicator menu and logo](top-bar.md).
+Full details are in [Top bar, indicator menu, right bar and logo](top-bar.md) and [Bottom bar](bottom-bar.md).
 
 | Option | What it sets | Default |
 |---|---|---|
-| `topBar` | `true`, `false`, or `{ show, items, periods }` | off |
-| `topBar.items` | In order: `'periods'`, `'indicators'`, `'theme'`, `'screenshot'`, `'spacer'`, and buttons of your own `{ icon, title, onClick }` | `['periods', 'indicators', 'spacer', 'theme', 'screenshot']` |
-| `topBar.periods` | The periods offered, each `{ span, type, label? }` | 1m, 5m, 15m, 1h, 4h, 1D, 1W |
+| `topBar` | `true`, `false`, or `{ show, items, periods, customPeriod, onSymbolClick }` | off |
+| `topBar.items` | In order: `'symbol'`, `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'`, and buttons of your own `{ icon, title, onClick }` | `['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
+| `topBar.periods` | The periods the time frame menu lists, each `{ span, type, label? }` | 1m, 3m, 5m, 15m, 30m, 1h, 4h, 1D, 1W, 1M |
+| `topBar.customPeriod` | The menu's row for a period of your own | `true` |
+| `topBar.onSymbolClick` | Makes the market a button that calls this | none |
+| `bottomBar` | `true`, `false`, or `{ show, ranges, goTo, clock }` | off |
+| `bottomBar.ranges` | The period each range switches to; `null` leaves it out | 1D 1m, 5D 5m, 1M 30m, 3M 1h, 6M 4h, YTD 1D, 1Y 1D, 5Y 1W, All 1W |
+| `bottomBar.goTo` / `clock` | The calendar button; the UTC clock | `true` / `true` |
+| `rightBar` | `true`, `false`, or `{ show, items, open }` | off |
+| `rightBar.items` / `open` | Its buttons (`'layers'`); the one whose panel is open | `['layers']` / `null` |
 | `indicatorMenu.include` / `exclude` | Which built-ins the menu lists | all |
 | `indicatorMenu.favorites` | Listed first, in this order | none |
 | `indicatorMenu.custom` | List the indicators made with `createCustomIndicator` | `true` |
 | `logo` | `true`, `false`, or `{ show, link }` | on |
-| `logo.link` | Where a click on it goes, in a new tab; `null` for none | `'https://candl.live'` |
+| `logo.link` | Where a click on it goes, in a new tab; `null` for none | `'https://candl.live/'` |
 
-The top bar and the menu are fetched only when `topBar` is given or `openIndicatorMenu()` is called.
+Each is fetched only when it is asked for: the top bar with `topBar` or `openIndicatorMenu()`, the menu when it first opens, the bottom and right bars with their options.
 
 ## Styles
 

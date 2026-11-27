@@ -2,11 +2,52 @@ import type { ChartColors } from '../../chart/themes'
 import { onLocaleChange } from '../../core/locale'
 import { uiWords as words } from './words'
 import type { Chart } from '../chart'
-import { escapeHtml } from '../html'
+import { ensureStyleElement, escapeHtml } from '../html'
 import { builtinIndicators } from '../indicators'
 import type { IndicatorMenuOptions } from '../top-bar-options'
 import { customIndicators, groupEntries, menuEntries, MenuActions, resolveMenuOptions, searchEntries, type MenuEntry } from './menu-model'
-import { ensureStyle, ICONS, paint } from './style'
+import { paint, svg } from '../ui-tokens'
+
+const STYLE = `
+.candl-imenu { position: absolute; z-index: 21; display: flex; flex-direction: column; width: 360px; max-width: calc(100% - 16px); padding: 0; background: var(--cb-bg); color: var(--cb-muted); border-radius: 4px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32), var(--cb-shadow); overflow: hidden; font-size: 13px; line-height: normal; }
+.candl-imenu[hidden] { display: none; }
+.candl-imenu button { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.candl-imenu button:hover { color: var(--cb-fg); background: var(--cb-hover); }
+.candl-imenu svg { width: 24px; height: 24px; flex: none; }
+.candl-imenu.is-sheet { left: 0 !important; right: 0; bottom: 0; top: auto !important; width: auto; max-width: none; max-height: 85% !important; border-radius: 10px 10px 0 0; }
+.candl-imenu-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 4px 12px; }
+.candl-imenu-head h3 { margin: 0; color: var(--cb-fg); font-size: 14px; font-weight: 600; }
+.candl-imenu-head button { width: 28px; height: 28px; padding: 0; }
+.candl-imenu-search { margin: 4px 10px 8px; height: 32px; padding: 0 9px; border: 0; border-radius: 4px; background: var(--cb-field); color: var(--cb-fg); font: inherit; font-size: 14px; }
+.candl-imenu-body { flex: 1 1 auto; overflow-y: auto; padding: 0 4px 6px; }
+.candl-imenu h4, .candl-imenu-heading { margin: 0; padding: 10px 8px 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cb-hint); }
+.candl-imenu-option { display: flex; align-items: baseline; gap: 8px; min-height: 32px; padding: 7px 8px; border-radius: 4px; cursor: pointer; font-size: 14px; }
+.candl-imenu-option:hover, .candl-imenu-option.is-active { color: var(--cb-fg); background: var(--cb-hover); }
+.candl-imenu-option b { font-weight: 600; min-width: 64px; }
+.candl-imenu-option span { color: var(--cb-hint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.candl-imenu-empty { margin: 8px; color: var(--cb-hint); }
+.candl-imenu-on ul { list-style: none; margin: 0; padding: 0; }
+.candl-imenu-row { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 2px 4px 2px 8px; border-radius: 4px; }
+.candl-imenu-row:hover { background: var(--cb-hover); }
+.candl-imenu-row > span { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.candl-imenu-row.is-hidden > span { opacity: 0.45; }
+.candl-imenu-row button { width: 24px; height: 24px; padding: 3px; color: var(--cb-muted); }
+.candl-imenu-row button:hover { background: var(--cb-active); }
+.candl-imenu-row button svg { width: 16px; height: 16px; }
+.candl-imenu-row button[aria-expanded="true"] { color: var(--cb-accent-text); }
+.candl-imenu-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 10px; padding: 4px 8px 10px; }
+.candl-imenu-inputs label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--cb-hint); }
+.candl-imenu-inputs input { height: 28px; padding: 0 6px; border: 0; border-radius: 4px; background: var(--cb-field); color: var(--cb-fg); font: inherit; }
+.candl-imenu-inputs input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px #ff4d5e; }
+`
+
+const ICONS = {
+  close: svg('<path d="M7.5 7.5L17.5 17.5M17.5 7.5L7.5 17.5"/>'),
+  eye: svg('<path d="M3.5 12S6.6 6.5 12 6.5 20.5 12 20.5 12 17.4 17.5 12 17.5 3.5 12 3.5 12Z"/><circle cx="12" cy="12" r="2.5"/>'),
+  eyeOff: svg('<path d="M5.5 5.5L18.5 18.5"/><path d="M9.3 7A7.7 7.7 0 0 1 12 6.5C17.4 6.5 20.5 12 20.5 12S19.5 13.8 17.8 15.3"/><path d="M14.5 17.1A7.6 7.6 0 0 1 12 17.5C6.6 17.5 3.5 12 3.5 12S4.5 10.3 6.2 8.8"/><path d="M10.2 10.2a2.5 2.5 0 0 0 3.6 3.6"/>'),
+  remove: svg('<path d="M4.5 6.5H19.5M10.5 10.5V16.5M13.5 10.5V16.5"/><path d="M9.5 6.5V5A1.5 1.5 0 0 1 11 3.5h2A1.5 1.5 0 0 1 14.5 5v1.5"/><path d="M6.5 6.5V18.5a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V6.5"/>'),
+  sliders: svg('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
+}
 
 /** Below this width (the chart's) the menu is a sheet across the bottom. */
 const SHEET_BELOW = 600
@@ -36,7 +77,7 @@ export class IndicatorMenu {
   private readonly cleanups: Array<() => void> = []
 
   constructor(private readonly container: HTMLElement, chart: Chart, options: IndicatorMenuOptions, theme: 'light' | 'dark', colors: ChartColors, private readonly top: () => number) {
-    ensureStyle()
+    ensureStyleElement('candl-charts-indicator-menu', STYLE)
     this.options = options
     this.actions = new MenuActions(chart)
     const element = document.createElement('div')

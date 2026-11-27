@@ -2,20 +2,26 @@ import type { ChartColors } from '../chart/themes'
 import type { ChartEvents } from './events'
 import { DEFAULT_LOGO, resolveLogo, type LogoOptions, type LogoSettings } from './logo'
 import { TOOLBAR_WIDTH } from './toolbar-width'
-import { defaultTopBar, resolveTopBar, TOP_BAR_HEIGHT, type IndicatorMenuOptions, type TopBarOptions, type TopBarSettings } from './top-bar-options'
+import {
+  BOTTOM_BAR_HEIGHT, defaultTopBar, resolveBottomBar, resolveRightBar, resolveTopBar, RIGHT_BAR_WIDTH, RIGHT_PANEL_WIDTH, TOP_BAR_HEIGHT,
+  type BottomBarOptions, type BottomBarSettings, type IndicatorMenuOptions, type RightBarOptions, type RightBarSettings, type TopBarOptions, type TopBarSettings,
+} from './top-bar-options'
 import type { ChartTheme } from './types'
 
 type Instance<T extends abstract new (...args: never) => unknown> = InstanceType<T>
-/** The top bar and the indicator menu, as their own chunk brings them. */
+// The top bar and the indicator menu, as their own chunk brings them; the logo, the bottom bar and the right bar likewise.
 type ChromeUi = Instance<typeof import('./top-bar-feature')['ChromeUi']>
 type ChartLogo = Instance<typeof import('./logo-feature')['ChartLogo']>
+type BottomBar = Instance<typeof import('./bottom-bar-feature')['BottomBar']>
+type RightBar = Instance<typeof import('./right-bar-feature')['RightBar']>
+type Chunk = 'topBar' | 'logo' | 'bottomBar' | 'rightBar'
 
-/** What the chart hands the room-keeping, the top bar's chunk and the logo's. */
+// What the chart hands the room-keeping and the chunks it brings in.
 export interface ChromeHost {
-  /** The chart itself: the bar and the menu work through its public methods. */
+  // The chart itself: the bars and the menus work through its public methods.
   chart: import('./chart').Chart
   container: HTMLElement
-  /** The box the chart draws in. */
+  // The box the chart draws in.
   host: HTMLElement
   surface: import('../surface/chart-surface').ChartSurface
   cleared: Promise<boolean>
@@ -23,21 +29,22 @@ export interface ChromeHost {
   disposed(): boolean
   theme(): ChartTheme
   colors(): ChartColors
-  /** The drawing sidebar's element, once it is there. */
-  sidebar(): HTMLElement | null
-  /** The chart's box moved: redraw at its size and place the buttons again. */
+  // The drawing sidebar, once it is there.
+  sidebar(): import('./drawing-toolbar').DrawingToolbar | null
+  // The drawing tools, once loaded: the right bar's list selects a drawing with them.
+  drawings(): import('../drawings/drawing-layer').DrawingLayer | null
+  // The chart's box moved: redraw at its size and place the buttons again.
   relayout(): void
 }
 
-/**
- * Keeps the room round the chart (the top bar above, the drawing sidebar left)
- * and brings in the top bar and the indicator menu (when one of them is asked
- * for) and the logo each fetched when first needed.
- */
+// The room round the chart (top bar, bottom bar, drawing sidebar, right bar) and the chunks
+// that fill it (the bars, the indicator menu, the logo), each fetched when first needed.
 export class ChartChrome {
   settings: TopBarSettings = defaultTopBar()
+  bottom: BottomBarSettings = { show: false, ranges: {}, goTo: true, clock: true }
+  right: RightBarSettings = { show: false, items: ['layers'], open: null }
   readonly menuOptions: IndicatorMenuOptions
-  /** openIndicatorMenu was called before the chunk arrived. */
+  // openIndicatorMenu was called before the chunk arrived.
   openPending = false
   private sidebarRoom: boolean
   private ui: ChromeUi | null = null
@@ -45,24 +52,30 @@ export class ChartChrome {
   private logoSettings: LogoSettings
   private logo: ChartLogo | null = null
   private logoLoad: Promise<boolean> | null = null
+  private bottomBar: BottomBar | null = null
+  private rightBar: RightBar | null = null
+  private readonly loads: Partial<Record<Chunk, Promise<boolean> | null>> = {}
 
-  constructor(readonly host: ChromeHost, topBar: boolean | TopBarOptions | undefined, menu: IndicatorMenuOptions | undefined, sidebar: boolean, logo: LogoOptions | undefined) {
+  constructor(readonly host: ChromeHost, topBar: boolean | TopBarOptions | undefined, menu: IndicatorMenuOptions | undefined, sidebar: boolean,
+    logo: LogoOptions | undefined, bottomBar?: boolean | BottomBarOptions, rightBar?: boolean | RightBarOptions) {
     this.menuOptions = menu ?? {}
     this.sidebarRoom = sidebar
     this.settings = resolveTopBar(this.settings, topBar)
+    this.bottom = resolveBottomBar(this.bottom, bottomBar)
+    this.right = resolveRightBar(this.right, rightBar)
     this.logoSettings = resolveLogo({ ...DEFAULT_LOGO }, logo)
     this.place()
     this.sync()
     if (this.settings.show) void this.load()
   }
 
-  /** Resolves once the parts asked for have loaded: false when one failed. */
+  // False when a part failed to load.
   ready(): Promise<boolean> {
-    return Promise.all([this.loaded, this.logoLoad]).then((parts) => !parts.includes(false))
+    return Promise.all([this.loaded, this.logoLoad, this.loads.bottomBar, this.loads.rightBar]).then((parts) => !parts.includes(false))
   }
 
   getTopBar(): TopBarSettings {
-    return { show: this.settings.show, items: [...this.settings.items], periods: this.settings.periods.map((period) => ({ ...period })) }
+    return { ...this.settings, items: [...this.settings.items], periods: this.settings.periods.map((period) => ({ ...period })) }
   }
 
   setTopBar(options: boolean | TopBarOptions): void {
@@ -70,6 +83,24 @@ export class ChartChrome {
     this.place()
     if (this.ui) this.ui.update()
     else if (this.settings.show) void this.load()
+  }
+
+  getBottomBar(): BottomBarSettings {
+    return structuredClone(this.bottom)
+  }
+
+  setBottomBar(options: boolean | BottomBarOptions): void {
+    this.bottom = resolveBottomBar(this.bottom, options)
+    this.sync()
+  }
+
+  getRightBar(): RightBarSettings {
+    return structuredClone(this.right)
+  }
+
+  setRightBar(options: boolean | RightBarOptions): void {
+    this.right = resolveRightBar(this.right, options)
+    this.sync()
   }
 
   openMenu(): void {
@@ -98,27 +129,34 @@ export class ChartChrome {
     this.logo?.place()
   }
 
-  /** A picture of the chart with the logo on it, when it shows. */
   picture(canvas: HTMLCanvasElement): HTMLCanvasElement {
     return this.logo ? this.logo.picture(canvas, this.host.theme(), this.host.colors().text) : canvas
   }
 
-  /** The period, the theme or the styles changed: the bar, the menu and the logo follow. */
+  changed(): void {
+    this.rightBar?.refresh()
+  }
+
+  // The theme, styles, period or a bar's settings changed.
   sync(): void {
     this.ui?.sync()
     const { host } = this
-    if (this.logo) this.logo.update(this.logoSettings, host.theme(), host.colors().text)
+    const theme = host.theme()
+    const colors = host.colors()
+    host.sidebar()?.setTheme(theme, colors)
+    if (this.logo) this.logo.update(this.logoSettings, theme, colors)
     else if (this.logoSettings.show) {
       this.logoLoad ??= this.fetch(() => import('./logo-feature'), 'logo', (feature) => {
         this.logo = new feature.ChartLogo(host.host, host.surface)
-        this.sync()
       }, () => {
         this.logoLoad = null
       })
     }
+    this.bottomBar = this.bar('bottomBar', this.bottom, this.bottomBar, () => import('./bottom-bar-feature').then((feature) => new feature.BottomBar(host.container, host.chart)))
+    this.rightBar = this.bar('rightBar', this.right, this.rightBar, () => import('./right-bar-feature').then((feature) => new feature.RightBar(this)))
+    this.place()
   }
 
-  /** Room for the drawing sidebar: kept while it loads and shows, given back when there is none. */
   setSidebarRoom(on: boolean): void {
     this.sidebarRoom = on
     this.place()
@@ -127,20 +165,45 @@ export class ChartChrome {
   destroy(): void {
     this.logo?.destroy()
     this.ui?.destroy()
-    this.ui = this.logo = null
+    this.bottomBar?.destroy()
+    this.rightBar?.destroy()
+    this.ui = this.logo = this.bottomBar = this.rightBar = null
   }
 
-  /** The chart's box: below the top bar, right of the sidebar (which starts below the bar). */
+  // The chart's box, inside the bars.
   place(): void {
-    const top = `${this.settings.show ? TOP_BAR_HEIGHT : 0}px`
-    const left = `${this.sidebarRoom ? TOOLBAR_WIDTH : 0}px`
-    const sidebar = this.host.sidebar()
-    if (sidebar) sidebar.style.top = top
+    const top = this.settings.show ? TOP_BAR_HEIGHT : 0
+    const bottom = this.bottom.show ? BOTTOM_BAR_HEIGHT : 0
+    const left = this.sidebarRoom ? TOOLBAR_WIDTH : 0
+    const right = this.right.show ? RIGHT_BAR_WIDTH + (this.right.items.includes(this.right.open as never) ? RIGHT_PANEL_WIDTH : 0) : 0
+    const sidebar = this.host.sidebar()?.element
+    if (sidebar) sidebar.style.top = `${top}px`
+    this.bottomBar?.place(left, right)
+    this.rightBar?.place(top)
     const style = this.host.host.style
-    if (style.top === top && style.left === left) return
-    style.top = top
-    style.left = left
+    const box = [top, right, bottom, left].map((px) => `${px}px`)
+    if ([style.top, style.right, style.bottom, style.left].join() === box.join()) return
+    ;[style.top, style.right, style.bottom, style.left] = box
     this.host.relayout()
+  }
+
+  // A bar as its settings say: fetched the first time it shows.
+  private bar<T extends BottomBar | RightBar>(name: 'bottomBar' | 'rightBar', settings: BottomBarSettings | RightBarSettings, made: T | null, make: () => Promise<T>): T | null {
+    if (!settings.show) {
+      made?.destroy()
+      this.loads[name] = null
+      return null
+    }
+    made?.update(settings as never, this.host.theme(), this.host.colors())
+    this.loads[name] ??= this.fetch(make, name, (bar) => {
+      if (name === 'bottomBar') this.bottomBar = bar as BottomBar
+      else this.rightBar = bar as RightBar
+    }, () => {
+      this.loads[name] = null
+      if (name === 'bottomBar') this.bottom = { ...this.bottom, show: false }
+      else this.right = { ...this.right, show: false }
+    })
+    return made
   }
 
   private load(): Promise<boolean> {
@@ -148,24 +211,25 @@ export class ChartChrome {
       this.ui = new feature.ChromeUi(this)
     }, () => {
       this.loaded = null
-      // No bar came: the chart takes back the room it kept for it.
       this.settings = { ...this.settings, show: false }
       this.place()
     })
     return this.loaded
   }
 
-  /** A chunk: `use` takes it; when it fails, a warning, `undo`, the error event, and the next call tries again. */
-  private fetch<T>(load: () => Promise<T>, chunk: 'topBar' | 'logo', use: (feature: T) => void, undo: () => void): Promise<boolean> {
+  // A chunk; a failure warns, undoes, emits 'error', and the next call tries again.
+  private fetch<T>(load: () => Promise<T>, chunk: Chunk, use: (feature: T) => void, undo: () => void): Promise<boolean> {
     const { host } = this
     return host.cleared.then((ok) => ok && load().then((feature) => {
       if (host.disposed()) return false
       use(feature)
+      this.sync()
       return true
     }, (error: unknown) => {
       console.warn(`[candl-charts] the ${chunk} chunk failed to load`, error)
       if (host.disposed()) return false
       undo()
+      this.place()
       host.events.emit('error', { phase: 'chunk', chunk, error })
       return false
     }))

@@ -8,7 +8,7 @@ import type { ChartOptions } from './api/types'
 export { Chart }
 export type { ChartIndicator, CreateIndicatorOptions } from './api/chart'
 export type { ChartErrorEvent, ChartEventHandler, ChartEventMap, ChartEventName, ChartPointerEvent, DataLoadedEvent, IndicatorChangeEvent, LoadingEvent, VisibleRange } from './api/events'
-export type { IndicatorMenuOptions, TopBarItem, TopBarOptions, TopBarPeriod, TopBarSettings } from './api/top-bar-options'
+export type { BottomBarOptions, BottomBarRange, BottomBarSettings, IndicatorMenuOptions, RightBarItem, RightBarOptions, RightBarSettings, TopBarItem, TopBarOptions, TopBarPeriod, TopBarSettings } from './api/top-bar-options'
 export type { LogoOptions, LogoSettings } from './api/logo'
 export type { LoadingOptions } from './api/loading'
 export type { ChartState, SavedIndicator, SetStateOptions } from './api/state'

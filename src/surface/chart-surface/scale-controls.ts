@@ -80,7 +80,7 @@ export function drawPriceLogControl(surface: ChartSurface, ctx: CanvasRenderingC
       ? surface.priceMode === 'log'
       : rect.id === 'percent'
         ? surface.priceMode === 'percent'
-        : Math.abs(surface.priceZoom - 1) < 1e-6 && Math.abs(surface.priceOffset) < 1e-6
+        : surface.isPriceAuto()
     const hovered = surface.shownScaleHover === rect.id
     if (active || hovered) {
       ctx.fillStyle = active

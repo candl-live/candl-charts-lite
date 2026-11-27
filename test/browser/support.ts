@@ -226,3 +226,17 @@ export function drawingsJson(lines: number, notes: number, bars: number, span: n
   }
   return JSON.stringify(out)
 }
+
+/** The top bar's time frame menu, opened: the names of the periods it lists. */
+export async function timeFrames(page: Page): Promise<string[]> {
+  const menu = page.locator('.candl-pop-periods [role="menu"]')
+  if (!(await menu.isVisible())) await page.locator('.candl-topbar [data-item="periods"]').click()
+  await menu.waitFor()
+  return menu.getByRole('menuitemradio').allTextContents()
+}
+
+/** Pick a period from the top bar's time frame menu by its name ('5 minutes'). */
+export async function pickTimeFrame(page: Page, name: string): Promise<void> {
+  await timeFrames(page)
+  await page.getByRole('menu', { name: 'Time frame' }).getByRole('menuitemradio', { name, exact: true }).click()
+}

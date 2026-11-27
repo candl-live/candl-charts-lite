@@ -46,6 +46,8 @@ export interface ChartDrawing {
 export interface DrawingOptions {
   /** The drawing sidebar down the chart's left edge, as in a full charting app: the tools by group, measure, the magnet, and lock, hide and remove all. Default false. */
   toolbar?: boolean
+  /** The light/dark switch at the foot of the sidebar. Default true. */
+  themeButton?: boolean
   /** Which tools may be used (names from getSupportedDrawingTools); default all of them. */
   tools?: readonly string[]
   /** Points snap to the nearest open, high, low or close: 'off' (default), 'weak' or 'strong'. */

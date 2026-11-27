@@ -58,10 +58,88 @@ export interface ChartWords {
   noIndicatorsOnChart?: string
   editInputs?: string
   closeMenu?: string
+  /** The time frame menu: each unit, one and many ('1 minute', '15 minutes'), the custom row's short minute, its label, inputs and button. */
+  periodSecond?: string
+  periodSeconds?: string
+  periodMinute?: string
+  periodMinutes?: string
+  periodHour?: string
+  periodHours?: string
+  periodDay?: string
+  periodDays?: string
+  periodWeek?: string
+  periodWeeks?: string
+  periodMonth?: string
+  periodMonths?: string
+  periodYear?: string
+  periodYears?: string
+  periodMin?: string
+  periodCustom?: string
+  periodCount?: string
+  periodUnit?: string
+  periodAdd?: string
+  /** The chart type menu: its name, its groups and each type's name. */
+  chartTypeMenu?: string
+  chartTypeGroupCandles?: string
+  chartTypeGroupLines?: string
+  chartTypeGroupRebinned?: string
+  chartTypeCandles?: string
+  chartTypeHollow?: string
+  chartTypeVolcandles?: string
+  chartTypeHeikin?: string
+  chartTypeBars?: string
+  chartTypeHlcbars?: string
+  chartTypeHighlow?: string
+  chartTypeLine?: string
+  chartTypeLinemarkers?: string
+  chartTypeStep?: string
+  chartTypeArea?: string
+  chartTypeHlcarea?: string
+  chartTypeBaseline?: string
+  chartTypeColumns?: string
+  chartTypeRenko?: string
+  chartTypeKagi?: string
+  chartTypeLinebreak?: string
+  chartTypePnf?: string
+  chartTypeRange?: string
+  /** The top bar's full screen button, and the picture menu's choices. */
+  fullscreen?: string
+  exitFullscreen?: string
+  screenshotDownload?: string
+  screenshotCopy?: string
+  screenshotOpen?: string
+  /** The bottom bar: its name, the ranges' short units ('D', 'M', 'Y'), YTD and All (short and full), a range's tooltip ('{range} in {period} bars'), Go to and its fields, the clock's name. */
+  bottomBar?: string
+  rangeDay?: string
+  rangeMonth?: string
+  rangeYear?: string
+  rangeYtd?: string
+  rangeYtdName?: string
+  rangeAll?: string
+  rangeAllName?: string
+  rangeTitle?: string
+  goTo?: string
+  goToDate?: string
+  goToTime?: string
+  goToGo?: string
+  goToClock?: string
+  /** The right bar: its name, Layers and its list (sections, an empty list, each row's buttons). */
+  rightBar?: string
+  layers?: string
+  layersDrawings?: string
+  layersIndicators?: string
+  layersEmpty?: string
+  layersShow?: string
+  layersHide?: string
+  layersLock?: string
+  layersUnlock?: string
+  layersRemove?: string
 }
 
-/** The top bar's and the indicator menu's words: their English comes with them (top-bar/words.ts). */
-const UI_WORDS = 'topBar periods indicators darkTheme screenshot searchIndicators favorites onTheChart noIndicatorsFound noIndicatorsOnChart editInputs closeMenu'.split(' ')
+/** The top bar's and the indicator menu's words: their English comes with them (top-bar/words.ts), as do the period… and chartType… ones. */
+const UI_WORDS = 'topBar periods indicators darkTheme screenshot searchIndicators favorites onTheChart noIndicatorsFound noIndicatorsOnChart editInputs closeMenu fullscreen exitFullscreen bottomBar goTo rightBar layers'.split(' ')
+// The bars' other words, by the start of their names: their English comes with the bars too.
+export const UI_PREFIXES = /^(period|chartType|range|goTo|layers|screenshot)[A-Z]/
 
 export const DEFAULT_WORDS: Readonly<ChartWords> = Object.freeze({
   legendOpen: 'O',
@@ -164,7 +242,7 @@ export function setLocale(options: LocaleOptions): void {
     console.warn('[candl-charts] setLocale: words takes an object, e.g. { volume: "Volumen" }')
   } else {
     for (const [key, value] of Object.entries(options.words ?? {})) {
-      if (!(key in DEFAULT_WORDS) && !UI_WORDS.includes(key)) console.warn(`[candl-charts] setLocale: no word is called "${key}"`)
+      if (!(key in DEFAULT_WORDS) && !UI_WORDS.includes(key) && !UI_PREFIXES.test(key)) console.warn(`[candl-charts] setLocale: no word is called "${key}"`)
       else if (typeof value !== 'string') console.warn(`[candl-charts] setLocale: words.${key} must be text`)
       else words[key as keyof ChartWords] = value
     }

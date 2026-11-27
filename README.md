@@ -43,7 +43,9 @@ const chart = init('chart', {
   barDetails: true,                          // hold the mouse on a bar for its details
   controls: { priceAxis: { show: 'hover', buttons: ['auto', 'log'] } },
   drawings: { toolbar: true, magnet: 'weak' },
-  topBar: true,                              // periods, the indicator menu, light/dark, a picture
+  topBar: true,                              // the market, time frames, chart types, indicators, a picture, full screen
+  bottomBar: true,                           // ranges 1D to All, Go to, a UTC clock
+  rightBar: true,                            // Layers: what is on the chart
   styles: { candle: { type: 'candles' }, grid: { show: true } },
 })!
 
@@ -90,9 +92,9 @@ npm run build
 
 ### As a module (recommended)
 
-Copy everything in `dist/browser/`: `candl-charts.js` and its `chunks/` folder. This is the build made for serving as it is: minified, without source maps. Keep `chunks/` next to `candl-charts.js`; the chart fetches from it. The page first downloads about 83 kB gzipped, and fetches the drawing tools, the built-in indicators and the top bar only when a chart uses them (and the logo's small chunk once the key verified).
+Copy everything in `dist/browser/`: `candl-charts.js` and its `chunks/` folder. This is the build made for serving as it is: minified, without source maps. Keep `chunks/` next to `candl-charts.js`; the chart fetches from it. The page first downloads about 83 kB gzipped, and fetches the drawing tools, the built-in indicators and the bars round the chart only when a chart uses them (and the logo's small chunk).
 
-(`dist/candl-charts.js` and `dist/chunks/` are the same code left readable, for a bundler to minify: about 108 kB gzipped if served as they are.)
+(`dist/candl-charts.js` and `dist/chunks/` are the same code left readable, for a bundler to minify: about 113 kB gzipped if served as they are.)
 
 ```
 your-site/
@@ -163,7 +165,7 @@ A site that sends a `Content-Security-Policy` header has to allow what the chart
 |---|---|---|
 | `script-src ... 'unsafe-eval'` | The built-in indicators. Each one is a small script the chart compiles when it is first added, on the page and in its workers | Built-in indicators show no values (the console says each "failed to load"). The chart, the drawing tools and indicators from your own function (`createCustomIndicator`) still work |
 | `worker-src blob:` | The built-in indicators' workers, which the chart starts from a `blob:` address | The workers can't start, and built-in indicators show no values |
-| `style-src ... 'unsafe-inline'` | The buttons on the chart, the bar details card, the drawing sidebar, the top bar, the indicator menu and the logo, whose styles the chart adds in a `<style>` element | Those are shown unstyled. The chart itself is drawn on a canvas and is not affected |
+| `style-src ... 'unsafe-inline'` | The buttons on the chart, the bar details card, the drawing sidebar, the top, bottom and right bars, the indicator menu and the logo, whose styles the chart adds in a `<style>` element | Those are shown unstyled. The chart itself is drawn on a canvas and is not affected |
 
 ```
 Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'
@@ -181,7 +183,8 @@ Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; styl
 | [Buttons on the chart](docs/controls.md) | Zoom and scroll buttons, pane buttons, indicator row buttons, price axis buttons, and your own |
 | [Indicators](docs/indicators.md) | Adding, hiding and removing indicators; indicators from your own function |
 | [Built-in indicators](docs/built-in-indicators.md) | All 112, by category, with their names and inputs |
-| [Top bar, indicator menu and logo](docs/top-bar.md) | The bar along the top, the menu that adds and edits indicators, the CandL logo |
+| [Top bar, indicator menu, right bar and logo](docs/top-bar.md) | The bar along the top, the menu that adds and edits indicators, the right bar with Layers, the CandL logo |
+| [Bottom bar](docs/bottom-bar.md) | The range buttons (1D to All), Go to a date, and the UTC clock under the chart |
 | [Drawing tools](docs/drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
 | [What a page downloads](docs/loading.md) | The core (about 83 kB gzipped), what is fetched on first use, and `chart.ready()` |
 | [API reference](docs/api.md) | Every export, method and event, with what it returns |
@@ -189,7 +192,7 @@ Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; styl
 
 ## Running the demo
 
-The demo (`demo/index.html` and `demo/main.js`) shows a chart with every option written out and four indicators, the drawing sidebar, the top bar and the indicator menu. With the sample data its top bar offers 1D, 1W and 1M (the daily bars joined into weeks and months); with `?live`, 1m, 5m, 15m and 1h (the minute bars joined).
+The demo (`demo/index.html` and `demo/main.js`) shows a chart with every option written out and four indicators, the drawing sidebar, the top bar, the indicator menu, the bottom bar and the right bar. With the sample data its top bar offers 1D, 1W and 1M (the daily bars joined into weeks and months) and its ranges 1M to All in those (no 1D or 5D); with `?live`, 1m, 5m, 15m and 1h (the minute bars joined) and the ranges 1D, 5D, 1M, 3M and All.
 
 **From the source** (changes show at once):
 

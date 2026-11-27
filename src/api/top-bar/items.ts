@@ -3,7 +3,7 @@ import { isIcon } from '../html'
 import { isPeriod } from '../period'
 import type { TopBarItem, TopBarPeriod } from '../top-bar-options'
 
-export const TOP_BAR_ITEMS: readonly TopBarItem[] = ['periods', 'indicators', 'theme', 'screenshot', 'spacer']
+export const TOP_BAR_ITEMS: readonly TopBarItem[] = ['symbol', 'periods', 'chartType', 'indicators', 'theme', 'screenshot', 'fullscreen', 'spacer']
 
 type Item = TopBarItem | CustomButton<MainButtonContext>
 

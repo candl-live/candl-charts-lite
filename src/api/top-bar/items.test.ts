@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { usableLink } from '../logo-feature'
 import { usableItems, usablePeriods } from './items'
-import { periodLabel } from './top-bar'
+import { periodLabel } from './periods'
 
 describe('the top bar, as configured', () => {
   it('keeps the items in order, buttons of your own among the built-in ones', () => {

@@ -1,36 +1,49 @@
 import type { ChartColors } from '../../chart/themes'
 import { onLocaleChange } from '../../core/locale'
-import { uiWords as words } from './words'
+import { checkWords, uiWords as words } from './words'
 import type { Chart } from '../chart'
 import type { CustomButton, MainButtonContext } from '../controls'
 import { escapeHtml, iconMarkup } from '../html'
-import type { TopBarPeriod, TopBarSettings } from '../top-bar-options'
+import type { ChartType } from '../styles'
+import type { TopBarItem, TopBarSettings } from '../top-bar-options'
 import type { Period } from '../types'
+import { CHART_TYPE_GROUPS, chartTypeIcon, chartTypeName } from './chart-types'
+import { DropMenu } from './drop-menu'
 import type { IndicatorMenu } from './indicator-menu'
 import { usableItems, usablePeriods } from './items'
+import { CUSTOM_MAX, CUSTOM_UNITS, customPeriod, periodLabel, periodName, periodSections, samePeriod, unitWord, type Section } from './periods'
 import { ensureStyle, ICONS, paint } from './style'
 
-const UNITS: Record<Period['type'], string> = { second: 's', minute: 'm', hour: 'h', day: 'D', week: 'W', month: 'M', year: 'Y' }
+export { periodLabel } from './periods'
 
-/** What a period's button says: its label, or e.g. '15m', '4h', '1D'. */
-export function periodLabel(period: TopBarPeriod): string {
-  return period.label ?? `${period.span}${UNITS[period.type]}`
-}
-
-const samePeriod = (a: Period | null, b: Period): boolean => a !== null && a.span === b.span && a.type === b.type
+/** Items with a thin line between two of them when they stand side by side (but none between the time frame and the chart type, which go together). */
+const BLOCKS: ReadonlySet<TopBarItem> = new Set(['symbol', 'periods', 'chartType', 'indicators'])
+const SEPARATOR = '<span class="candl-topbar-sep" role="separator" aria-orientation="vertical"></span>'
+const CHEVRON = ICONS.chevron
+type Drop = 'periods' | 'chartType' | 'screenshot'
 
 /**
  * The bar along the top of the chart: its items in the order given (the
- * period buttons, the indicator menu's button, the light/dark switch, the
- * picture download and buttons of your own). Arrow keys move along it.
+ * market, the time frame and chart type menus, the indicator menu's button,
+ * the light/dark switch, the picture download and buttons of your own).
+ * Arrow keys move along it.
  */
 export class TopBar {
   readonly element: HTMLDivElement
   private settings: TopBarSettings | null = null
   private readonly cleanups: Array<() => void> = []
+  private periodMenu: DropMenu | null = null
+  private typeMenu: DropMenu | null = null
+  private shotMenu: DropMenu | null = null
+  /** The time frame menu's folded sections. */
+  private readonly folded = new Set<Section>()
+  private colors: ChartColors
 
-  constructor(container: HTMLElement, private readonly chart: Chart, private readonly menu: () => IndicatorMenu | null, theme: 'light' | 'dark', colors: ChartColors) {
+  constructor(private readonly container: HTMLElement, private readonly chart: Chart, private readonly menu: () => IndicatorMenu | null,
+    private readonly toggleMenu: () => void, theme: 'light' | 'dark', colors: ChartColors, private readonly addPeriod: (period: Period) => void) {
     ensureStyle()
+    checkWords()
+    this.colors = colors
     this.element = document.createElement('div')
     this.element.className = 'candl-topbar'
     this.element.setAttribute('role', 'toolbar')
@@ -44,32 +57,61 @@ export class TopBar {
     listen('pointerdown', (event) => event.stopPropagation())
     listen('keydown', (event) => this.onKey(event))
     listen('click', (event) => this.onClick(event))
-    this.cleanups.push(onLocaleChange(() => this.render()))
-    const menuNow = menu()
-    if (menuNow) {
-      menuNow.anchor = () => this.element.querySelector<HTMLElement>('[data-item="indicators"]')
-      menuNow.onOpenChange = (open) => this.element.querySelector('[data-item="indicators"]')?.setAttribute('aria-expanded', String(open))
+    this.cleanups.push(onLocaleChange(() => {
+      checkWords()
+      this.render()
+      for (const drop of this.drops()) if (drop.isOpen()) drop.render()
+    }))
+    // Full screen: on the chart's container; Escape or the browser can end it too.
+    const screen = (): void => this.fullscreenButton()
+    document.addEventListener('fullscreenchange', screen)
+    this.cleanups.push(() => document.removeEventListener('fullscreenchange', screen))
+    this.attachMenu()
+  }
+
+  /** The indicator menu is there: it opens under the Indicators button, which says when it is open. */
+  attachMenu(): void {
+    const menu = this.menu()
+    if (!menu) return
+    menu.anchor = () => this.button('indicators')
+    menu.onOpenChange = (open) => {
+      this.button('indicators')?.setAttribute('aria-expanded', String(open))
+      if (open) this.closeDrops()
     }
+  }
+
+  private drops(): DropMenu[] {
+    return [this.periodMenu, this.typeMenu, this.shotMenu].filter((drop): drop is DropMenu => drop !== null)
   }
 
   update(settings: TopBarSettings): void {
-    this.settings = { show: settings.show, items: usableItems(settings.items), periods: usablePeriods(settings.periods) }
+    this.settings = { ...settings, items: usableItems(settings.items), periods: usablePeriods(settings.periods) }
     this.render()
+    if (this.periodMenu?.isOpen()) this.periodMenu.render()
   }
 
-  /** The period or the theme changed: light the right buttons, in the chart's colours. */
+  /** The period, the chart type, the market or the theme changed: the buttons say so, in the chart's colours. */
   sync(theme: 'light' | 'dark', colors: ChartColors): void {
+    this.colors = colors
     paint(this.element, theme, colors)
-    const period = this.chart.getPeriod()
-    for (const button of this.element.querySelectorAll<HTMLElement>('[data-period]')) {
-      const offered = this.settings?.periods[Number(button.dataset.period)]
-      button.setAttribute('aria-pressed', String(!!offered && samePeriod(period, offered)))
+    for (const drop of this.drops()) {
+      drop.setTheme(theme, colors)
+      if (drop.isOpen()) drop.render()
     }
-    this.element.querySelector('[data-item="theme"]')?.setAttribute('aria-checked', String(this.chart.getTheme() === 'dark'))
+    this.button('theme')?.setAttribute('aria-checked', String(this.chart.getTheme() === 'dark'))
+    const w = words()
+    const period = this.button('periods')
+    if (period) this.periodButton(period, w)
+    const type = this.button('chartType')
+    if (type) this.typeButton(type, w)
+    const market = this.element.querySelector<HTMLElement>('[data-item="symbol"]')
+    if (market) this.symbolItem(market)
+    this.fullscreenButton()
   }
 
   destroy(): void {
     for (const cleanup of this.cleanups.splice(0)) cleanup()
+    for (const drop of this.drops()) drop.destroy()
     const menu = this.menu()
     if (menu) {
       menu.anchor = null
@@ -78,45 +120,242 @@ export class TopBar {
     this.element.remove()
   }
 
+  private button(item: TopBarItem): HTMLElement | null {
+    return this.element.querySelector<HTMLElement>(`button[data-item="${item}"]`)
+  }
+
   private render(): void {
     const settings = this.settings
     if (!settings) return
     const w = words()
     this.element.setAttribute('aria-label', w.topBar)
-    const period = this.chart.getPeriod()
     const dark = this.chart.getTheme() === 'dark'
     const open = this.menu()?.isOpen() ?? false
     const parts = settings.items.map((item, index) => {
+      const previous = settings.items[index - 1]
+      const before = typeof item === 'string' && BLOCKS.has(item) && BLOCKS.has(previous as TopBarItem) && !(previous === 'periods' && item === 'chartType') ? SEPARATOR : ''
       if (typeof item !== 'string') {
         const title = escapeHtml(item.title)
         return `<button type="button" data-custom="${index}" aria-label="${title}" title="${title}">${iconMarkup(item.icon, item)}</button>`
       }
       switch (item) {
+        case 'symbol':
+          return before + (settings.onSymbolClick
+            ? '<button type="button" class="candl-topbar-symbol" data-item="symbol"></button>'
+            : '<span class="candl-topbar-symbol" data-item="symbol"></span>')
         case 'periods':
-          return `<div class="candl-topbar-group" role="group" aria-label="${escapeHtml(w.periods)}">${settings.periods.map((offered, at) =>
-            `<button type="button" data-period="${at}" aria-pressed="${samePeriod(period, offered)}">${escapeHtml(periodLabel(offered))}</button>`).join('')}</div><span class="candl-topbar-sep"></span>`
+          return `${before}<button type="button" class="has-more" data-item="periods" aria-haspopup="menu" aria-expanded="${!!this.periodMenu?.isOpen()}"><strong></strong></button>`
+        case 'chartType':
+          return `${before}<button type="button" class="has-more" data-item="chartType" aria-haspopup="menu" aria-expanded="${!!this.typeMenu?.isOpen()}"></button>`
         case 'indicators':
-          return `<button type="button" data-item="indicators" aria-haspopup="dialog" aria-expanded="${open}">${ICONS.indicators}<span>${escapeHtml(w.indicators)}</span></button>`
+          return `${before}<button type="button" data-item="indicators" aria-haspopup="dialog" aria-expanded="${open}" title="${escapeHtml(w.indicators)}">${ICONS.indicators}<strong>${escapeHtml(w.indicators)}</strong></button>`
         case 'theme':
-          return `<button type="button" data-item="theme" role="switch" aria-checked="${dark}" aria-label="${escapeHtml(w.darkTheme)}" title="${escapeHtml(w.darkTheme)}">${dark ? ICONS.sun : ICONS.moon}</button>`
+          // The icon shows the theme it is in, as the drawing sidebar's does.
+          return `<button type="button" data-item="theme" role="switch" aria-checked="${dark}" aria-label="${escapeHtml(w.darkTheme)}" title="${escapeHtml(w.darkTheme)}">${dark ? ICONS.moon : ICONS.sun}</button>`
         case 'screenshot':
-          return `<button type="button" data-item="screenshot" aria-label="${escapeHtml(w.screenshot)}" title="${escapeHtml(w.screenshot)}">${ICONS.camera}</button>`
+          return `<button type="button" class="has-more" data-item="screenshot" aria-haspopup="menu" aria-expanded="${!!this.shotMenu?.isOpen()}" aria-label="${escapeHtml(w.screenshot)}" title="${escapeHtml(w.screenshot)}">${ICONS.camera}</button>`
+        case 'fullscreen':
+          return '<button type="button" data-item="fullscreen"></button>'
         default:
           return '<span class="candl-topbar-spacer"></span>'
       }
     })
     this.element.innerHTML = parts.join('')
+    this.sync(this.chart.getTheme(), this.colors)
+  }
+
+  /** The time frame button: the period written short, its full name for screen readers. */
+  private periodButton(button: HTMLElement, w: ReturnType<typeof words>): void {
+    const period = this.chart.getPeriod()
+    const offered = period ? this.settings?.periods.find((entry) => samePeriod(period, entry)) : undefined
+    const shown = offered ?? period
+    const text = shown ? periodLabel(shown) : '–'
+    const name = shown ? `${w.periods}: ${periodName(shown, w)}` : w.periods
+    const strong = button.querySelector('strong')
+    if (strong && strong.textContent !== text) strong.textContent = text
+    button.setAttribute('aria-label', name)
+    button.title = w.periods
+  }
+
+  /** The chart type button: the type's icon, its name for screen readers and as its tooltip. */
+  private typeButton(button: HTMLElement, w: ReturnType<typeof words>): void {
+    const type = this.chartType()
+    if (button.dataset.type !== type) {
+      button.dataset.type = type
+      button.innerHTML = chartTypeIcon(type)
+    }
+    button.setAttribute('aria-label', `${w.chartTypeMenu}: ${chartTypeName(w, type)}`)
+    button.title = chartTypeName(w, type)
+  }
+
+  /** The market: its logo (when it has one) and ticker; its name is the tooltip. */
+  private symbolItem(element: HTMLElement): void {
+    const symbol = this.chart.getSymbol()
+    const logo = symbol && typeof symbol.logo === 'string' && /^(https?:|data:image\/|\/|\.)/.test(symbol.logo)
+      ? `<img class="candl-topbar-logo" src="${escapeHtml(symbol.logo)}" alt="" width="20" height="20" referrerpolicy="no-referrer">` : ''
+    const shown = symbol ? `${logo}<strong>${escapeHtml(symbol.ticker)}</strong>` : ''
+    if (element.dataset.shows !== shown) {
+      element.dataset.shows = shown
+      element.innerHTML = shown
+    }
+    const name = symbol?.name && symbol.name !== symbol.ticker ? symbol.name : ''
+    if (name) element.title = name
+    else element.removeAttribute('title')
+    element.hidden = !symbol
+  }
+
+  private chartType(): ChartType {
+    return this.chart.getStyles().candle.type
+  }
+
+  private closeDrops(except?: DropMenu): void {
+    for (const drop of this.drops()) if (drop !== except) drop.close(false)
+  }
+
+  /** The full screen button: what a press does now (enter or leave). */
+  private fullscreenButton(): void {
+    const button = this.button('fullscreen')
+    if (!button) return
+    const on = this.isFullscreen()
+    const w = words()
+    const name = on ? w.exitFullscreen : w.fullscreen
+    if (button.dataset.on !== String(on)) {
+      button.dataset.on = String(on)
+      button.innerHTML = on ? ICONS.minimize : ICONS.maximize
+    }
+    button.setAttribute('aria-label', name)
+    button.title = name
+  }
+
+  private isFullscreen(): boolean {
+    return document.fullscreenElement === this.container
+  }
+
+  /** Open or close a drop-down; the others close. */
+  private toggleDrop(drop: DropMenu): void {
+    if (!drop.isOpen()) {
+      this.closeDrops(drop)
+      this.menu()?.close(false)
+    }
+    drop.toggle()
+  }
+
+  private drop(item: Drop): DropMenu {
+    const made = item === 'periods' ? this.periodMenu : item === 'chartType' ? this.typeMenu : this.shotMenu
+    if (made) return made
+    const top = (): number => this.element.offsetHeight
+    const anchor = (): HTMLElement | null => this.button(item)
+    const openChange = (open: boolean): void => this.button(item)?.setAttribute('aria-expanded', String(open))
+    const theme = this.chart.getTheme()
+    if (item === 'screenshot') {
+      return this.shotMenu = new DropMenu(this.container, 'candl-pop-shot', anchor, top, {
+        render: () => {
+          const w = words()
+          const choice = (key: string, icon: string, label: string): string =>
+            `<button type="button" class="candl-pop-choice" role="menuitem" tabindex="-1" data-shot="${key}" data-key="${key}">${icon}<span>${escapeHtml(label)}</span></button>`
+          return `<div class="candl-pop-heading" role="presentation">${escapeHtml(w.screenshot)}</div><div role="menu" aria-label="${escapeHtml(w.screenshot)}">`
+            + choice('download', ICONS.download, w.screenshotDownload) + choice('copy', ICONS.copy, w.screenshotCopy) + choice('open', ICONS.open, w.screenshotOpen) + '</div>'
+        },
+        press: (button) => {
+          const action = button.dataset.shot
+          if (action === 'download') this.download()
+          else if (action === 'copy') void this.copy()
+          else if (action === 'open') this.openPicture()
+          return !!action
+        },
+        openChange,
+      }, theme, this.colors)
+    }
+    if (item === 'chartType') {
+      return this.typeMenu = new DropMenu(this.container, 'candl-pop-types', anchor, top, {
+        render: () => this.typeMarkup(),
+        press: (button) => {
+          const type = button.dataset.type as ChartType | undefined
+          if (type && type !== this.chartType()) this.chart.setStyles({ candle: { type } })
+          return !!type
+        },
+        openChange,
+      }, theme, this.colors)
+    }
+    const menu: DropMenu = this.periodMenu = new DropMenu(this.container, 'candl-pop-periods', anchor, top, {
+      render: () => this.periodMarkup(),
+      press: (button) => {
+        const settings = this.settings
+        if (!settings) return false
+        if (button.dataset.section) {
+          const section = button.dataset.section as Section
+          if (!this.folded.delete(section)) this.folded.add(section)
+          menu.render()
+          return false
+        }
+        if (button.dataset.add !== undefined) return this.addCustom()
+        const offered = settings.periods[Number(button.dataset.period)]
+        if (offered && !samePeriod(this.chart.getPeriod(), offered)) this.chart.setPeriod({ span: offered.span, type: offered.type })
+        return !!offered
+      },
+      enter: () => {
+        if (this.addCustom()) menu.close()
+      },
+      openChange,
+    }, theme, this.colors)
+    return menu
+  }
+
+  /** The custom row's period: set it, and list it for this chart. False (the number marked) when it isn't one. */
+  private addCustom(): boolean {
+    const root = this.periodMenu?.element
+    const input = root?.querySelector<HTMLInputElement>('input[data-key="count"]')
+    const unit = root?.querySelector<HTMLSelectElement>('select[data-key="unit"]')
+    if (!input || !unit) return false
+    const period = customPeriod(input.value, unit.value)
+    input.setAttribute('aria-invalid', String(!period))
+    if (!period) {
+      input.focus()
+      return false
+    }
+    if (!this.settings?.periods.some((entry) => samePeriod(period, entry))) this.addPeriod(period)
+    if (!samePeriod(this.chart.getPeriod(), period)) this.chart.setPeriod(period)
+    return true
+  }
+
+  private periodMarkup(): string {
+    const settings = this.settings
+    if (!settings) return ''
+    const w = words()
+    const current = this.chart.getPeriod()
+    const sections = periodSections(settings.periods).map(({ section, entries }) => {
+      const open = !this.folded.has(section)
+      const title = escapeHtml(unitWord(w, section, true))
+      return `<div class="candl-pop-section${open ? '' : ' is-folded'}" role="group" aria-label="${title}">`
+        + `<button type="button" class="candl-pop-toggle" role="menuitem" tabindex="-1" data-section="${section}" data-key="s-${section}" aria-expanded="${open}"><span>${title}</span>${CHEVRON}</button>`
+        + `<div class="candl-pop-list">${entries.map(({ period, at }) => {
+          const on = samePeriod(current, period)
+          return `<button type="button" class="candl-pop-choice" role="menuitemradio" tabindex="-1" aria-checked="${on}" data-period="${at}" data-key="p-${period.span}${period.type}">${escapeHtml(periodName(period, w))}</button>`
+        }).join('')}</div></div>`
+    }).join('')
+    const custom = settings.customPeriod
+      ? `<div class="candl-pop-custom" role="group" aria-label="${escapeHtml(w.periodCustom)}">`
+        + `<input type="number" min="1" max="${CUSTOM_MAX}" step="1" inputmode="numeric" placeholder="45" data-key="count" aria-label="${escapeHtml(w.periodCount)}">`
+        + `<select data-key="unit" aria-label="${escapeHtml(w.periodUnit)}">${CUSTOM_UNITS.map((unit) =>
+          `<option value="${unit}">${escapeHtml(unit === 'minute' ? w.periodMin : unitWord(w, unit, false))}</option>`).join('')}</select>`
+        + `<button type="button" data-add data-key="add">${escapeHtml(w.periodAdd)}</button></div>`
+      : ''
+    return `<div role="menu" aria-label="${escapeHtml(w.periods)}">${sections}</div>${custom}`
+  }
+
+  private typeMarkup(): string {
+    const w = words()
+    const current = this.chartType()
+    const groups = CHART_TYPE_GROUPS.map(({ group, types }) => `<div class="candl-pop-section" role="group" aria-label="${escapeHtml(w[group])}"><div class="candl-pop-heading" role="presentation">${escapeHtml(w[group])}</div>`
+      + types.map((type) => `<button type="button" class="candl-pop-choice" role="menuitemradio" tabindex="-1" aria-checked="${type === current}" data-type="${type}" data-key="t-${type}">${chartTypeIcon(type)}<span>${escapeHtml(chartTypeName(w, type))}</span></button>`).join('')
+      + '</div>').join('')
+    return `<div role="menu" aria-label="${escapeHtml(w.chartTypeMenu)}">${groups}</div>`
   }
 
   private onClick(event: MouseEvent): void {
     const button = (event.target as Element).closest<HTMLButtonElement>('button')
     const settings = this.settings
     if (!button || !settings) return
-    if (button.dataset.period !== undefined) {
-      const offered = settings.periods[Number(button.dataset.period)]
-      if (offered && !samePeriod(this.chart.getPeriod(), offered)) this.chart.setPeriod({ span: offered.span, type: offered.type })
-      return
-    }
     if (button.dataset.custom !== undefined) {
       const item = settings.items[Number(button.dataset.custom)] as CustomButton<MainButtonContext> | undefined
       try {
@@ -127,17 +366,31 @@ export class TopBar {
       return
     }
     switch (button.dataset.item) {
+      case 'symbol':
+        try {
+          settings.onSymbolClick?.({ chart: this.chart })
+        } catch (error) {
+          console.error('[candl-charts] topBar onSymbolClick threw', error)
+        }
+        break
+      case 'periods':
+      case 'chartType':
+      case 'screenshot':
+        this.toggleDrop(this.drop(button.dataset.item))
+        break
       case 'indicators':
-        this.menu()?.toggle()
+        this.closeDrops()
+        this.toggleMenu()
+        break
+      case 'fullscreen':
+        if (this.isFullscreen()) void document.exitFullscreen?.()
+        else void this.container.requestFullscreen?.().catch((error: unknown) => console.warn('[candl-charts] full screen was refused', error))
         break
       case 'theme':
         this.chart.setTheme(this.chart.getTheme() === 'dark' ? 'light' : 'dark')
         // The icon shows the theme a press goes to.
         this.render()
-        this.element.querySelector<HTMLElement>('[data-item="theme"]')?.focus()
-        break
-      case 'screenshot':
-        this.download()
+        this.button('theme')?.focus()
         break
     }
   }
@@ -154,12 +407,42 @@ export class TopBar {
     link.click()
   }
 
-  /** Left and right (Home, End) move along the bar's buttons. */
+  /** The chart as a PNG on the clipboard, where the page may write one. */
+  private async copy(): Promise<void> {
+    try {
+      const blob = await (await fetch(this.chart.toImage())).blob()
+      await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
+    } catch (error) {
+      console.warn('[candl-charts] the picture could not be copied', error)
+    }
+  }
+
+  /** The chart as a picture in a new tab. */
+  private openPicture(): void {
+    const url = this.chart.toImage()
+    const page = url ? window.open('', '_blank') : null
+    if (!page) return
+    page.opener = null
+    page.document.title = this.chart.getSymbol()?.ticker ?? 'Chart'
+    const image = page.document.createElement('img')
+    image.src = url
+    image.alt = page.document.title
+    page.document.body.style.margin = '0'
+    page.document.body.appendChild(image)
+  }
+
+  /** Left and right (Home, End) move along the bar's buttons; down opens a menu's button. */
   private onKey(event: KeyboardEvent): void {
     event.stopPropagation()
     const buttons = [...this.element.querySelectorAll<HTMLElement>('button')]
     const at = buttons.indexOf(document.activeElement as HTMLElement)
     if (at < 0) return
+    if (event.key === 'ArrowDown' && buttons[at].getAttribute('aria-haspopup') === 'menu') {
+      event.preventDefault()
+      const drop = this.drop(buttons[at].dataset.item as Drop)
+      if (!drop.isOpen()) this.toggleDrop(drop)
+      return
+    }
     const next = event.key === 'ArrowRight' ? at + 1 : event.key === 'ArrowLeft' ? at - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : null
     if (next === null) return
     event.preventDefault()

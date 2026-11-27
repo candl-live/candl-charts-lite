@@ -52,7 +52,7 @@ off()
 
 | Event | The handler gets | When |
 |---|---|---|
-| `error` | `{ phase, error, chunk? }` | A load failed (`phase` is `'init'`, `'backward'` or `'forward'`), the loader's `subscribeBar` threw (`'subscribe'`), or a part of the library could not be fetched (`'chunk'`, with `chunk` `'drawings'`, `'indicators'`, `'topBar'` or `'logo'`). `error` is what was thrown, or a `LoadTimeoutError` when the loader didn't answer in time. See [When a load fails](getting-started.md#when-a-load-fails) |
+| `error` | `{ phase, error, chunk? }` | A load failed (`phase` is `'init'`, `'backward'` or `'forward'`), the loader's `subscribeBar` threw (`'subscribe'`), or a part of the library could not be fetched (`'chunk'`, with `chunk` `'drawings'`, `'indicators'`, `'topBar'`, `'indicatorMenu'`, `'bottomBar'`, `'rightBar'` or `'logo'`). `error` is what was thrown, or a `LoadTimeoutError` when the loader didn't answer in time. See [When a load fails](getting-started.md#when-a-load-fails) |
 | `loading` | `{ type, loading }` | The chart asked the loader for bars (`loading: true`), or stopped waiting: it answered, failed or ran out of time (`false`). `type` is `'init'`, `'backward'` or `'forward'` |
 | `dataLoaded` | `{ type, count, total }` | Bars arrived and are on the chart: `type` is `'init'`, `'backward'` or `'forward'`, `count` how many the loader handed over, `total` how many the chart holds now |
 | `visibleRangeChange` | `{ from, to }` | The time window moved: a scroll, a zoom, new bars, or `setVisibleRange`. Milliseconds |
@@ -69,7 +69,7 @@ The chart listens for the pointer only while `crosshairMove` or `click` has a ha
 | `getVisibleRange()` | `{ from, to }`, or `null` | The time window the chart shows, in milliseconds. It can reach past the loaded bars. `null` before any bars loaded |
 | `setVisibleRange({ from, to })` | nothing | Shows that window. Does nothing before the bars loaded. Throws a `TypeError` unless both are numbers with `to` after `from` |
 | `scrollToTime(timestamp)` | nothing | Scrolls so the chart's right edge is at that time, keeping the zoom |
-| `toImage({ type?, quality? })` | a data URL | The chart as a picture, as it is now (drawn afresh for the picture, on screen or off): bars, indicators, drawings, legend and axes, with the logo, without the buttons, the top bar or the drawing sidebar. `type` is `'image/png'` (default), `'image/jpeg'` or `'image/webp'` |
+| `toImage({ type?, quality? })` | a data URL | The chart as a picture, as it is now (drawn afresh for the picture, on screen or off): bars, indicators, drawings, legend and axes, with the logo, without the buttons, the bars round it or the drawing sidebar. `type` is `'image/png'` (default), `'image/jpeg'` or `'image/webp'` |
 
 ## Look
 
@@ -81,7 +81,9 @@ The chart listens for the pointer only while `crosshairMove` or `click` has a ha
 | `setCrosshair(parts \| boolean)` / `getCrosshair()` | nothing / every part | See [Configuration](configuration.md#crosshair) |
 | `setBarDetails(on)` | nothing | The card shown when the mouse is held on a bar |
 | `setControls(groups)` | nothing | The buttons on the chart; a group left out stays as it was. See [Buttons](controls.md) |
-| `setTopBar(options \| boolean)` / `getTopBar()` | nothing / `{ show, items, periods }` | The bar along the top. See [Top bar](top-bar.md#the-top-bar) |
+| `setTopBar(options \| boolean)` / `getTopBar()` | nothing / `{ show, items, periods, customPeriod, onSymbolClick }` | The bar along the top. See [Top bar](top-bar.md#the-top-bar) |
+| `setBottomBar(options \| boolean)` / `getBottomBar()` | nothing / `{ show, ranges, goTo, clock }` | The bar under the chart: ranges, Go to, the UTC clock. See [Bottom bar](bottom-bar.md) |
+| `setRightBar(options \| boolean)` / `getRightBar()` | nothing / `{ show, items, open }` | The bar down the right edge, with Layers. See [Right bar](top-bar.md#the-right-bar) |
 | `setLogo(options \| boolean)` / `getLogo()` | nothing / `{ show, link }` | The CandL logo at the bottom left. See [Logo](top-bar.md#the-logo) |
 | `resize()` | nothing | Only needed after the element was hidden and shown again; the chart follows its element's size by itself |
 
@@ -116,11 +118,11 @@ The chart listens for the pointer only while `crosshairMove` or `click` has a ha
 
 | Method | Returns | Notes |
 |---|---|---|
-| `ready()` | a promise of `true` or `false` | Resolves once what this chart uses has loaded: the drawing tools, the built-in indicators' code, the top bar and the logo. `false` when a part could not be fetched (the `error` event says which; the next call that needs it tries again). See [What a page downloads](loading.md) |
+| `ready()` | a promise of `true` or `false` | Resolves once what this chart uses has loaded: the drawing tools, the built-in indicators' code, the top, bottom and right bars and the logo. `false` when a part could not be fetched (the `error` event says which; the next call that needs it tries again). See [What a page downloads](loading.md) |
 | `isDisposed()` | boolean | |
 
 ## Types
 
 The types resolve under TypeScript's `bundler`, `node16` and `nodenext` module resolution, for `import` and for `require`.
 
-`ChartOptions`, `ChartTheme`, `BarData`, `Period`, `PeriodType`, `SymbolInfo`, `DataLoader` and its parameter types, `ChartStyles`, `ChartStylesInput`, `ChartType`, `LineStyle`, `LegendOptions`, `LegendParts`, `CrosshairOptions`, `CrosshairParts`, `ControlsOptions`, `ControlGroup`, `ControlsShow`, `CustomButton`, `MainButton`, `PaneButton`, `IndicatorButton`, `PriceAxisButton`, `ChartIndicator`, `CreateIndicatorOptions`, `UpdateIndicatorOptions`, `IndicatorParams`, `IndicatorColors`, `ChartEventMap`, `ChartEventName`, `ChartEventHandler`, `ChartErrorEvent`, `ChartPointerEvent`, `DataLoadedEvent`, `IndicatorChangeEvent`, `VisibleRange`, `TopBarOptions`, `TopBarSettings`, `TopBarItem`, `TopBarPeriod`, `IndicatorMenuOptions`, `LogoOptions`, `LogoSettings`, `CustomIndicatorCalc`, `CustomIndicatorOptions`, `IndicatorInfo`, `IndicatorPane`, `ChartDrawing`, `DrawingOptions`, `DrawingToolInfo`.
+`ChartOptions`, `ChartTheme`, `BarData`, `Period`, `PeriodType`, `SymbolInfo`, `DataLoader` and its parameter types, `ChartStyles`, `ChartStylesInput`, `ChartType`, `LineStyle`, `LegendOptions`, `LegendParts`, `CrosshairOptions`, `CrosshairParts`, `ControlsOptions`, `ControlGroup`, `ControlsShow`, `CustomButton`, `MainButton`, `PaneButton`, `IndicatorButton`, `PriceAxisButton`, `ChartIndicator`, `CreateIndicatorOptions`, `UpdateIndicatorOptions`, `IndicatorParams`, `IndicatorColors`, `ChartEventMap`, `ChartEventName`, `ChartEventHandler`, `ChartErrorEvent`, `ChartPointerEvent`, `DataLoadedEvent`, `IndicatorChangeEvent`, `VisibleRange`, `TopBarOptions`, `TopBarSettings`, `TopBarItem`, `TopBarPeriod`, `BottomBarOptions`, `BottomBarSettings`, `BottomBarRange`, `RightBarOptions`, `RightBarSettings`, `RightBarItem`, `IndicatorMenuOptions`, `LogoOptions`, `LogoSettings`, `CustomIndicatorCalc`, `CustomIndicatorOptions`, `IndicatorInfo`, `IndicatorPane`, `ChartDrawing`, `DrawingOptions`, `DrawingToolInfo`.

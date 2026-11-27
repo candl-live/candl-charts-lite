@@ -23,6 +23,8 @@ export interface SymbolInfo {
   name?: string
   /** Where it trades, shown after the name in the legend. */
   exchange?: string
+  /** An image URL for the market's logo, shown before the ticker in the top bar. */
+  logo?: string
   /** Decimals on the price axis and the last-price tag (default 2). */
   pricePrecision?: number
   [key: string]: unknown
@@ -78,10 +80,14 @@ export interface ChartOptions {
   controls?: import('./controls').ControlsOptions
   /** How long the data loader has to answer, whether a failed load is tried again, and the spinner while the first bars load. */
   loading?: import('./loading').LoadingOptions
-  /** The bar along the top: periods, the indicator menu, the theme switch, a picture of the chart, your own buttons. Default off (see setTopBar). */
+  /** The bar along the top: the market, periods, chart type, the indicator menu, a picture of the chart, full screen, your own buttons. Default off (see setTopBar). */
   topBar?: boolean | import('./top-bar-options').TopBarOptions
   /** Which indicators the indicator menu lists (see openIndicatorMenu and setIndicatorMenu). */
   indicatorMenu?: import('./top-bar-options').IndicatorMenuOptions
   /** The CandL logo at the chart's bottom left, a link to candl.live: true (default), false, or { show, link }. */
   logo?: import('./logo').LogoOptions
+  /** The bar under the chart: range buttons (1D to All), Go to and a UTC clock. Default off (see setBottomBar). */
+  bottomBar?: boolean | import('./top-bar-options').BottomBarOptions
+  /** The bar down the right edge, with Layers: what is on the chart. Default off (see setRightBar). */
+  rightBar?: boolean | import('./top-bar-options').RightBarOptions
 }

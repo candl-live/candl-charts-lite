@@ -3,10 +3,18 @@ import { ensureStyleElement, escapeHtml } from './html'
 import type { LogoSettings } from './logo'
 import type { ChartSurface } from '../surface/chart-surface'
 import type { ChartTheme } from './types'
+import type { ChartColors } from '../chart/themes'
 
 /** The mark's gradient, top to bottom, in each theme. */
 const GRADIENT: Record<ChartTheme, [string, string]> = { dark: ['#a78bfa', '#5b21b6'], light: ['#7c3aed', '#3b0764'] }
-const SIZE = 18
+/** The word's colour in each theme: the bars' muted text. */
+const INK: Record<ChartTheme, string> = { dark: '#dbdbdb', light: '#0f0f0f' }
+/** The mark's box (it is drawn from x 7 to 17, y 0.5 to 23.5 of the 24 grid), the word's size, and the gap between. */
+const MARK_W = 12.2
+const MARK_H = 28
+const FONT = '500 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+const LEFT = 10
+const LIFT = 10
 let logos = 0
 
 /** A link the logo can take: http or https; anything else is left out, with a warning. */
@@ -17,7 +25,7 @@ export function usableLink(link: unknown): string | null {
   return null
 }
 
-/** The logo on the page: the candle mark and the word, small and subdued until the pointer is on it. */
+/** The logo on the page: the candle mark and the word, at the price chart's foot on the left. */
 export class ChartLogo {
   private element: HTMLElement | null = null
   private readonly gradient = `candl-logo-${++logos}`
@@ -28,12 +36,13 @@ export class ChartLogo {
     // The price chart's foot moves with the box's height once there are panes below it.
     this.observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.place()) : null
     this.observer?.observe(host)
-    ensureStyleElement('candl-charts-logo', '.candl-logo{position:absolute;z-index:4;left:8px;display:flex;align-items:center;gap:3px;height:18px;opacity:.6;font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:inherit;text-decoration:none;transition:opacity .12s}.candl-logo:hover,.candl-logo:focus-visible{opacity:1}.candl-logo svg{width:18px;height:18px}')
+    ensureStyleElement('candl-charts-logo', `.candl-logo{position:absolute;z-index:4;left:${LEFT}px;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0;font:${FONT};letter-spacing:-0.02em;line-height:1;color:inherit;text-decoration:none;cursor:pointer;user-select:none;-webkit-font-smoothing:antialiased}.candl-logo svg{width:${MARK_W}px;height:${MARK_H}px;flex:none}`)
   }
 
   /** Show it as `settings` say, in `theme`'s colours, with its text in `text`. */
-  update(settings: LogoSettings, theme: ChartTheme, text: string): void {
-    const key = `${settings.show}${settings.link}${theme}${text}`
+  update(settings: LogoSettings, theme: ChartTheme, _colors?: ChartColors): void {
+    const text = INK[theme]
+    const key = `${settings.show}${settings.link}${theme}`
     if (key === this.key) return
     this.key = key
     this.element?.remove()
@@ -48,10 +57,11 @@ export class ChartLogo {
       element.setAttribute('href', link)
       element.setAttribute('target', '_blank')
       element.setAttribute('rel', 'noopener')
+      element.title = 'CandL'
     } else element.setAttribute('role', 'img')
     element.style.color = text
     const id = escapeHtml(this.gradient)
-    element.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="7" y1="2" x2="17" y2="22"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs>`
+    element.innerHTML = `<svg viewBox="7 0.5 10 23" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="7" y1="2" x2="17" y2="22"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs>`
       + `<line x1="12" y1="2" x2="12" y2="22" stroke="url(#${id})" stroke-width="2.2" stroke-linecap="round"/><rect x="7.25" y="6" width="9.5" height="12" rx="2.4" fill="url(#${id})"/></svg><span aria-hidden="true">CandL</span>`
     // A press on it is its own, not the start of a drag on the chart.
     element.addEventListener('pointerdown', (event) => event.stopPropagation())
@@ -62,14 +72,14 @@ export class ChartLogo {
 
   /** Just above the foot of the price chart (the time axis, or the indicator panes below it). */
   place(): void {
-    if (this.element) this.element.style.bottom = `${this.mainBottom() + 6}px`
+    if (this.element) this.element.style.bottom = `${this.mainBottom() + LIFT}px`
   }
 
   /** A picture of the chart with the logo on it, when it shows. */
-  picture(canvas: HTMLCanvasElement, theme: ChartTheme, text: string): HTMLCanvasElement {
+  picture(canvas: HTMLCanvasElement, theme: ChartTheme, _text?: string): HTMLCanvasElement {
     const width = this.host.clientWidth
     if (!this.element || width === 0) return canvas
-    return paintLogo(canvas, canvas.width / width, this.mainBottom(), theme, text)
+    return paintLogo(canvas, canvas.width / width, this.mainBottom(), theme)
   }
 
   destroy(): void {
@@ -85,8 +95,8 @@ export class ChartLogo {
   }
 }
 
-/** The logo drawn on a picture of the chart, `bottom` CSS px up from its foot; `scale` is the picture's pixels per CSS px. */
-function paintLogo(picture: HTMLCanvasElement, scale: number, bottom: number, theme: ChartTheme, text: string): HTMLCanvasElement {
+/** The logo drawn on a picture of the chart, as it stands on the page: `bottom` CSS px up from its foot; `scale` is the picture's pixels per CSS px. */
+function paintLogo(picture: HTMLCanvasElement, scale: number, bottom: number, theme: ChartTheme): HTMLCanvasElement {
   const copy = document.createElement('canvas')
   copy.width = picture.width
   copy.height = picture.height
@@ -94,27 +104,28 @@ function paintLogo(picture: HTMLCanvasElement, scale: number, bottom: number, th
   if (!ctx) return picture
   ctx.drawImage(picture, 0, 0)
   ctx.scale(scale, scale)
-  const x = 8
-  const y = picture.height / scale - bottom - 6 - SIZE
-  const k = SIZE / 24
+  // The 36 px box's middle; the mark's 10 x 23 grid units fill its 12.2 x 28 px.
+  const middle = picture.height / scale - bottom - LIFT - 18
+  const k = MARK_H / 23
+  const x = (gx: number): number => LEFT + (gx - 7) * k
+  const y = (gy: number): number => middle - MARK_H / 2 + (gy - 0.5) * k
   const [from, to] = GRADIENT[theme]
-  const fill = ctx.createLinearGradient(x + 7 * k, y + 2 * k, x + 17 * k, y + 22 * k)
+  const fill = ctx.createLinearGradient(x(7), y(2), x(17), y(22))
   fill.addColorStop(0, from)
   fill.addColorStop(1, to)
-  ctx.globalAlpha = 0.6
   ctx.strokeStyle = ctx.fillStyle = fill
   ctx.lineWidth = 2.2 * k
   ctx.lineCap = 'round'
   ctx.beginPath()
-  ctx.moveTo(x + 12 * k, y + 2 * k)
-  ctx.lineTo(x + 12 * k, y + 22 * k)
+  ctx.moveTo(x(12), y(2))
+  ctx.lineTo(x(12), y(22))
   ctx.stroke()
   ctx.beginPath()
-  ctx.roundRect(x + 7.25 * k, y + 6 * k, 9.5 * k, 12 * k, 2.4 * k)
+  ctx.roundRect(x(7.25), y(6), 9.5 * k, 12 * k, 2.4 * k)
   ctx.fill()
-  ctx.fillStyle = text
-  ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+  ctx.fillStyle = INK[theme]
+  ctx.font = FONT
   ctx.textBaseline = 'middle'
-  ctx.fillText('CandL', x + SIZE + 3, y + SIZE / 2)
+  ctx.fillText('CandL', LEFT + MARK_W + 6, middle)
   return copy
 }

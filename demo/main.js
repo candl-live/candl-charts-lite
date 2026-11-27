@@ -55,6 +55,15 @@ const chart = init('chart', {
   // The CandL logo at the bottom left, a link to candl.live.
   logo: { show: true, link: 'https://candl.live/' },
 
+  // The right-click menus on the chart, the price axis, drawings and indicators (Settings… opens the chart settings).
+  contextMenu: { chart: true, priceAxis: true, drawing: true, indicator: true, exclude: [] },
+
+  // The bar over a selected drawing or indicator: colour, width, style, settings, lock, delete.
+  selectionBar: true,
+
+  // The API_PROVIDER_KEY picker in the top bar (the key button): a data provider and its key, kept in this browser only.
+  apiProviderKey: { show: true, storage: 'local' },
+
   // The legend at the top left: one switch for each part.
   legend: {
     show: true,

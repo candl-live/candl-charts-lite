@@ -197,7 +197,7 @@ export class ChartControls {
   private pane: Resolved<PaneButton, PaneButtonContext>
   private indicator: Resolved<IndicatorButton, PaneButtonContext>
   private readonly rows: HTMLDivElement
-  private rowBoxes: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }> = []
+  rowBoxes: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }> = []
   private rowKey = ''
   /** Each row's buttons by the row's id, and where they were last put: found and moved only when that changes. */
   private rowGroups = new Map<string, { group: HTMLElement; top: string; left: string }>()

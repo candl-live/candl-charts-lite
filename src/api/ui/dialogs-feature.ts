@@ -7,8 +7,8 @@ function failed(chrome: ChartChrome, error: unknown): void {
 }
 
 /** Chart settings: candles, the status line, scales and the canvas. */
-export function openChartSettings(chrome: ChartChrome): void {
-  import('./chart-settings').then((dialog) => chrome.host.disposed() || dialog.openChartSettings(chrome), (error: unknown) => failed(chrome, error))
+export function openChartSettings(chrome: ChartChrome, tab?: 'symbol' | 'status' | 'scales' | 'canvas'): void {
+  import('./chart-settings').then((dialog) => chrome.host.disposed() || dialog.openChartSettings(chrome, tab), (error: unknown) => failed(chrome, error))
 }
 
 /** An indicator's settings: its inputs, its lines, where it shows. */

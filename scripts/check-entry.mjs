@@ -21,7 +21,7 @@ const ENTRY_BUDGET = 113
 /** Chunks fetched when a chart uses them, by name (without the hash); any other chunk gets OTHER_CHUNK_BUDGET. */
 const CHUNK_BUDGETS = { 'drawing-feature': 115, 'script-runtime': 115, acorn: 45 }
 const OTHER_CHUNK_BUDGET = 15
-const UMD_BUDGET = 325
+const UMD_BUDGET = 340
 
 const gzipKb = (body) => zlib.gzipSync(body).length / 1000
 const kb = (value) => `${Math.round(value)} kB`

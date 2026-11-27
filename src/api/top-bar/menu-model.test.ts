@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLocale } from '../../core/locale'
 import type { ChartIndicator } from '../chart'
 import { builtinIndicators, defineCustomIndicator, type IndicatorInfo } from '../indicators'

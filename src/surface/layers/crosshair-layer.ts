@@ -7,9 +7,8 @@ import { words } from '../../core/locale'
 import type { Candle } from '../../core/types'
 import type { Layer, SurfaceFrame } from '../types'
 
-/** The legend's middle, below the price chart's top, and its left edge. */
+/** The legend's middle, below the price chart's top. */
 const LEGEND_TOP = 18
-const LEGEND_LEFT = 8
 /** The space between legend rows. */
 const ROW_HEIGHT = 20
 
@@ -127,6 +126,9 @@ export class CrosshairLayer implements Layer {
   }
 
   /** The legend's title, in its parts: "BTCUSDT · 1D · Example Exchange". */
+  /** Where the legend starts: past the drawing sidebar where it floats over the chart. */
+  inset = 8
+
   setTitle(parts: { symbol: string; period: string; exchange: string }): void {
     this.titleParts = { ...parts }
     this.repaint?.()
@@ -302,7 +304,7 @@ export class CrosshairLayer implements Layer {
       if (!inPane) overlayY += ROW_HEIGHT
       const values = this.legend.indicatorValues ? row.values : ''
       ctx.globalAlpha = row.hidden ? 0.45 : 1
-      let x = LEGEND_LEFT
+      let x = this.inset
       if (row.label) {
         ctx.fillStyle = frame.colors.text
         fillTextWithHalo(ctx, row.label, x, y, frame.colors.bg)
@@ -349,7 +351,7 @@ export class CrosshairLayer implements Layer {
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     const y = frame.plotTop + LEGEND_TOP
-    let x = LEGEND_LEFT
+    let x = this.inset
     const titleWidth = title ? textWidth(ctx, `${title}   `, LEGEND_FONT) : 0
     // On a narrow chart the values make way: Vol first, then O, H and L; the close stays.
     const room = frame.plotWidth - x - titleWidth - 8

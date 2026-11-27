@@ -259,7 +259,7 @@ export class Chart {
     this.chrome = new ChartChrome({
       chart: this, container, host: this.host, cleared: Promise.resolve(true), events: this.events, disposed: () => this.disposed,
       theme: () => this.theme, colors: () => resolvedColors(this.theme, this.settings), sidebar: () => this.toolbar,
-      drawings: () => this.drawings, relayout: () => this.setSize(), surface,
+      drawings: () => this.drawings, relayout: () => this.setSize(), surface, crosshair,
     }, options.topBar, options.indicatorMenu, this.drawingOptions.toolbar === true, options.logo, options.bottomBar, options.rightBar)
     this.applyPriceAxisButtons(options.controls?.priceAxis)
     // The drawing tools are their own download: fetched now when the chart is given them, else when first used.

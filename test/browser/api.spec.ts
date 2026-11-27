@@ -455,9 +455,10 @@ test.describe('look and indicators', () => {
     await page.waitForSelector('#chart .candl-row-buttons', { state: 'attached' })
     await page.evaluate(() => window.settled())
     const first = await place()
-    // The canvas starts right of the sidebar, and the buttons a little right of the row's text on it.
-    expect(first.canvasLeft).toBeGreaterThan(20)
-    expect(first.left).toBeGreaterThan(first.canvasLeft + 40)
+    // The canvas runs under the floating sidebar; the row's text starts past the panel, and the buttons a little right of it.
+    const panelRight = await page.evaluate(() => document.querySelector('#chart .candl-toolbar-panel')!.getBoundingClientRect().right)
+    expect(first.canvasLeft).toBe(0)
+    expect(first.left).toBeGreaterThan(panelRight + 40)
     expect(first.left).toBeLessThan(first.canvasLeft + 260)
     expect(first.top).toBeGreaterThan(first.canvasTop)
     expect(first.top).toBeLessThan(first.canvasTop + 80)
@@ -605,6 +606,8 @@ test.describe('the page language', () => {
       chart.createIndicator('RSI')
       await chart.ready()
       await window.settled()
+      // The row's buttons come with the RSI's first values, a frame or two after the bars settle.
+      while (!document.querySelector('#chart [data-row-button="remove"]')) await new Promise((done) => requestAnimationFrame(done))
       const zoomIn = (): string => document.querySelector('#chart [data-main="zoomIn"]')!.getAttribute('title')!
       const before = zoomIn()
       window.lib.setLocale({ locale: 'de-DE', words: { zoomIn: 'Vergrößern', removeIndicator: 'Indikator <entfernen>' } })

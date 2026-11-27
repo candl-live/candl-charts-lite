@@ -13,7 +13,6 @@ const INK: Record<ChartTheme, string> = { dark: '#dbdbdb', light: '#0f0f0f' }
 const MARK_W = 12.2
 const MARK_H = 28
 const FONT = '500 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
-const LEFT = 10
 const LIFT = 10
 let logos = 0
 
@@ -30,13 +29,14 @@ export class ChartLogo {
   private element: HTMLElement | null = null
   private readonly gradient = `candl-logo-${++logos}`
   private key = ''
+  private left = 14
   private readonly observer: ResizeObserver | null
 
   constructor(private readonly host: HTMLElement, private readonly surface: ChartSurface) {
     // The price chart's foot moves with the box's height once there are panes below it.
     this.observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.place()) : null
     this.observer?.observe(host)
-    ensureStyleElement('candl-charts-logo', `.candl-logo{position:absolute;z-index:4;left:${LEFT}px;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0;font:${FONT};letter-spacing:-0.02em;line-height:1;color:inherit;text-decoration:none;cursor:pointer;user-select:none;-webkit-font-smoothing:antialiased}.candl-logo svg{width:${MARK_W}px;height:${MARK_H}px;flex:none}`)
+    ensureStyleElement('candl-charts-logo', `.candl-logo{position:absolute;z-index:4;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0;font:${FONT};letter-spacing:-0.02em;line-height:1;color:inherit;text-decoration:none;cursor:pointer;user-select:none;-webkit-font-smoothing:antialiased}.candl-logo svg{width:${MARK_W}px;height:${MARK_H}px;flex:none}`)
   }
 
   /** Show it as `settings` say, in `theme`'s colours, with its text in `text`. */
@@ -67,7 +67,14 @@ export class ChartLogo {
     element.addEventListener('pointerdown', (event) => event.stopPropagation())
     this.host.appendChild(element)
     this.element = element
+    this.setLeft(this.left)
     this.place()
+  }
+
+  /** Its left edge in the chart's box: past the drawing sidebar when there is one (candl.live's 58 px, else 14). */
+  setLeft(px: number): void {
+    this.left = px
+    if (this.element) this.element.style.left = `${px}px`
   }
 
   /** Just above the foot of the price chart (the time axis, or the indicator panes below it). */
@@ -79,7 +86,7 @@ export class ChartLogo {
   picture(canvas: HTMLCanvasElement, theme: ChartTheme, _text?: string): HTMLCanvasElement {
     const width = this.host.clientWidth
     if (!this.element || width === 0) return canvas
-    return paintLogo(canvas, canvas.width / width, this.mainBottom(), theme)
+    return paintLogo(canvas, canvas.width / width, this.mainBottom(), theme, this.left)
   }
 
   destroy(): void {
@@ -96,7 +103,7 @@ export class ChartLogo {
 }
 
 /** The logo drawn on a picture of the chart, as it stands on the page: `bottom` CSS px up from its foot; `scale` is the picture's pixels per CSS px. */
-function paintLogo(picture: HTMLCanvasElement, scale: number, bottom: number, theme: ChartTheme): HTMLCanvasElement {
+function paintLogo(picture: HTMLCanvasElement, scale: number, bottom: number, theme: ChartTheme, LEFT: number): HTMLCanvasElement {
   const copy = document.createElement('canvas')
   copy.width = picture.width
   copy.height = picture.height

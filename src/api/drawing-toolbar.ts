@@ -59,7 +59,8 @@ export function sidebarHost(drawings: DrawingLayer, allowed: (kind: DrawingKind)
 const STYLE_ID = 'candl-charts-toolbar'
 // The bars' colours (ui-tokens.ts): 40 px cells with a 4 px ring, thin lines between blocks, a mark in the corner of what opens a list.
 const STYLE = `
-.candl-toolbar { position: absolute; z-index: 6; top: 0; bottom: 0; left: 0; width: ${TOOLBAR_WIDTH}px; padding: 4px; background: var(--cb-chart); pointer-events: none; }
+/* It floats over the chart, which draws under it: only the panel takes presses, the strip round it is the chart's. */
+.candl-toolbar { position: absolute; z-index: 6; top: 0; bottom: 0; left: 0; width: ${TOOLBAR_WIDTH}px; padding: 4px; pointer-events: none; }
 .candl-toolbar-panel { width: 40px; max-height: 100%; display: flex; flex-direction: column; align-items: center; background: var(--cb-bg); box-shadow: var(--cb-bar-shadow); color: var(--cb-muted); border-radius: 4px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
 .candl-toolbar-panel::-webkit-scrollbar { display: none; }
 .candl-toolbar-sep { flex: none; width: 16px; height: 1px; margin: 4px auto; background: var(--cb-border); }

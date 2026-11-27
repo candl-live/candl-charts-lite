@@ -257,9 +257,10 @@ test.describe('the drawing sidebar beside the top bar', () => {
     await page.evaluate(() => window.chart.setTheme('dark'))
     await expect.poll(async () => (await look())[1]).toEqual(['rgb(31, 31, 31)', 'rgb(219, 219, 219)'])
     expect((await look())[0]).toEqual((await look())[1])
-    // A background of your own: the ground round the bars follows it; the bars keep theirs.
+    // A background of your own: the ground round the top bar follows it; the bars keep theirs. The sidebar's
+    // strip has no ground of its own: the chart draws under it.
     await page.evaluate(() => window.chart.setStyles({ background: { color: '#102030' } } as never))
-    await expect.poll(async () => (await look())[3]).toEqual(['rgb(16, 32, 48)', 'rgb(16, 32, 48)'])
+    await expect.poll(async () => (await look())[3]).toEqual(['rgb(16, 32, 48)', 'rgba(0, 0, 0, 0)'])
     expect((await look())[1][0]).toBe('rgb(31, 31, 31)')
   })
 })

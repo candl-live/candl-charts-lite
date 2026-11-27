@@ -24,6 +24,7 @@ export interface ChromeHost {
   // The box the chart draws in.
   host: HTMLElement
   surface: import('../surface/chart-surface').ChartSurface
+  crosshair: import('../surface/layers/crosshair-layer').CrosshairLayer
   cleared: Promise<boolean>
   events: ChartEvents
   disposed(): boolean
@@ -174,14 +175,20 @@ export class ChartChrome {
   place(): void {
     const top = this.settings.show ? TOP_BAR_HEIGHT : 0
     const bottom = this.bottom.show ? BOTTOM_BAR_HEIGHT : 0
-    const left = this.sidebarRoom ? TOOLBAR_WIDTH : 0
     const right = this.right.show ? RIGHT_BAR_WIDTH + (this.right.items.includes(this.right.open as never) ? RIGHT_PANEL_WIDTH : 0) : 0
+    // The chart draws under the sidebar, which floats over its left edge: the legend, the watermark and the logo start past it.
     const sidebar = this.host.sidebar()?.element
-    if (sidebar) sidebar.style.top = `${top}px`
-    this.bottomBar?.place(left, right)
+    if (sidebar) [sidebar.style.top, sidebar.style.bottom] = [`${top}px`, `${bottom}px`]
+    const { surface, crosshair } = this.host
+    const inset = this.sidebarRoom ? TOOLBAR_WIDTH + 4 : 8
+    crosshair.inset = inset
+    surface.setWatermarkInset(inset)
+    surface.setCoveredLeft(inset - 8)
+    this.logo?.setLeft(inset + 6)
+    this.bottomBar?.place(this.sidebarRoom ? TOOLBAR_WIDTH : 0, right)
     this.rightBar?.place(top)
     const style = this.host.host.style
-    const box = [top, right, bottom, left].map((px) => `${px}px`)
+    const box = [top, right, bottom, 0].map((px) => `${px}px`)
     if ([style.top, style.right, style.bottom, style.left].join() === box.join()) return
     ;[style.top, style.right, style.bottom, style.left] = box
     this.host.relayout()

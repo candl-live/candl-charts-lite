@@ -57,9 +57,9 @@ test.describe('the bars round the chart', () => {
     const rail = await box(page, '.candl-rightrail')
     expect(container.right - rail.right).toBe(4)
     expect(rail.width).toBe(40)
-    // The chart draws inside them.
+    // The chart draws inside the bars, and under the floating sidebar: from the container's left edge.
     const chart = await box(page, '.candl-chart')
-    expect(chart).toMatchObject({ x: container.x + 48, y: container.y + 44 })
+    expect(chart).toMatchObject({ x: container.x, y: container.y + 44 })
     expect(chart.bottom).toBe(container.bottom - 36)
     expect(chart.right).toBe(container.right - 48)
     // The bars' look: their ground, a separator 16 px tall, the 24 px icons.
@@ -72,6 +72,61 @@ test.describe('the bars round the chart', () => {
     expect(colors).toEqual({ bar: 'rgb(255, 255, 255)', panel: 'rgb(255, 255, 255)', sep: 16, icon: 24 })
     await page.evaluate(() => window.chart.setTheme('dark'))
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('.candl-toolbar-panel') as Element).backgroundColor)).toBe('rgb(31, 31, 31)')
+  })
+
+  test('the chart draws under the sidebar: the first bar can sit under it, the legend and logo start past it, the strip beside it still pans', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await chartWithBars(page)
+    const container = await box(page, '#chart')
+    const panel = await box(page, '.candl-toolbar-panel')
+    // Chart x 0 is the container's left edge: a bar scrolled there is drawn under the panel.
+    const canvas = await box(page, '.candl-chart canvas')
+    expect(canvas.x).toBe(container.x)
+    const atEdge = await page.evaluate(() => {
+      const chart = window.chart
+      const bars = chart.getDataList()
+      const range = chart.getVisibleRange()!
+      const step = bars[1].timestamp - bars[0].timestamp
+      // The view's left edge at a bar's time: that bar is at x 0, under the panel.
+      const from = bars[bars.length - 200].timestamp
+      chart.setVisibleRange({ from, to: from + (range.to - range.from) })
+      return { from, step }
+    })
+    await frames(page, 4)
+    const left = await page.evaluate(() => window.chart.getVisibleRange()!.from)
+    expect(Math.abs(left - atEdge.from)).toBeLessThanOrEqual(atEdge.step)
+    // The legend starts past the panel (candl.live: 8 px past its right edge), and so does the logo.
+    const inset = await page.evaluate(() => (window.chart as unknown as { chrome: { host: { crosshair: { inset: number } } } }).chrome.host.crosshair.inset)
+    expect(inset).toBe(panel.right - container.x + 8)
+    const logo = await box(page, '.candl-logo')
+    expect(logo.x - container.x).toBe(58)
+    // A press on the panel is the panel's: the chart doesn't move.
+    const before = await page.evaluate(() => window.chart.getVisibleRange())
+    await page.mouse.move(panel.x + 20, panel.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(panel.x + 220, panel.y + 20, { steps: 5 })
+    await page.mouse.up()
+    expect(await page.evaluate(() => window.chart.getVisibleRange())).toEqual(before)
+    // The strip the panel floats in is the chart's: a drag in the gutter beside the panel pans it,
+    const gutter = panel.right + 2
+    expect(gutter).toBeLessThan(container.x + 48)
+    const pan = async (x: number, y: number): Promise<void> => {
+      const from = await page.evaluate(() => window.chart.getVisibleRange()!.from)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 200, y, { steps: 5 })
+      await page.mouse.up()
+      await expect.poll(() => page.evaluate(() => window.chart.getVisibleRange()!.from)).toBeLessThan(from)
+    }
+    await pan(gutter, panel.y + 100)
+    // and so does one below the panel (the panel is shorter than the chart here).
+    expect(panel.bottom + 30).toBeLessThan(container.bottom - 80)
+    await pan(container.x + 10, panel.bottom + 30)
+    // A wheel in the gutter zooms the chart.
+    const span = await page.evaluate(() => { const r = window.chart.getVisibleRange()!; return r.to - r.from })
+    await page.mouse.move(gutter, panel.y + 100)
+    await page.mouse.wheel(0, -400)
+    await expect.poll(() => page.evaluate(() => { const r = window.chart.getVisibleRange()!; return r.to - r.from })).toBeLessThan(span)
   })
 
   test('the top bar: the market, then the time frame and chart type together, Indicators; a picture and full screen at the right; no data source', async ({ page }) => {

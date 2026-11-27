@@ -60,8 +60,8 @@ test.describe('loading on first use', () => {
       return { armed, before, after: chart.getDrawingTool(), sidebar: document.querySelector('.candl-toolbar') !== null }
     })
     expect(result).toEqual({ armed: true, before: 'trend-line', after: 'trend-line', sidebar: true })
-    // The chart sits right of the sidebar; without the option it starts at the edge (next test).
-    expect(await page.evaluate(() => document.querySelector('#chart canvas')!.getBoundingClientRect().left)).toBe(48)
+    // The chart draws under the floating sidebar: from the container's edge, as without it.
+    expect(await page.evaluate(() => document.querySelector('#chart canvas')!.getBoundingClientRect().left - document.querySelector('#chart')!.getBoundingClientRect().left)).toBe(0)
     // The drawing layer draws its first frame, then takes clicks.
     await page.evaluate(() => window.settled())
     await page.mouse.click(400, 300)

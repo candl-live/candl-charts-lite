@@ -52,13 +52,14 @@ off()
 
 | Event | The handler gets | When |
 |---|---|---|
-| `error` | `{ phase, error, chunk? }` | A load failed (`phase` is `'init'`, `'backward'` or `'forward'`), the loader's `subscribeBar` threw (`'subscribe'`), or a part of the library could not be fetched (`'chunk'`, with `chunk` `'drawings'`, `'indicators'`, `'topBar'`, `'indicatorMenu'`, `'bottomBar'`, `'rightBar'` or `'logo'`). `error` is what was thrown, or a `LoadTimeoutError` when the loader didn't answer in time. See [When a load fails](getting-started.md#when-a-load-fails) |
+| `error` | `{ phase, error, chunk? }` | A load failed (`phase` is `'init'`, `'backward'` or `'forward'`), the loader's `subscribeBar` threw (`'subscribe'`), or a part of the library could not be fetched (`'chunk'`, with `chunk` `'drawings'`, `'indicators'`, `'topBar'`, `'indicatorMenu'`, `'bottomBar'`, `'rightBar'`, `'logo'`, `'menus'`, `'selectionBar'`, `'dialogs'` or `'providerPicker'`). `error` is what was thrown, or a `LoadTimeoutError` when the loader didn't answer in time. See [When a load fails](getting-started.md#when-a-load-fails) |
 | `loading` | `{ type, loading }` | The chart asked the loader for bars (`loading: true`), or stopped waiting: it answered, failed or ran out of time (`false`). `type` is `'init'`, `'backward'` or `'forward'` |
 | `dataLoaded` | `{ type, count, total }` | Bars arrived and are on the chart: `type` is `'init'`, `'backward'` or `'forward'`, `count` how many the loader handed over, `total` how many the chart holds now |
 | `visibleRangeChange` | `{ from, to }` | The time window moved: a scroll, a zoom, new bars, or `setVisibleRange`. Milliseconds |
 | `crosshairMove` | `{ x, y, time, price, bar }`, or `null` | The pointer moved over the chart; `null` when it left. `x` and `y` are CSS pixels from the chart's top left; `time` is the time under the pointer; `price` is `null` outside the price chart; `bar` is the bar there, or `null` |
 | `click` | `{ x, y, time, price, bar }` | A click or tap on the chart (not on one of its buttons) |
 | `indicatorChange` | `{ type, id, name }` | An indicator was added (`'add'`), removed (`'remove'`), changed (`'update'`: inputs, colours or pane) or shown or hidden (`'visibility'`): by a call, a button on the chart or the indicator menu |
+| `apiProviderKeyChange` | `{ provider, fields }`, or `null` | The [API_PROVIDER_KEY picker](api-provider-key.md) saved a key or removed it, or another tab changed it once the picker had been opened on this page |
 
 The chart listens for the pointer only while `crosshairMove` or `click` has a handler.
 
@@ -85,6 +86,8 @@ The chart listens for the pointer only while `crosshairMove` or `click` has a ha
 | `setBottomBar(options \| boolean)` / `getBottomBar()` | nothing / `{ show, ranges, goTo, clock }` | The bar under the chart: ranges, Go to, the UTC clock. See [Bottom bar](bottom-bar.md) |
 | `setRightBar(options \| boolean)` / `getRightBar()` | nothing / `{ show, items, open }` | The bar down the right edge, with Layers. See [Right bar](top-bar.md#the-right-bar) |
 | `setLogo(options \| boolean)` / `getLogo()` | nothing / `{ show, link }` | The CandL logo at the bottom left. See [Logo](top-bar.md#the-logo) |
+| `openChartSettings()` | nothing | The chart settings dialog: candles, the status line, scales, the canvas and the watermark, applied with `setStyles`, `setLegend` and `setCrosshair`. See [Chart settings](chart-settings.md) |
+| `getApiProviderKey()` | `{ provider, fields }`, or `null` | The API_PROVIDER_KEY saved by the picker or the data packages, under `candl-charts-data.provider.v1` (this tab's sessionStorage first, then localStorage). Never sent anywhere. See [API_PROVIDER_KEY picker](api-provider-key.md) |
 | `resize()` | nothing | Only needed after the element was hidden and shown again; the chart follows its element's size by itself |
 
 ## Indicators
@@ -97,7 +100,8 @@ The chart listens for the pointer only while `crosshairMove` or `click` has a ha
 | `setIndicatorVisible(id, visible)` | whether it was there | A hidden indicator keeps its legend row, dimmed |
 | `removeIndicator(id)` | whether it was there | |
 | `getIndicators()` | `[{ id, name, params, pane, visible }]` | In the order they were added |
-| `openIndicatorMenu()` / `closeIndicatorMenu()` | nothing | The indicator menu, with or without the top bar. See [Indicator menu](top-bar.md#the-indicator-menu) |
+| `openIndicatorMenu()` / `closeIndicatorMenu()` | nothing | The indicator popup (candl.live's indicator window: search, favourites, the indicators on the chart), with or without the top bar. See [Indicator popup](indicator-popup.md) |
+| `openIndicatorSettings(id)` | nothing | An indicator's settings: Inputs, Style (line colours), Visibility; changes go through `updateIndicator` and `setIndicatorVisible`, Cancel puts them back. See [Indicator settings](indicator-settings.md) |
 
 ## Drawings
 
@@ -113,6 +117,8 @@ The chart listens for the pointer only while `crosshairMove` or `click` has a ha
 | `undoDrawing()` / `redoDrawing()` | nothing | |
 | `exportDrawings()` | a JSON string | This symbol's drawings, to keep wherever you like |
 | `importDrawings(json)` | how many it took | Replaces this symbol's drawings. Throws a `TypeError` when the JSON isn't what `exportDrawings` gave |
+| `getDrawingStyle(id)` | `{ [setting]: value }`, or `null` | A drawing's settings by name, as its settings window shows them (its tool's rows: line, fill, text…, plus `points` and `visibility`). `null` before the drawing tools load, or for no such drawing. See [Drawing settings](drawing-settings.md) |
+| `setDrawingStyle(id, style)` | whether it was taken | Changes the named settings (values as `getDrawingStyle` gives them; a point may give only `{ time }` or `{ price }`) as one undo step. `false`, with a warning and nothing changed, for a setting or value the tool doesn't take |
 
 ## Loading
 

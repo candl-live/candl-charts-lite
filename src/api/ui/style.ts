@@ -25,7 +25,7 @@ const STYLE = `
 .candl-cmenu-search input:focus { border-color: var(--cb-ring); }
 .candl-cmenu-empty { padding: 8px 12px; color: var(--cb-hint); font-size: 13px; }
 .candl-cmenu [hidden] { display: none; }
-.candl-modal { position: absolute; z-index: 60; inset: 0; padding: 18px; display: grid; place-items: center; background: color-mix(in srgb, var(--cb-chart) 74%, transparent); backdrop-filter: blur(2px); font-size: 14px; line-height: normal; }
+.candl-modal { position: absolute; z-index: 60; inset: 0; padding: 18px; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; background: color-mix(in srgb, var(--cb-chart) 74%, transparent); backdrop-filter: blur(2px); font-size: 14px; line-height: normal; }
 .candl-window { position: relative; max-width: 100%; max-height: 100%; padding: 16px; display: flex; flex-direction: column; background: var(--cb-bg); color: var(--cb-fg); border-radius: 4px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32), var(--cb-shadow); }
 .candl-window-head { flex: none; min-height: 28px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .candl-window-head strong { font-size: 16px; font-weight: 500; }
@@ -38,8 +38,9 @@ const STYLE = `
 .candl-button.is-primary { min-width: 64px; padding: 0 14px; background: var(--cb-accent); color: var(--cb-accent-fg); font-weight: 500; }
 .candl-button.is-primary:hover { background: color-mix(in srgb, var(--cb-accent) 86%, #000); }
 .candl-check { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--cb-fg); font-size: 14px; cursor: pointer; }
-.candl-check input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 16px; height: 16px; margin: 0; border-radius: 2px; background: #ffffff; cursor: pointer; }
-.candl-check input:checked::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #000000; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.candl-check input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 16px; height: 16px; margin: 0; border: 1px solid color-mix(in srgb, var(--cb-fg) 36%, transparent); border-radius: 4px; background: transparent; cursor: pointer; }
+.candl-check input:checked { background: var(--cb-accent); border-color: var(--cb-accent); }
+.candl-check input:checked::after { content: ''; position: absolute; left: 4.5px; top: 1.5px; width: 4px; height: 8px; border: solid #ffffff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .candl-check input:focus-visible { outline: 2px solid var(--cb-ring); outline-offset: 2px; }
 .candl-dropdown { width: 210px; max-width: 100%; height: 32px; padding: 0 8px 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border: 1px solid var(--cb-border); border-radius: 4px; background: transparent; color: var(--cb-fg); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .candl-dropdown > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

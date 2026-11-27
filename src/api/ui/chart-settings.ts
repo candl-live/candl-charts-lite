@@ -38,9 +38,6 @@ const STYLE = `
 .candl-settings-row.is-indented { padding-left: 26px; }
 .candl-settings-row > .candl-check, .candl-settings-label { flex: 1; min-width: 0; }
 .candl-settings-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
-.candl-settings .candl-check input { background: transparent; border: 1px solid color-mix(in srgb, var(--cb-fg) 36%, transparent); border-radius: 4px; }
-.candl-settings .candl-check input:checked { background: var(--cb-accent); border-color: var(--cb-accent); }
-.candl-settings .candl-check input:checked::after { left: 4.5px; top: 1.5px; border-color: #ffffff; }
 .candl-settings .candl-dropdown { background: var(--cb-field); }
 .candl-settings-number { display: inline-flex; align-items: center; gap: 6px; color: var(--cb-muted); font-size: 13px; }
 .candl-settings-number input { width: 72px; }

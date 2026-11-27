@@ -2,16 +2,22 @@
 
 [← All docs](README.md)
 
-The chart itself is one small file and the core chunk it imports: about 270 kB, 83 kB gzipped, in the minified build (`dist/browser/`). What only some charts use is fetched the first time a chart needs it, from the `chunks/` folder beside it:
+The chart itself is one small file and the core chunk it imports: about 270 kB, 84 kB gzipped, in the minified build (`dist/browser/`). What only some charts use is fetched the first time a chart needs it, from the `chunks/` folder beside it:
 
 | Part | Fetched when | Size (gzipped) |
 |---|---|---|
-| Drawing tools and their sidebar | the chart is made with the `drawings` option, a drawing call is made (`setDrawingTool`, `importDrawings`…), or its symbol has saved drawings | about 86 kB |
+| Drawing tools and their sidebar | the chart is made with the `drawings` option, a drawing call is made (`setDrawingTool`, `importDrawings`…), or its symbol has saved drawings | about 88 kB |
 | Built-in indicators (their scripts and the engine that runs them in workers) | the first `createIndicator` of a built-in | about 101 kB |
 | The script parser | only to show where a script has a syntax error | about 34 kB |
 | The top bar | the chart is made with the `topBar` option, `setTopBar` shows it, or `openIndicatorMenu()` is called | about 11 kB |
 | The indicator popup | it first opens | about 7 kB |
-| An indicator's settings | they first open | about 11 kB |
+| An indicator's settings | they first open | about 4 kB |
+| The right-click menus | the first right-click on the chart | about 3 kB |
+| The chart settings | they first open | about 8 kB |
+| The bar over a selection | a drawing or an indicator is first selected | about 4 kB |
+| A drawing's settings | they first open | about 6 kB |
+| The API_PROVIDER_KEY picker | its key button in the top bar is first pressed | about 5 kB |
+| What the menus, dialogs and the selection bar share (the menu, the window, the palette, their look and words) | with the first of them | about 15 kB in all, in a few small files |
 | The bottom bar | the `bottomBar` option, or `setBottomBar` shows it | about 5 kB |
 | The right bar | the `rightBar` option, or `setRightBar` shows it | about 4 kB |
 | The bars' shared words and colours | with the first of the bars | about 2 kB |

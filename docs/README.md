@@ -12,6 +12,13 @@
 | [Built-in indicators](built-in-indicators.md) | All 112, by category, with their names and inputs |
 | [Top bar, indicator menu, right bar and logo](top-bar.md) | The bar along the top, the menu that adds and edits indicators, the right bar with Layers, the CandL logo |
 | [Bottom bar](bottom-bar.md) | The range buttons (1D to All), Go to a date, and the UTC clock under the chart |
+| [Right-click menus](context-menus.md) | The menus on the chart, the price axis, a drawing and an indicator; turning them off or leaving items out |
+| [Chart settings](chart-settings.md) | The settings window: candles, the status line, scales and lines, the canvas and the watermark |
+| [Indicator popup](indicator-popup.md) | candl.live's indicator window: search, favourites, adding by keyboard |
+| [Indicator settings](indicator-settings.md) | An indicator's inputs, line colours and visibility |
+| [Selection bar](selection-bar.md) | The bar over a selected drawing or indicator |
+| [Drawing settings](drawing-settings.md) | A drawing's style, text, coordinates and visibility; `getDrawingStyle` and `setDrawingStyle` |
+| [API_PROVIDER_KEY picker](api-provider-key.md) | A data provider's key, saved in the browser, for your page and the data packages |
 | [Drawing tools](drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
 | [Saving a chart, and its language](saving-and-language.md) | `getState` and `setState`; `setLocale` for numbers, dates and the chart's words |
 | [What a page downloads](loading.md) | The core, what is fetched on first use, and `chart.ready()` |

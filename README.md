@@ -185,6 +185,13 @@ Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; styl
 | [Built-in indicators](docs/built-in-indicators.md) | All 112, by category, with their names and inputs |
 | [Top bar, indicator menu, right bar and logo](docs/top-bar.md) | The bar along the top, the menu that adds and edits indicators, the right bar with Layers, the CandL logo |
 | [Bottom bar](docs/bottom-bar.md) | The range buttons (1D to All), Go to a date, and the UTC clock under the chart |
+| [Right-click menus](docs/context-menus.md) | The menus on the chart, the price axis, a drawing and an indicator; turning them off or leaving items out |
+| [Chart settings](docs/chart-settings.md) | The settings window: candles, the status line, scales and lines, the canvas and the watermark |
+| [Indicator popup](docs/indicator-popup.md) | candl.live's indicator window: search, favourites, adding by keyboard |
+| [Indicator settings](docs/indicator-settings.md) | An indicator's inputs, line colours and visibility |
+| [Selection bar](docs/selection-bar.md) | The bar over a selected drawing or indicator |
+| [Drawing settings](docs/drawing-settings.md) | A drawing's style, text, coordinates and visibility; `getDrawingStyle` and `setDrawingStyle` |
+| [API_PROVIDER_KEY picker](docs/api-provider-key.md) | A data provider's key, saved in the browser, for your page and the data packages |
 | [Drawing tools](docs/drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
 | [What a page downloads](docs/loading.md) | The core (about 83 kB gzipped), what is fetched on first use, and `chart.ready()` |
 | [API reference](docs/api.md) | Every export, method and event, with what it returns |

@@ -37,9 +37,12 @@ Every option is optional. What you leave out keeps its default, and a key the ch
 | `topBar` | The bar along the top: the market, the time frame and chart type menus, the indicator menu's button, a picture, full screen, your own buttons | off | `setTopBar(options)` | [Top bar](top-bar.md#the-top-bar) |
 | `bottomBar` | The bar under the chart: range buttons (1D to All), Go to, a UTC clock | off | `setBottomBar(options)` | [Bottom bar](bottom-bar.md) |
 | `rightBar` | The bar down the right edge, with Layers: the drawings and indicators on the chart | off | `setRightBar(options)` | [Right bar](top-bar.md#the-right-bar) |
-| `indicatorMenu` | Which indicators the indicator menu lists, and which first | all built-ins and custom ones | (set at `init`); open it with `openIndicatorMenu()` | [Indicator menu](top-bar.md#the-indicator-menu) |
+| `indicatorMenu` | Which indicators the indicator popup lists, and which are starred | all built-ins and custom ones | (set at `init`); open it with `openIndicatorMenu()` | [Indicator popup](indicator-popup.md) |
+| `selectionBar` | The bar over a selected drawing or indicator: colours, width, style, settings, lock, delete, more | on | (set at `init`) | [Selection bar](selection-bar.md) |
 | `logo` | The CandL logo at the bottom left of the price chart, a link to candl.live | on | `setLogo(options)` | [Logo](top-bar.md#the-logo) |
-| `styles` | Colours, chart type, grid, axes, price marks, watermark, time zone | the theme's defaults | `setStyles(styles)` | [Styles](styles.md) |
+| `contextMenu` | The right-click menus on the chart, its price axis, drawings and indicators: `true`, `false`, or which and items to leave out | on | (set at `init`) | [Right-click menus](context-menus.md) |
+| `apiProviderKey` | A key button in the top bar for the API_PROVIDER_KEY picker: a data provider and its key, kept in this browser only | off | (set at `init`); read it with `getApiProviderKey()` | [API_PROVIDER_KEY picker](api-provider-key.md) |
+| `styles` | Colours, chart type, grid, axes, price marks, watermark, time zone (the [chart settings](chart-settings.md) dialog changes them too) | the theme's defaults | `setStyles(styles)` | [Styles](styles.md) |
 | `loading` | How long the loader has to answer, retrying after a failure, the spinner while the first bars load | 20 s, retry, spinner | (set at `init`) | [When a load fails](getting-started.md#when-a-load-fails) |
 
 The symbol, period and data loader aren't options: they're set with `setSymbol`, `setPeriod` and `setDataLoader` (see [Getting started](getting-started.md)). Indicators are added with `createIndicator` (see [Indicators](indicators.md)).
@@ -139,12 +142,30 @@ Full details are in [Top bar, indicator menu, right bar and logo](top-bar.md) an
 | `rightBar` | `true`, `false`, or `{ show, items, open }` | off |
 | `rightBar.items` / `open` | Its buttons (`'layers'`); the one whose panel is open | `['layers']` / `null` |
 | `indicatorMenu.include` / `exclude` | Which built-ins the menu lists | all |
-| `indicatorMenu.favorites` | Listed first, in this order | none |
+| `indicatorMenu.favorites` | Starred and listed first until the viewer stars their own (kept in localStorage under `candl-charts.indicator-favourites.v1`) | none |
 | `indicatorMenu.custom` | List the indicators made with `createCustomIndicator` | `true` |
 | `logo` | `true`, `false`, or `{ show, link }` | on |
 | `logo.link` | Where a click on it goes, in a new tab; `null` for none | `'https://candl.live/'` |
 
 Each is fetched only when it is asked for: the top bar with `topBar` or `openIndicatorMenu()`, the menu when it first opens, the bottom and right bars with their options.
+
+## Right-click menus, the selection bar, the dialogs and the API_PROVIDER_KEY picker
+
+Full details are in [Right-click menus](context-menus.md), [Selection bar](selection-bar.md), [Chart settings](chart-settings.md), [Indicator settings](indicator-settings.md), [Drawing settings](drawing-settings.md) and [API_PROVIDER_KEY picker](api-provider-key.md). Each is fetched when first used.
+
+| Option | What it sets | Default |
+|---|---|---|
+| `contextMenu` | `true`, `false`, or `{ chart, priceAxis, drawing, indicator, exclude }` | `true` |
+| `contextMenu.chart` / `priceAxis` / `drawing` / `indicator` | Each menu on or off | `true` |
+| `contextMenu.exclude` | Items left out of every menu, by id (`'copyPrice'`, `'objectTree'`, `'delete'`…) | `[]` |
+| `selectionBar` | The bar over a selected drawing or indicator: colour, width, style, settings, lock, delete | `true` |
+| `apiProviderKey` | `true`, `false`, or `{ show, providers, storage }`: a key button in the top bar's right side for the API_PROVIDER_KEY picker. Needs `topBar` | off |
+| `apiProviderKey.providers` | The providers it lists, each `{ id, name, fields: [{ key, label, hint? }], note? }`; replaces the default list | Kite Connect, Dhan, Groww, Binance, Kraken, Coinbase, Hyperliquid |
+| `apiProviderKey.storage` | Where a new key is saved: `'local'` (this device) or `'session'` (this tab, until it closes) | `'local'` |
+
+The API_PROVIDER_KEY is a data provider's credentials, which the picker keeps in this browser only and never sends anywhere. The chart doesn't fetch data with it: `getApiProviderKey()` and the `apiProviderKeyChange` event hand it to your page and the data packages.
+
+The chart settings dialog shows what `init` was given (`styles`, `legend`, `crosshair`, else the defaults) and changes it through `setStyles`, `setLegend` and `setCrosshair`, so `getState()` and these options stay the one record of how the chart looks.
 
 ## Styles
 

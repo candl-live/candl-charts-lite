@@ -4,7 +4,7 @@ import type { SurfaceFrame } from '../surface/types'
 import { blend, contrastRatio } from './contrast'
 import { PriceScale, TimeScale, DEFAULT_TIME_STYLE } from './scales'
 import { buildSeriesModel } from './series-model'
-import { drawSeries } from './series-renderers'
+import { drawFootprint } from './series-renderers/profiles'
 import { THEMES, DEFAULT_CHART_SETTINGS } from './themes'
 
 // The footprint's numbers sit on cells shaded from the candle colours and on
@@ -74,7 +74,7 @@ describe('footprint numbers', () => {
     it(`read on their cells and footer in the ${theme} theme`, () => {
       const frame = frameFor(theme)
       const { ctx, texts } = recordingContext(frame.colors.bg)
-      drawSeries(ctx, buildSeriesModel('footprint', candles, minutes), 0, 2, frame)
+      drawFootprint(ctx, buildSeriesModel('footprint', candles, minutes), 0, 2, frame)
       expect(texts.map((entry) => entry.text)).toEqual(expect.arrayContaining(['Delta', 'Total']))
       expect(texts.length).toBeGreaterThan(20)
       const unreadable = texts.filter((entry) => contrastRatio(entry.color, entry.backdrop) < 4.5)

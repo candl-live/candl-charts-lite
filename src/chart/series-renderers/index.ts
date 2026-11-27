@@ -2,7 +2,6 @@ import type { Candle } from '../../core/types'
 import type { SurfaceFrame } from '../../surface/types'
 import { barBodyWidth, drawCandles, type CandleStyle } from '../candles'
 import type { SeriesModel } from '../series-model'
-import { drawFootprint, drawSessionVolume, drawTpo } from './profiles'
 
 export function drawSeries(
   ctx: CanvasRenderingContext2D,
@@ -71,15 +70,8 @@ export function drawSeries(
     case 'pnf':
       drawPointFigure(ctx, model, from, to, frame)
       return
-    case 'footprint':
-      drawFootprint(ctx, model, from, to, frame)
-      return
-    case 'tpo':
-      drawTpo(ctx, model, from, to, frame)
-      return
-    case 'sessionvol':
-      drawSessionVolume(ctx, model, from, to, frame)
-      return
+    // The profile types (footprint, TPO, session volume) aren't chart types the package offers (styles.ts):
+    // their renderers (./profiles) stay out of the bundle.
   }
 }
 

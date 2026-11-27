@@ -20,6 +20,8 @@ export interface DrawingLayerDeps {
   toolChanged(): void
   /** The drawings changed. */
   changed(): void
+  /** A drawing was selected or let go. */
+  selected(): void
   cleanups: Array<() => void>
 }
 
@@ -40,7 +42,7 @@ export function makeDrawingLayer(deps: DrawingLayerDeps): DrawingLayer {
   drawings.setCrosshairSuppressed(true)
   drawings.setMagnet(deps.magnet === 'weak' || deps.magnet === 'strong', deps.magnet === 'strong' ? 3 : 1)
   drawings.onNeedsPaint(() => surface.invalidate())
-  deps.cleanups.push(drawings.onChange(() => deps.changed()))
+  deps.cleanups.push(drawings.onChange(() => deps.changed()), drawings.onSelection(() => deps.selected()))
   surface.registerLayer(drawings, { z: 30 })
   drawings.setChartSettings(deps.settings)
   drawings.setTimeClock(surface.timeStyle().clock)

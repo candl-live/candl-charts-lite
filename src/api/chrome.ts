@@ -6,7 +6,7 @@ import {
   BOTTOM_BAR_HEIGHT, defaultTopBar, resolveBottomBar, resolveRightBar, resolveTopBar, RIGHT_BAR_WIDTH, RIGHT_PANEL_WIDTH, TOP_BAR_HEIGHT,
   type BottomBarOptions, type BottomBarSettings, type IndicatorMenuOptions, type RightBarOptions, type RightBarSettings, type TopBarOptions, type TopBarSettings,
 } from './top-bar-options'
-import type { ChartTheme } from './types'
+import type { ChartOptions, ChartTheme } from './types'
 
 type Instance<T extends abstract new (...args: never) => unknown> = InstanceType<T>
 // The top bar and the indicator menu, as their own chunk brings them; the logo, the bottom bar and the right bar likewise.
@@ -14,7 +14,11 @@ type ChromeUi = Instance<typeof import('./top-bar-feature')['ChromeUi']>
 type ChartLogo = Instance<typeof import('./logo-feature')['ChartLogo']>
 type BottomBar = Instance<typeof import('./bottom-bar-feature')['BottomBar']>
 type RightBar = Instance<typeof import('./right-bar-feature')['RightBar']>
-type Chunk = 'topBar' | 'logo' | 'bottomBar' | 'rightBar'
+// The parts that open on demand (src/api/ui/): the right-click menus, the bar over a selection, the dialogs.
+type Menus = typeof import('./ui/menus-feature')
+type SelectionBar = Instance<typeof import('./ui/selection-bar-feature')['SelectionBar']>
+type Dialogs = typeof import('./ui/dialogs-feature')
+export type Chunk = 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'menus' | 'selectionBar' | 'dialogs'
 
 // What the chart hands the room-keeping and the chunks it brings in.
 export interface ChromeHost {
@@ -25,6 +29,8 @@ export interface ChromeHost {
   host: HTMLElement
   surface: import('../surface/chart-surface').ChartSurface
   crosshair: import('../surface/layers/crosshair-layer').CrosshairLayer
+  indicators: import('../indicators/indicator-layer').IndicatorLayer
+  controls: import('./controls').ChartControls
   cleared: Promise<boolean>
   events: ChartEvents
   disposed(): boolean
@@ -56,18 +62,57 @@ export class ChartChrome {
   private bottomBar: BottomBar | null = null
   private rightBar: RightBar | null = null
   private readonly loads: Partial<Record<Chunk, Promise<boolean> | null>> = {}
+  private readonly parts: Partial<Record<Chunk, Promise<unknown>>> = {}
+  private selection: SelectionBar | null = null
+  // The drawing tools' settings kit, from their chunk once loaded.
+  kit: typeof import('./drawing-feature')['drawingKit'] | null = null
+  private readonly off: () => void
+  // What the open menus and dialogs do when the chart goes: close.
+  readonly closers = new Set<() => void>()
 
-  constructor(readonly host: ChromeHost, topBar: boolean | TopBarOptions | undefined, menu: IndicatorMenuOptions | undefined, sidebar: boolean,
-    logo: LogoOptions | undefined, bottomBar?: boolean | BottomBarOptions, rightBar?: boolean | RightBarOptions) {
-    this.menuOptions = menu ?? {}
+  constructor(readonly host: ChromeHost, readonly options: ChartOptions, sidebar: boolean) {
+    this.menuOptions = options.indicatorMenu ?? {}
     this.sidebarRoom = sidebar
-    this.settings = resolveTopBar(this.settings, topBar)
-    this.bottom = resolveBottomBar(this.bottom, bottomBar)
-    this.right = resolveRightBar(this.right, rightBar)
-    this.logoSettings = resolveLogo({ ...DEFAULT_LOGO }, logo)
+    this.settings = resolveTopBar(this.settings, options.topBar)
+    this.bottom = resolveBottomBar(this.bottom, options.bottomBar)
+    this.right = resolveRightBar(this.right, options.rightBar)
+    this.logoSettings = resolveLogo({ ...DEFAULT_LOGO }, options.logo)
     this.place()
     this.sync()
     if (this.settings.show) void this.load()
+    // A right-click on the chart opens its menu (the menus' chunk, fetched on the first one); a selection, the bar over it.
+    const menu = (event: MouseEvent): void => {
+      if (options.contextMenu === false) return
+      event.preventDefault()
+      void this.part<Menus>('menus', () => import('./ui/menus-feature')).then((menus) => menus?.openMenu(this, event))
+    }
+    host.host.addEventListener('contextmenu', menu)
+    this.off = () => host.host.removeEventListener('contextmenu', menu)
+    host.indicators.onSelect(() => this.selected())
+  }
+
+  // A part's chunk; null when it failed (the next call tries again).
+  part<T>(chunk: Chunk, load: () => Promise<T>): Promise<T | null> {
+    let got: T | null = null
+    return (this.parts[chunk] ??= this.fetch(load, chunk, (feature) => {
+      got = feature
+    }, () => delete this.parts[chunk]).then(() => got)) as Promise<T | null>
+  }
+
+  // The dialogs: chart settings, an indicator's or a drawing's settings.
+  dialog(open: (dialogs: Dialogs) => void): void {
+    void this.part<Dialogs>('dialogs', () => import('./ui/dialogs-feature')).then((dialogs) => dialogs && open(dialogs))
+  }
+
+  // A drawing or an indicator was picked or let go: the bar over it shows or goes.
+  selected(): void {
+    if (this.selection) this.selection.update()
+    else if (this.options.selectionBar !== false && (this.host.indicators.getSelected() || this.host.drawings()?.getSelectedIds().length)) {
+      void this.part('selectionBar', () => import('./ui/selection-bar-feature')).then((feature) => {
+        this.selection ??= feature && new feature.SelectionBar(this)
+        this.selection?.update()
+      })
+    }
   }
 
   // False when a part failed to load.
@@ -164,11 +209,14 @@ export class ChartChrome {
   }
 
   destroy(): void {
+    this.off()
+    for (const close of [...this.closers]) close()
+    this.selection?.destroy()
     this.logo?.destroy()
     this.ui?.destroy()
     this.bottomBar?.destroy()
     this.rightBar?.destroy()
-    this.ui = this.logo = this.bottomBar = this.rightBar = null
+    this.ui = this.logo = this.bottomBar = this.rightBar = this.selection = null
   }
 
   // The chart's box, inside the bars.

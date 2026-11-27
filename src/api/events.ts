@@ -6,7 +6,7 @@ export interface ChartErrorEvent {
   /** What was thrown or rejected. */
   error: unknown
   /** For 'chunk': which part failed to load. */
-  chunk?: 'drawings' | 'indicators' | 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'indicatorMenu'
+  chunk?: 'drawings' | 'indicators' | 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'indicatorMenu' | 'menus' | 'selectionBar' | 'dialogs'
 }
 
 /** The time window the chart shows, in epoch milliseconds (it can reach past the loaded bars). */
@@ -69,12 +69,14 @@ export interface ChartEventMap {
   loading: LoadingEvent
   /** An indicator was added, removed, changed, or shown or hidden. */
   indicatorChange: IndicatorChangeEvent
+  /** The API_PROVIDER_KEY picker saved a key or removed it: the key now, or null. */
+  apiProviderKeyChange: import('./ui-options').ApiProviderKey | null
 }
 
 export type ChartEventName = keyof ChartEventMap
 export type ChartEventHandler<Name extends ChartEventName> = (event: ChartEventMap[Name]) => void
 
-const NAMES: readonly ChartEventName[] = ['error', 'visibleRangeChange', 'crosshairMove', 'click', 'dataLoaded', 'loading', 'indicatorChange']
+const NAMES: readonly ChartEventName[] = ['error', 'visibleRangeChange', 'crosshairMove', 'click', 'dataLoaded', 'loading', 'indicatorChange', 'apiProviderKeyChange']
 
 /** Handlers by event name. A handler that throws is reported and doesn't stop the others, or the chart. */
 export class ChartEvents {

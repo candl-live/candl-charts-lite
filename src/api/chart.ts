@@ -23,6 +23,8 @@ import { LoadWatch } from './load-watch'
 import { PointerEvents } from './pointer-events'
 import type { DrawingToolbar } from './drawing-toolbar'
 import { ChartChrome } from './chrome'
+import { readApiProviderKey } from './api-provider-key'
+import type { ApiProviderKey } from './ui-options'
 import type { LogoOptions, LogoSettings } from './logo'
 import type { BottomBarOptions, BottomBarSettings, RightBarOptions, RightBarSettings, TopBarOptions, TopBarSettings } from './top-bar-options'
 import { parseDrawingsJson, resolveDrawingTool, supportedDrawingTools, type ChartDrawing, type DrawingOptions } from './drawings'
@@ -259,8 +261,8 @@ export class Chart {
     this.chrome = new ChartChrome({
       chart: this, container, host: this.host, cleared: Promise.resolve(true), events: this.events, disposed: () => this.disposed,
       theme: () => this.theme, colors: () => resolvedColors(this.theme, this.settings), sidebar: () => this.toolbar,
-      drawings: () => this.drawings, relayout: () => this.setSize(), surface, crosshair,
-    }, options.topBar, options.indicatorMenu, this.drawingOptions.toolbar === true, options.logo, options.bottomBar, options.rightBar)
+      drawings: () => this.drawings, relayout: () => this.setSize(), surface, crosshair, indicators, controls: this.controls,
+    }, options, this.drawingOptions.toolbar === true)
     this.applyPriceAxisButtons(options.controls?.priceAxis)
     // The drawing tools are their own download: fetched now when the chart is given them, else when first used.
     if (options.drawings) void this.loadDrawings()
@@ -691,9 +693,7 @@ export class Chart {
     this.surface.invalidate()
   }
 
-  getLegend(): LegendParts {
-    return { ...this.legend }
-  }
+  getLegend(): LegendParts { return { ...this.legend } }
 
   /**
    * What the crosshair draws: true/false for all of it, or any of
@@ -706,9 +706,7 @@ export class Chart {
     this.crosshair.setCrosshair({ ...this.cross, show: this.cross.show && this.getDrawingTool() === null })
   }
 
-  getCrosshair(): CrosshairParts {
-    return { ...this.cross }
-  }
+  getCrosshair(): CrosshairParts { return { ...this.cross } }
 
   /** Whether holding the mouse on a bar shows its details in a card. */
   setBarDetails(on: boolean): void {
@@ -727,9 +725,7 @@ export class Chart {
     if (options.priceAxis !== undefined) this.applyPriceAxisButtons(options.priceAxis)
   }
 
-  getTheme(): ChartTheme {
-    return this.theme
-  }
+  getTheme(): ChartTheme { return this.theme }
 
   /**
    * The bar along the top: true/false, or { items, periods } (an object shows it
@@ -740,9 +736,7 @@ export class Chart {
     this.chrome.setTopBar(options)
   }
 
-  getTopBar(): TopBarSettings {
-    return this.chrome.getTopBar()
-  }
+  getTopBar(): TopBarSettings { return this.chrome.getTopBar() }
 
   /** The bar under the chart: ranges, Go to, a UTC clock (see BottomBarOptions). */
   setBottomBar(options: boolean | BottomBarOptions): void {
@@ -750,9 +744,7 @@ export class Chart {
     this.chrome.setBottomBar(options)
   }
 
-  getBottomBar(): BottomBarSettings {
-    return this.chrome.getBottomBar()
-  }
+  getBottomBar(): BottomBarSettings { return this.chrome.getBottomBar() }
 
   /** The bar down the right edge, with Layers (see RightBarOptions). */
   setRightBar(options: boolean | RightBarOptions): void {
@@ -760,9 +752,7 @@ export class Chart {
     this.chrome.setRightBar(options)
   }
 
-  getRightBar(): RightBarSettings {
-    return this.chrome.getRightBar()
-  }
+  getRightBar(): RightBarSettings { return this.chrome.getRightBar() }
 
   /** The CandL logo at the bottom left: true/false, or { show, link } (link: null for none; default https://candl.live). */
   setLogo(options: LogoOptions): void {
@@ -770,9 +760,7 @@ export class Chart {
     this.chrome.setLogo(options)
   }
 
-  getLogo(): LogoSettings {
-    return this.chrome.getLogo()
-  }
+  getLogo(): LogoSettings { return this.chrome.getLogo() }
 
   /** Open the indicator menu (with or without the top bar): search, add, and change what is on the chart. */
   openIndicatorMenu(): void {
@@ -783,6 +771,21 @@ export class Chart {
   closeIndicatorMenu(): void {
     if (!this.disposed) this.chrome.closeMenu()
   }
+
+  /** Open the chart settings dialog: candles, the legend, scales, the canvas and the watermark, applied with setStyles, setLegend and setCrosshair. */
+  openChartSettings(): void { this.chrome.dialog((dialogs) => dialogs.openChartSettings(this.chrome)) }
+
+  /** Open an indicator's settings dialog (by the id createIndicator returned): its inputs, its lines, its visibility. */
+  openIndicatorSettings(id: string): void { this.chrome.dialog((dialogs) => dialogs.openIndicatorSettings(this.chrome, id)) }
+
+  /** A drawing's settings by name (its tool's: line, fill, text…), as its settings dialog shows them; null before the drawing tools load, or for no such drawing. */
+  getDrawingStyle(id: string): Record<string, unknown> | null { return this.chrome.kit?.styleOf(this.drawings!, id) ?? null }
+
+  /** Change some of a drawing's settings (names and values as getDrawingStyle gives them); false when the drawing or a value isn't taken. */
+  setDrawingStyle(id: string, style: Record<string, unknown>): boolean { return this.chrome.kit?.setStyle(this.drawings!, id, style) ?? false }
+
+  /** The API_PROVIDER_KEY saved by the picker (or the data packages): { provider, fields }, or null. It is never sent anywhere. */
+  getApiProviderKey(): ApiProviderKey | null { return readApiProviderKey() }
 
   /** Redraw at the container's size (the chart already follows the container on its own). */
   resize(): void {
@@ -825,9 +828,7 @@ export class Chart {
     this.destroyListeners.push(listener)
   }
 
-  isDisposed(): boolean {
-    return this.disposed
-  }
+  isDisposed(): boolean { return this.disposed }
 
   /** What the watermark writes: the symbol, its period, its name and exchange. */
   private updateWatermark(): void {
@@ -922,15 +923,14 @@ export class Chart {
   }
 
   /** The drawing tools have loaded: put them on the chart as it is now, then apply what was asked meanwhile. */
-  private attachDrawings({ makeDrawingLayer, DrawingToolbar, sidebarHost, drawingKeys, listedDrawings }: DrawingFeature): void {
+  private attachDrawings({ makeDrawingLayer, DrawingToolbar, sidebarHost, drawingKeys, listedDrawings, drawingKit }: DrawingFeature): void {
     if (this.disposed || this.drawings) return
-    this.keys = drawingKeys
-    this.listDrawings = listedDrawings
+    ;[this.keys, this.listDrawings, this.chrome.kit] = [drawingKeys, listedDrawings, drawingKit]
     const period = this.feed.getPeriod()
     const drawings = this.drawings = makeDrawingLayer({
       surface: this.surface, candles: this.candles, indicators: this.indicators, settings: this.settings, precision: this.precision,
       intervalMs: period ? periodMs(period) : null, ticker: this.feed.getSymbol()?.ticker, magnet: this.drawingOptions.magnet,
-      toolChanged: () => this.toolChanged(), cleanups: this.cleanups,
+      toolChanged: () => this.toolChanged(), cleanups: this.cleanups, selected: () => this.chrome.selected(),
       changed: () => {
         this.toolbar?.sync()
         this.chrome.changed()

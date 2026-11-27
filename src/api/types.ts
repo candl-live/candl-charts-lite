@@ -90,4 +90,10 @@ export interface ChartOptions {
   bottomBar?: boolean | import('./top-bar-options').BottomBarOptions
   /** The bar down the right edge, with Layers: what is on the chart. Default off (see setRightBar). */
   rightBar?: boolean | import('./top-bar-options').RightBarOptions
+  /** The right-click menus on the chart, its price axis, drawings and indicators: true (default), false, or which and what to leave out. */
+  contextMenu?: boolean | import('./ui-options').ContextMenuOptions
+  /** The bar over a selected drawing or indicator (colour, width, style, settings, lock, delete…). Default true. */
+  selectionBar?: boolean
+  /** The API_PROVIDER_KEY picker in the top bar: a data provider and its key, saved in this browser only. Default off. */
+  apiProviderKey?: boolean | import('./ui-options').ApiProviderKeyOptions
 }

@@ -1,3 +1,8 @@
+import type { UiWords } from '../api/ui/words'
+import type { Words as IndicatorUiWords } from '../api/ui/words-indicators'
+import type { Words as DrawingUiWords } from '../api/ui/words-drawings'
+import type { Words as ProviderUiWords } from '../api/ui/words-provider'
+
 /**
  * The language a page's charts write in: how numbers are written (the
  * decimal mark and the thousands separator), the names of the months and
@@ -5,8 +10,10 @@
  * buttons' names). One setting for the whole page, as a page has one language.
  */
 
-/** Every word a chart writes by itself. Indicator and drawing-tool names are not among them. */
-export interface ChartWords {
+/** Every word a chart writes by itself. Indicator and drawing-tool names are not among them. The parts that open on
+ *  demand (the right-click menus, the dialogs, the bar over a selection, the API_PROVIDER_KEY picker) keep their
+ *  English with them, in src/api/ui/words*.ts. */
+export interface ChartWords extends UiWords, IndicatorUiWords, DrawingUiWords, ProviderUiWords {
   /** The legend's letters before each price. */
   legendOpen: string
   legendHigh: string
@@ -139,7 +146,7 @@ export interface ChartWords {
 /** The top bar's and the indicator menu's words: their English comes with them (top-bar/words.ts), as do the period… and chartType… ones. */
 const UI_WORDS = 'topBar periods indicators darkTheme screenshot searchIndicators favorites onTheChart noIndicatorsFound noIndicatorsOnChart editInputs closeMenu fullscreen exitFullscreen bottomBar goTo rightBar layers'.split(' ')
 // The bars' other words, by the start of their names: their English comes with the bars too.
-export const UI_PREFIXES = /^(period|chartType|range|goTo|layers|screenshot)[A-Z]/
+export const UI_PREFIXES = /^(period|chartType|range|goTo|layers|screenshot|menu|settings|float|popup|inputs|provider)[A-Z]/
 
 export const DEFAULT_WORDS: Readonly<ChartWords> = Object.freeze({
   legendOpen: 'O',

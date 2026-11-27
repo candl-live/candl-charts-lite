@@ -10,7 +10,8 @@ The chart itself is one small file and the core chunk it imports: about 270 kB, 
 | Built-in indicators (their scripts and the engine that runs them in workers) | the first `createIndicator` of a built-in | about 101 kB |
 | The script parser | only to show where a script has a syntax error | about 34 kB |
 | The top bar | the chart is made with the `topBar` option, `setTopBar` shows it, or `openIndicatorMenu()` is called | about 11 kB |
-| The indicator menu | it first opens | about 6 kB |
+| The indicator popup | it first opens | about 7 kB |
+| An indicator's settings | they first open | about 11 kB |
 | The bottom bar | the `bottomBar` option, or `setBottomBar` shows it | about 5 kB |
 | The right bar | the `rightBar` option, or `setRightBar` shows it | about 4 kB |
 | The bars' shared words and colours | with the first of the bars | about 2 kB |

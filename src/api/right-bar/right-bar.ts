@@ -6,6 +6,8 @@ import { ensureStyleElement, escapeHtml } from '../html'
 import { RIGHT_BAR_WIDTH, RIGHT_PANEL_WIDTH, type RightBarSettings } from '../top-bar-options'
 import { checkWords, uiWords as words } from '../top-bar/words'
 import { paint, svg } from '../ui-tokens'
+import { icon } from '../ui/icons'
+import { indicatorWords } from '../ui/words-indicators'
 
 // The right rail and its Layers panel: a 40 px rail and a 218 px panel, each 4 px off the edges round them.
 const STYLE = `
@@ -93,6 +95,11 @@ export class RightBar {
     listen(this.element, 'wheel', (event) => event.stopPropagation())
     listen(this.element, 'keydown', (event) => this.onKey(event))
     listen(this.element, 'click', (event) => this.onClick(event))
+    // A double-click on an indicator's row opens its settings.
+    listen(this.element, 'dblclick', (event) => {
+      const row = (event.target as Element).closest<HTMLElement>('[data-kind="indicator"]')
+      if (row && !(event.target as Element).closest('[data-action]')) this.chrome.host.chart.openIndicatorSettings(row.dataset.id as string)
+    })
     // A press on the chart may select or let go of a drawing: the list marks it.
     listen(container, 'pointerup', (event) => {
       if (!this.element.contains(event.target as Node)) this.refresh()
@@ -155,6 +162,7 @@ export class RightBar {
       `<div class="candl-layers-row${visible ? '' : ' is-hidden'}" role="treeitem" tabindex="0" aria-selected="${kind === 'drawing' && id === selected}" data-kind="${kind}" data-id="${escapeHtml(id)}">`
       + `<span class="candl-layers-icon">${glyph}</span><span class="candl-layers-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span><span class="candl-layers-actions">`
       + (locked === null ? '' : action('lock', locked ? w.layersUnlock : w.layersLock, locked ? ICONS.lock : ICONS.unlock, locked))
+      + (kind === 'indicator' ? action('settings', indicatorWords().inputsOpen, icon('settings'), false) : '')
       + action('visibility', visible ? w.layersHide : w.layersShow, visible ? ICONS.eye : ICONS.eyeOff, !visible)
       + action('remove', w.layersRemove, ICONS.trash, false) + '</span></div>'
     const listed = chart.getDrawings().reverse()
@@ -201,6 +209,10 @@ export class RightBar {
       const hidden = row.classList.contains('is-hidden')
       if (drawing) chart.setDrawingVisible(id, hidden)
       else chart.setIndicatorVisible(id, hidden)
+    } else if (action === 'settings' && !drawing) {
+      // Its settings dialog, as a double-click on the row opens it.
+      chart.openIndicatorSettings(id)
+      return
     } else if (action === 'lock' && drawing) {
       chart.setDrawingLocked(id, row.querySelector('[data-action="lock"]')?.classList.contains('is-on') !== true)
     } else if (drawing) {
@@ -221,6 +233,9 @@ export class RightBar {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       rows[(at + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length].focus()
+    } else if (event.key === 'Enter' && rows[at].dataset.kind === 'indicator') {
+      event.preventDefault()
+      this.chrome.host.chart.openIndicatorSettings(rows[at].dataset.id as string)
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
       ;(rows[at].querySelector('[data-action="remove"]') as HTMLElement | null)?.click()

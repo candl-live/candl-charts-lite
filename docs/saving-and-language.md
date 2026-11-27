@@ -56,7 +56,8 @@ setLocale({})                                          // back to English
   - the spinner: `loading`;
   - the top bar and the indicator menu: `topBar` (the bar's name), `periods` (the period buttons' group), `indicators`, `darkTheme`, `screenshot`, `searchIndicators`, `favorites`, `onTheChart`, `noIndicatorsFound`, `noIndicatorsOnChart`, `editInputs`, `closeMenu`, `fullscreen`, `exitFullscreen`, and every word whose name starts `period…` (the time frame menu: `periodMinute`, `periodMinutes`, …, `periodAdd`), `chartType…` (the chart type menu and each type's name), `screenshot…` (the picture menu: `screenshotDownload`, `screenshotCopy`, `screenshotOpen`);
   - the [bottom bar](bottom-bar.md): `bottomBar`, and the words starting `range…` and `goTo…`;
-  - the right bar: `rightBar`, `layers`, and the words starting `layers…` (`layersDrawings`, `layersIndicators`, `layersEmpty`, `layersShow`, `layersHide`, `layersLock`, `layersUnlock`, `layersRemove`).
+  - the right bar: `rightBar`, `layers`, and the words starting `layers…` (`layersDrawings`, `layersIndicators`, `layersEmpty`, `layersShow`, `layersHide`, `layersLock`, `layersUnlock`, `layersRemove`);
+  - the [indicator popup](indicator-popup.md): the words starting `popup…`, and an [indicator's settings](indicator-settings.md): the words starting `inputs…`.
 
   Their English comes with the bars' chunks, so `getLocale().words` lists these only once they are set.
 - Indicator names and categories, and drawing-tool names, stay as they are.

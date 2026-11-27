@@ -70,40 +70,16 @@ chart.getRightBar()                                                      // { sh
 
 ## The indicator menu
 
-A panel for adding indicators and changing the ones on the chart, with or without the top bar. The top bar's Indicators button opens it, and so does `openIndicatorMenu()`.
+The indicator popup: candl.live's indicator window, for adding indicators, with or without the top bar. The top bar's Indicators button opens and closes it, and so does `openIndicatorMenu()`. Its options are `indicatorMenu` (include, exclude, favorites, custom). See [The indicator popup](indicator-popup.md); each indicator's own settings are in [Indicator settings](indicator-settings.md).
 
 ```ts
 const chart = init('chart', {
-  indicatorMenu: {
-    favorites: ['VOL', 'MA', 'RSI'],   // first, under their own heading
-    exclude: ['ZIGZAG'],               // or include: [...] for only those
-    custom: true,                      // list indicators made with createCustomIndicator
-  },
+  indicatorMenu: { favorites: ['VOL', 'MA', 'RSI'], exclude: ['ZIGZAG'] },
 })!
 
 myButton.addEventListener('click', () => chart.openIndicatorMenu())
 chart.closeIndicatorMenu()
-chart.on('indicatorChange', ({ type, id, name }) => save(chart.getState()))
 ```
-
-| Option | What it sets | Default |
-|---|---|---|
-| `indicatorMenu.include` | Only these built-ins are listed (names or aliases, any case) | all of them |
-| `indicatorMenu.exclude` | These built-ins are not listed | none |
-| `indicatorMenu.favorites` | Listed first, in this order, under Favorites; custom indicators too | none |
-| `indicatorMenu.custom` | List the indicators made with `createCustomIndicator` on this page | `true` |
-
-What it holds:
-
-- **A search box**, matching each indicator's name, aliases and full name (`rsi`, `bollinger`, `moving average`): exact names first, then names that start with what was typed, then the rest.
-- **The indicators**, favourites first, then by category. A click, or Enter, adds one (`createIndicator`) and keeps the menu open for more.
-- **On the chart**: each indicator on the chart (`getIndicators()`), with a button to hide or show it, one to remove it, and one that opens its inputs. Typing a number in an input and leaving it changes the indicator (`updateIndicator`); anything that isn't a number is put back.
-
-The keyboard: focus goes to the search box when the menu opens; the up and down arrows move through the list and Enter adds the one picked; Escape closes the menu and puts focus back where it was. The menu is a dialog, its list a listbox the search box controls, each button named for screen readers. A press outside it closes it.
-
-On a chart narrower than 600 px the menu is a sheet across the bottom, the chart's full width.
-
-Its words are the page's language: see [The language](saving-and-language.md#the-language). Indicator names and categories stay as they are.
 
 ### The indicatorChange event
 

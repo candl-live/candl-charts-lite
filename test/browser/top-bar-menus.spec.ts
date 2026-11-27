@@ -225,8 +225,11 @@ test.describe('the chart type menu', () => {
     await chartWithBar(page)
     await page.getByRole('button', { name: 'Indicators' }).click()
     await expect(page.getByRole('dialog', { name: 'Indicators' })).toBeVisible()
-    await page.getByRole('button', { name: /^Time frame/ }).click()
+    // The indicator window is over the chart and its bars: a press outside it closes it.
+    const box = (await page.getByRole('button', { name: /^Time frame/ }).boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await expect(page.getByRole('dialog', { name: 'Indicators' })).toBeHidden()
+    await page.getByRole('button', { name: /^Time frame/ }).click()
     await expect(page.getByRole('menu', { name: 'Time frame' })).toBeVisible()
     await page.getByRole('button', { name: /^Chart type/ }).click()
     await expect(page.getByRole('menu', { name: 'Time frame' })).toBeHidden()

@@ -1,96 +1,144 @@
 import type { ChartColors } from '../../chart/themes'
 import { onLocaleChange } from '../../core/locale'
-import { uiWords as words } from './words'
+import { MOST_USED } from '../../indicators/popularity'
 import type { Chart } from '../chart'
 import { ensureStyleElement, escapeHtml } from '../html'
-import { builtinIndicators } from '../indicators'
+import { builtinIndicators, resolveIndicator } from '../indicators'
 import type { IndicatorMenuOptions } from '../top-bar-options'
-import { customIndicators, groupEntries, menuEntries, MenuActions, resolveMenuOptions, searchEntries, type MenuEntry } from './menu-model'
-import { paint, svg } from '../ui-tokens'
+import { icon } from '../ui/icons'
+import { ensureKitStyle } from '../ui/style'
+import { filled, indicatorWords as words } from '../ui/words-indicators'
+import { paint } from '../ui-tokens'
+import {
+  customIndicators, loadFavourites, menuEntries, MenuActions, popupSections, resolveMenuOptions, saveFavourites, toggledFavourite, type MenuEntry, type PopupSection,
+} from './menu-model'
 
+// candl.live's indicator window: 760 by 680 at most, 16 px in; Built-ins and Custom tabs; a search
+// with the count on the chart and Clear all; sections in a tinted box, two columns of 48 px rows,
+// each a 46 px badge, the name and a line under it, and a star.
 const STYLE = `
-.candl-imenu { position: absolute; z-index: 21; display: flex; flex-direction: column; width: 360px; max-width: calc(100% - 16px); padding: 0; background: var(--cb-bg); color: var(--cb-muted); border-radius: 4px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32), var(--cb-shadow); overflow: hidden; font-size: 13px; line-height: normal; }
-.candl-imenu[hidden] { display: none; }
-.candl-imenu button { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
-.candl-imenu button:hover { color: var(--cb-fg); background: var(--cb-hover); }
-.candl-imenu svg { width: 24px; height: 24px; flex: none; }
-.candl-imenu.is-sheet { left: 0 !important; right: 0; bottom: 0; top: auto !important; width: auto; max-width: none; max-height: 85% !important; border-radius: 10px 10px 0 0; }
-.candl-imenu-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 4px 12px; }
-.candl-imenu-head h3 { margin: 0; color: var(--cb-fg); font-size: 14px; font-weight: 600; }
-.candl-imenu-head button { width: 28px; height: 28px; padding: 0; }
-.candl-imenu-search { margin: 4px 10px 8px; height: 32px; padding: 0 9px; border: 0; border-radius: 4px; background: var(--cb-field); color: var(--cb-fg); font: inherit; font-size: 14px; }
-.candl-imenu-body { flex: 1 1 auto; overflow-y: auto; padding: 0 4px 6px; }
-.candl-imenu h4, .candl-imenu-heading { margin: 0; padding: 10px 8px 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cb-hint); }
-.candl-imenu-option { display: flex; align-items: baseline; gap: 8px; min-height: 32px; padding: 7px 8px; border-radius: 4px; cursor: pointer; font-size: 14px; }
-.candl-imenu-option:hover, .candl-imenu-option.is-active { color: var(--cb-fg); background: var(--cb-hover); }
-.candl-imenu-option b { font-weight: 600; min-width: 64px; }
-.candl-imenu-option span { color: var(--cb-hint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.candl-imenu-empty { margin: 8px; color: var(--cb-hint); }
-.candl-imenu-on ul { list-style: none; margin: 0; padding: 0; }
-.candl-imenu-row { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 2px 4px 2px 8px; border-radius: 4px; }
-.candl-imenu-row:hover { background: var(--cb-hover); }
-.candl-imenu-row > span { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.candl-imenu-row.is-hidden > span { opacity: 0.45; }
-.candl-imenu-row button { width: 24px; height: 24px; padding: 3px; color: var(--cb-muted); }
-.candl-imenu-row button:hover { background: var(--cb-active); }
-.candl-imenu-row button svg { width: 16px; height: 16px; }
-.candl-imenu-row button[aria-expanded="true"] { color: var(--cb-accent-text); }
-.candl-imenu-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 10px; padding: 4px 8px 10px; }
-.candl-imenu-inputs label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--cb-hint); }
-.candl-imenu-inputs input { height: 28px; padding: 0 6px; border: 0; border-radius: 4px; background: var(--cb-field); color: var(--cb-fg); font: inherit; }
-.candl-imenu-inputs input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px #ff4d5e; }
+.candl-imodal-back { padding-top: var(--candl-imodal-top, 18px); grid-template-rows: minmax(0, 1fr); }
+.candl-imodal-back[hidden] { display: none; }
+.candl-imodal { width: min(760px, 100%); height: min(680px, 100%); color: var(--cb-muted); }
+.candl-imodal .candl-window-head { margin-bottom: 10px; }
+.candl-imodal-tabs { flex: none; margin-bottom: 12px; display: inline-flex; align-self: flex-start; gap: 16px; }
+.candl-imodal .candl-imodal-tabs button { height: 32px; padding: 0 2px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--cb-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.candl-imodal-tabs button:hover { color: var(--cb-fg); }
+.candl-imodal-tabs button[aria-selected="true"] { color: var(--cb-fg); font-weight: 500; border-bottom-color: var(--cb-fg); }
+.candl-imodal-controls { flex: none; display: grid; grid-template-columns: minmax(180px, 1fr) auto auto; align-items: center; gap: 9px; }
+.candl-imodal-search { height: 32px; padding: 0 9px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--cb-border); border-radius: 4px; background: var(--cb-field); color: var(--cb-muted); }
+.candl-imodal-search:focus-within { color: var(--cb-fg); border-color: var(--cb-ring); }
+.candl-imodal-search svg { width: 16px; height: 16px; flex: none; }
+.candl-ui .candl-imodal-search input:focus-visible { outline: none; }
+.candl-imodal-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--cb-fg); font: inherit; font-size: 14px; }
+.candl-imodal-search input::placeholder { color: var(--cb-muted); }
+.candl-imodal-count { color: var(--cb-muted); font-size: 13px; white-space: nowrap; }
+.candl-imodal .candl-imodal-clear { height: 32px; padding: 0 11px; border: 0; border-radius: 4px; background: transparent; color: var(--cb-fg); font: inherit; font-size: 16px; cursor: pointer; white-space: nowrap; }
+.candl-imodal-clear:hover:not(:disabled) { background: var(--cb-hover); }
+.candl-imodal-clear:disabled { color: var(--cb-muted); cursor: default; opacity: 0.48; }
+.candl-imodal-sections { flex: 1; min-height: 0; margin-top: 13px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--cb-border) transparent; }
+.candl-imodal-section { min-width: 0; padding: 7px; border-radius: 4px; background: color-mix(in srgb, var(--cb-fg) 3%, transparent); }
+.candl-imodal .candl-imodal-toggle, .candl-imodal-head { width: 100%; padding: 4px 8px 6px; display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--cb-hint); font: inherit; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; }
+.candl-imodal-toggle { cursor: pointer; }
+.candl-imodal-toggle:hover, .candl-imodal-toggle:focus-visible { color: var(--cb-fg); }
+.candl-imodal-toggle svg { width: 14px; height: 14px; flex: none; }
+.candl-imodal-section.is-collapsed .candl-imodal-toggle svg { transform: rotate(-90deg); }
+.candl-imodal-section.is-collapsed .candl-imodal-list { display: none; }
+.candl-imodal-toggle span:last-child { margin-left: auto; font-weight: 400; letter-spacing: 0; }
+.candl-imodal-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.candl-imodal-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.candl-imodal .candl-imodal-choice { width: 100%; min-height: 48px; padding: 6px 8px; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 9px; border: 0; border-radius: 4px; background: transparent; color: var(--cb-muted); font: inherit; text-align: left; cursor: pointer; }
+.candl-imodal-choice:hover, .candl-imodal-choice:focus-visible { color: var(--cb-fg); background: var(--cb-hover); outline: none; }
+.candl-imodal-badge { width: 46px; height: 30px; padding: 0 3px; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: color-mix(in srgb, currentColor 9%, transparent); font-size: 11px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
+.candl-imodal-text { min-width: 0; display: grid; gap: 2px; }
+.candl-imodal-text strong, .candl-imodal-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.candl-imodal-text strong { color: inherit; font-size: 14px; font-weight: 400; }
+.candl-imodal-text small { color: var(--cb-hint); font-size: 12px; }
+.candl-imodal-check { color: var(--cb-accent-text); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.candl-imodal-check:empty { display: none; }
+.candl-imodal-star { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 4px; background: transparent; color: var(--cb-muted); cursor: pointer; }
+.candl-imodal-star:hover, .candl-imodal-star:focus-visible { background: var(--cb-hover); color: var(--cb-fg); }
+.candl-imodal-star svg { width: 20px; height: 20px; }
+.candl-imodal-star[aria-pressed="true"] { color: color-mix(in srgb, #f2b84b 78%, var(--cb-fg)); }
+.candl-imodal-star[aria-pressed="true"] svg { fill: currentColor; }
+.candl-imodal-empty { margin: 8px; color: var(--cb-hint); font-size: 13px; }
+.candl-imodal-back.is-sheet { padding: 0; place-items: end stretch; }
+.candl-imodal-back.is-sheet .candl-imodal { width: 100%; height: 85%; border-radius: 10px 10px 0 0; }
+.candl-imodal-back.is-sheet .candl-imodal-list { grid-template-columns: minmax(0, 1fr); }
+.candl-imodal-back.is-sheet .candl-imodal-controls { grid-template-columns: minmax(0, 1fr) auto; }
+.candl-imodal-back.is-sheet .candl-imodal-count { display: none; }
 `
 
-const ICONS = {
-  close: svg('<path d="M7.5 7.5L17.5 17.5M17.5 7.5L7.5 17.5"/>'),
-  eye: svg('<path d="M3.5 12S6.6 6.5 12 6.5 20.5 12 20.5 12 17.4 17.5 12 17.5 3.5 12 3.5 12Z"/><circle cx="12" cy="12" r="2.5"/>'),
-  eyeOff: svg('<path d="M5.5 5.5L18.5 18.5"/><path d="M9.3 7A7.7 7.7 0 0 1 12 6.5C17.4 6.5 20.5 12 20.5 12S19.5 13.8 17.8 15.3"/><path d="M14.5 17.1A7.6 7.6 0 0 1 12 17.5C6.6 17.5 3.5 12 3.5 12S4.5 10.3 6.2 8.8"/><path d="M10.2 10.2a2.5 2.5 0 0 0 3.6 3.6"/>'),
-  remove: svg('<path d="M4.5 6.5H19.5M10.5 10.5V16.5M13.5 10.5V16.5"/><path d="M9.5 6.5V5A1.5 1.5 0 0 1 11 3.5h2A1.5 1.5 0 0 1 14.5 5v1.5"/><path d="M6.5 6.5V18.5a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V6.5"/>'),
-  sliders: svg('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
+/** Below this width (the chart's) the popup is a sheet across the bottom. */
+const SHEET_BELOW = 600
+let popups = 0
+
+/** A built-in's place in the most-used order (its id's), the rest after. */
+function popularity(name: string): number {
+  const at = MOST_USED.indexOf(resolveIndicator(name)?.id ?? '')
+  return at < 0 ? MOST_USED.length : at
 }
 
-/** Below this width (the chart's) the menu is a sheet across the bottom. */
-const SHEET_BELOW = 600
-let menus = 0
+/** A built-in's name as the popup lists it, for whichever name or alias it was added by. */
+function builtinName(name: string): string {
+  const upper = name.trim().toUpperCase()
+  return builtinIndicators().find((entry) => entry.name === upper || entry.aliases.includes(upper))?.name ?? name
+}
+
+/** The badges candl.live gives long names. */
+const BADGES: Record<string, string> = { STOCHRSI: 'SRSI', SUPERTREND: 'ST', ICHIMOKU: 'ICH', AUTOFIB: 'AF', KELTNER: 'KC', DONCHIAN: 'DC', MARIBBON: 'MAR' }
+
+/** A badge that fits its 46 px: a short name as it is, a known long one by its code, any other cut to five letters. */
+const badgeText = (name: string): string => (name.length <= 5 ? name : BADGES[name] ?? name.slice(0, 5))
+
+function focusRow(button: HTMLButtonElement): void {
+  button.focus()
+  button.scrollIntoView({ block: 'nearest' })
+}
 
 /**
- * The indicator menu: a search box, the indicators it may add (favourites
- * first, then by category), and what is on the chart, each with show or hide,
- * remove and its inputs. A dialog inside the chart's container.
+ * The indicator popup, candl.live's indicator window: Built-ins (the favourites, then every
+ * built-in, the most used first; a search ranks them) and Custom (the indicators made with
+ * createCustomIndicator). A press adds one and keeps the window open for more; the star keeps a
+ * favourite in this browser. A dialog over the chart; Escape closes it.
  */
 export class IndicatorMenu {
   readonly element: HTMLDivElement
-  /** The element the menu opens beside (the top bar's button), when there is one. */
+  /** The element the popup opens from (the top bar's button), when there is one. */
   anchor: (() => HTMLElement | null) | null = null
-  /** Told when the menu opens or closes. */
+  /** Told when the popup opens or closes. */
   onOpenChange: ((open: boolean) => void) | null = null
-  private readonly id = `candl-imenu-${++menus}`
+  private readonly id = `candl-imodal-${++popups}`
+  private readonly window: HTMLElement
   private readonly search: HTMLInputElement
-  private readonly body: HTMLDivElement
+  private readonly sections: HTMLDivElement
   private readonly actions: MenuActions
   private options: IndicatorMenuOptions
-  private found: MenuEntry[] = []
-  private active = 0
-  /** The indicators whose inputs are open. */
-  private readonly editing = new Set<string>()
+  private tab: 'builtins' | 'custom' = 'builtins'
+  private favourites: string[] | null = null
+  private readonly collapsed = new Set<string>()
+  private confirming = false
   private returnFocus: HTMLElement | null = null
   private readonly cleanups: Array<() => void> = []
 
   constructor(private readonly container: HTMLElement, chart: Chart, options: IndicatorMenuOptions, theme: 'light' | 'dark', colors: ChartColors, private readonly top: () => number) {
-    ensureStyleElement('candl-charts-indicator-menu', STYLE)
+    ensureKitStyle()
+    ensureStyleElement('candl-charts-indicator-popup', STYLE)
     this.options = options
     this.actions = new MenuActions(chart)
     const element = document.createElement('div')
-    element.className = 'candl-imenu'
-    element.setAttribute('role', 'dialog')
-    element.setAttribute('aria-labelledby', `${this.id}-title`)
+    element.className = 'candl-modal candl-imodal-back'
     element.hidden = true
-    element.innerHTML = `<div class="candl-imenu-head"><h3 id="${this.id}-title"></h3><button type="button" data-close>${ICONS.close}</button></div>`
-      + `<input class="candl-imenu-search" type="search" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="${this.id}-list" autocomplete="off" spellcheck="false">`
-      + '<div class="candl-imenu-body"></div>'
+    element.innerHTML = `<div class="candl-window candl-imodal" role="dialog" aria-modal="true" aria-labelledby="${this.id}-title">`
+      + `<div class="candl-window-head"><strong id="${this.id}-title"></strong><button type="button" class="candl-icon-button" data-close>${icon('close')}</button></div>`
+      + `<div class="candl-imodal-tabs" role="tablist"><button type="button" role="tab" data-tab="builtins" id="${this.id}-tb"></button><button type="button" role="tab" data-tab="custom" id="${this.id}-tc"></button></div>`
+      + `<div class="candl-imodal-controls"><label class="candl-imodal-search">${icon('search')}<input type="search" autocomplete="off" spellcheck="false" aria-controls="${this.id}-list"></label>`
+      + '<span class="candl-imodal-count" role="status"></span><button type="button" class="candl-imodal-clear" data-clear></button></div>'
+      + `<div class="candl-imodal-sections" id="${this.id}-list" role="tabpanel"></div></div>`
     this.element = element
+    this.window = element.firstElementChild as HTMLElement
     this.search = element.querySelector('input') as HTMLInputElement
-    this.body = element.querySelector('.candl-imenu-body') as HTMLDivElement
+    this.sections = element.querySelector('.candl-imodal-sections') as HTMLDivElement
     container.appendChild(element)
     this.setTheme(theme, colors)
     this.words()
@@ -99,28 +147,22 @@ export class IndicatorMenu {
       target.addEventListener(type, handler as EventListener)
       this.cleanups.push(() => target.removeEventListener(type, handler as EventListener))
     }
-    // The menu's presses and keys are its own, not the chart's (a drag, Delete on a drawing).
-    listen(element, 'pointerdown', (event) => event.stopPropagation())
-    listen(element, 'wheel', (event) => event.stopPropagation())
+    // Its presses, wheel and keys are its own, not the chart's (a drag, Delete on a drawing).
+    for (const type of ['pointerdown', 'wheel', 'contextmenu'] as const) listen(element, type, (event) => event.stopPropagation())
+    // A press on the backdrop closes it.
+    listen(element, 'pointerdown', (event) => {
+      if (event.target === element) this.close(false)
+    })
     listen(element, 'keydown', (event) => this.onKey(event))
     listen(element, 'click', (event) => this.onClick(event))
-    listen(element, 'change', (event) => this.onInput(event))
-    listen(this.search, 'input', () => {
-      this.active = 0
-      this.render()
-    })
-    listen(document, 'pointerdown', (event) => {
-      const target = event.target as Node
-      if (!element.hidden && !element.contains(target) && !this.anchor?.()?.contains(target)) this.close(false)
-    })
+    listen(this.search, 'input', () => this.render())
     this.cleanups.push(onLocaleChange(() => {
       this.words()
       if (this.isOpen()) this.render()
     }))
-    // Indicators added or removed elsewhere (a call, the legend's buttons) show here too.
-    this.cleanups.push(chart.on('indicatorChange', (event) => {
-      if (event.type === 'remove') this.editing.delete(event.id)
-      if (this.isOpen() && event.type !== 'update') this.render()
+    // Indicators added or removed elsewhere (a call, the legend's buttons) count here too.
+    this.cleanups.push(chart.on('indicatorChange', () => {
+      if (this.isOpen()) this.renderCounts()
     }))
   }
 
@@ -134,15 +176,16 @@ export class IndicatorMenu {
       this.returnFocus = focused instanceof HTMLElement && focused !== document.body ? focused : null
       this.element.hidden = false
       this.search.value = ''
-      this.active = 0
+      this.tab = 'builtins'
+      this.confirming = false
       this.onOpenChange?.(true)
     }
-    this.render()
     this.place()
+    this.render()
     this.search.focus({ preventScroll: true })
   }
 
-  /** Close; with `restore`, focus goes back to where it was when the menu opened. */
+  /** Close; with `restore`, focus goes back to where it was when the popup opened. */
   close(restore = true): void {
     if (!this.isOpen()) return
     const hadFocus = this.element.contains(document.activeElement)
@@ -162,6 +205,7 @@ export class IndicatorMenu {
 
   setOptions(options: IndicatorMenuOptions): void {
     this.options = options
+    this.favourites = null
     if (this.isOpen()) this.render()
   }
 
@@ -176,124 +220,160 @@ export class IndicatorMenu {
 
   private words(): void {
     const w = words()
-    ;(this.element.querySelector('h3') as HTMLElement).textContent = w.indicators
+    ;(this.element.querySelector(`#${this.id}-title`) as HTMLElement).textContent = w.popupTitle
     const close = this.element.querySelector('[data-close]') as HTMLElement
-    close.setAttribute('aria-label', w.closeMenu)
-    close.title = w.closeMenu
-    this.search.placeholder = w.searchIndicators
-    this.search.setAttribute('aria-label', w.searchIndicators)
+    close.setAttribute('aria-label', w.popupClose)
+    close.title = w.popupClose
+    this.element.querySelector('[role="tablist"]')!.setAttribute('aria-label', w.popupSource)
+    ;(this.element.querySelector('[data-tab="builtins"]') as HTMLElement).textContent = w.popupBuiltins
+    ;(this.element.querySelector('[data-tab="custom"]') as HTMLElement).textContent = w.popupCustom
+    this.search.placeholder = w.popupSearch
+    this.search.setAttribute('aria-label', w.popupSearch)
   }
 
-  /** Beside the top bar's button, kept inside the chart; across the bottom on a narrow chart. */
+  /** Over the chart below the top bar; a sheet across the bottom on a narrow chart. */
   private place(): void {
-    const box = this.container.getBoundingClientRect()
-    const sheet = box.width < SHEET_BELOW
+    const sheet = this.container.getBoundingClientRect().width < SHEET_BELOW
     this.element.classList.toggle('is-sheet', sheet)
-    if (sheet) return
-    const top = this.top() + 6
-    const at = this.anchor?.()?.getBoundingClientRect()
-    const width = Math.min(360, box.width - 16)
-    const left = at ? at.left - box.left : (box.width - width) / 2
-    this.element.style.left = `${Math.max(8, Math.min(left, box.width - width - 8))}px`
-    this.element.style.top = `${top}px`
-    this.element.style.maxHeight = `${Math.max(160, box.height - top - 8)}px`
+    this.element.style.setProperty('--candl-imodal-top', `${this.top() + 24}px`)
   }
 
-  /** The lists again, from what the chart has now; focus stays on the same control. */
-  private render(): void {
-    const w = words()
-    const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.focus
+  private entries(): MenuEntry[] {
     const builtins = builtinIndicators()
     const customs = customIndicators()
     const settings = resolveMenuOptions(this.options, builtins, customs)
+    this.favourites ??= loadFavourites(settings.favorites)
+    return menuEntries(builtins, customs, { ...settings, favorites: this.favourites })
+  }
+
+  /** The tab's sections again, from what the chart has now; focus stays on the same control. */
+  private render(): void {
+    const w = words()
+    const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.focus
+    for (const button of this.element.querySelectorAll<HTMLElement>('[data-tab]')) {
+      const on = button.dataset.tab === this.tab
+      button.setAttribute('aria-selected', String(on))
+      button.tabIndex = on ? 0 : -1
+    }
+    this.sections.setAttribute('aria-labelledby', `${this.id}-${this.tab === 'builtins' ? 'tb' : 'tc'}`)
+    const entries = this.entries()
     const query = this.search.value
-    this.found = searchEntries(menuEntries(builtins, customs, settings), query)
-    const groups = groupEntries(this.found, w.favorites, settings.favorites, query.trim() !== '')
-    // The keyboard goes through the entries in the order they show.
-    this.found = groups.flatMap((group) => group.entries)
-    this.active = Math.max(0, Math.min(this.active, this.found.length - 1))
-
-    const on = this.actions.list()
-    const rows = on.map((indicator) => {
-      const name = escapeHtml(indicator.name)
-      const inputs = Object.entries(indicator.params)
-      const label = `${name}${inputs.length > 0 ? ` <small>${inputs.map(([, value]) => escapeHtml(String(value))).join(' ')}</small>` : ''}`
-      const open = this.editing.has(indicator.id) && inputs.length > 0
-      const panel = `${this.id}-in-${escapeHtml(indicator.id)}`
-      const button = (action: string, title: string, icon: string, extra = ''): string =>
-        `<button type="button" data-action="${action}" data-id="${escapeHtml(indicator.id)}" data-focus="${action}:${escapeHtml(indicator.id)}" aria-label="${escapeHtml(`${title} ${indicator.name}`)}" title="${escapeHtml(title)}"${extra}>${icon}</button>`
-      return `<li><div class="candl-imenu-row${indicator.visible ? '' : ' is-hidden'}"><span>${label}</span>`
-        + (inputs.length > 0 ? button('edit', w.editInputs, ICONS.sliders, ` aria-expanded="${open}" aria-controls="${panel}"`) : '')
-        + button('visibility', indicator.visible ? w.hideIndicator : w.showIndicator, indicator.visible ? ICONS.eye : ICONS.eyeOff, ` aria-pressed="${!indicator.visible}"`)
-        + button('remove', w.removeIndicator, ICONS.remove)
-        + '</div>'
-        + (open ? `<div class="candl-imenu-inputs" id="${panel}" role="group" aria-label="${escapeHtml(`${indicator.name}: ${w.editInputs}`)}">${inputs.map(([key, value]) =>
-          `<label>${escapeHtml(key)}<input type="text" inputmode="decimal" data-id="${escapeHtml(indicator.id)}" data-key="${escapeHtml(key)}" data-focus="in:${escapeHtml(indicator.id)}:${escapeHtml(key)}" value="${escapeHtml(String(value))}"></label>`).join('')}</div>` : '')
-        + '</li>'
+    const sections: PopupSection[] = this.tab === 'custom'
+      ? [{ key: 'custom', entries: entries.filter((entry) => entry.custom) }]
+      : popupSections(entries, this.favourites ?? [], query, popularity)
+    const counts = this.counts()
+    const title = (section: PopupSection): string => (section.key === 'favourites' ? w.popupFavourites : section.key === 'custom' ? w.popupCustom : w.popupAll)
+    this.sections.innerHTML = sections.map((section) => {
+      const rows = section.entries.map((entry) => this.row(entry, counts.get(entry.name) ?? 0)).join('')
+      if (section.key === 'results') {
+        const head = section.entries.length === 0 ? filled(w.popupNoMatch, { query: query.trim() }) : section.entries.length === 1 ? w.popupResult : filled(w.popupResults, { count: section.entries.length })
+        return `<section class="candl-imodal-section"><div class="candl-imodal-head" role="status">${escapeHtml(head)}</div><div class="candl-imodal-list">${rows}</div></section>`
+      }
+      if (section.key === 'custom' && section.entries.length === 0) return `<p class="candl-imodal-empty">${escapeHtml(w.popupNoCustom)}</p>`
+      const folded = this.collapsed.has(section.key)
+      return `<section class="candl-imodal-section${folded ? ' is-collapsed' : ''}"><button type="button" class="candl-imodal-toggle" data-section="${section.key}" data-focus="section:${section.key}" aria-expanded="${!folded}">${icon('chevron-down')}<span>${escapeHtml(title(section))}</span><span>${section.entries.length}</span></button>`
+        + `<div class="candl-imodal-list">${rows}</div></section>`
     }).join('')
-    const onChart = `<section class="candl-imenu-on" aria-label="${escapeHtml(w.onTheChart)}"><h4>${escapeHtml(w.onTheChart)}</h4>`
-      + (on.length > 0 ? `<ul>${rows}</ul>` : `<p class="candl-imenu-empty">${escapeHtml(w.noIndicatorsOnChart)}</p>`) + '</section>'
+    this.renderCounts()
+    if (focusKey) [...this.sections.querySelectorAll<HTMLElement>('[data-focus]')].find((element) => element.dataset.focus === focusKey)?.focus({ preventScroll: true })
+  }
 
-    let index = 0
-    const list = groups.map((group, g) => {
-      const heading = `${this.id}-g${g}`
-      return `<div role="group" aria-labelledby="${heading}"><div class="candl-imenu-heading" id="${heading}" role="presentation">${escapeHtml(group.title)}</div>`
-        + group.entries.map((entry) => {
-          const at = index++
-          return `<div class="candl-imenu-option${at === this.active ? ' is-active' : ''}" role="option" id="${this.id}-o${at}" data-index="${at}" aria-selected="${at === this.active}" aria-label="${escapeHtml(`${entry.name}, ${entry.title}`)}"><b>${escapeHtml(entry.name)}</b><span>${escapeHtml(entry.title)}</span></div>`
-        }).join('') + '</div>'
-    }).join('')
-    const listbox = `<div role="listbox" id="${this.id}-list" aria-label="${escapeHtml(w.indicators)}">${list}</div>`
-      + (this.found.length === 0 ? `<p class="candl-imenu-empty" role="status">${escapeHtml(w.noIndicatorsFound)}</p>` : '')
-    this.body.innerHTML = onChart + listbox
-    this.markActive(false)
-    if (focusKey) {
-      const again = [...this.body.querySelectorAll<HTMLElement>('[data-focus]')].find((element) => element.dataset.focus === focusKey)
-      if (again) again.focus({ preventScroll: true })
-      else if (this.element.contains(document.activeElement) || document.activeElement === document.body) this.search.focus({ preventScroll: true })
+  private row(entry: MenuEntry, count: number): string {
+    const w = words()
+    const name = escapeHtml(entry.name)
+    const star = entry.favorite
+    const detail = Object.keys(entry.params).length === 0 ? w.popupNoInputs : entry.category
+    return `<div class="candl-imodal-row"><button type="button" class="candl-imodal-choice" data-add="${name}" data-focus="add:${name}" aria-label="${escapeHtml(filled(w.popupAdd, { name: entry.title }))}">`
+      + `<span class="candl-imodal-badge" title="${name}">${escapeHtml(badgeText(entry.name))}</span><span class="candl-imodal-text"><strong>${escapeHtml(entry.title)}</strong><small>${escapeHtml(detail)}</small></span>`
+      + `<span class="candl-imodal-check" data-count="${name}">${count > 0 ? `×${count}` : ''}</span></button>`
+      + (entry.custom ? '' : `<button type="button" class="candl-imodal-star" data-star="${name}" data-focus="star:${name}" aria-pressed="${star}" aria-label="${escapeHtml(filled(star ? w.popupUnstarName : w.popupStarName, { name: entry.title }))}" title="${escapeHtml(star ? w.popupUnstar : w.popupStar)}">${icon('star')}</button>`)
+      + '</div>'
+  }
+
+  /** How many of each are on the chart, by the name the popup lists it by. */
+  private counts(): Map<string, number> {
+    const counts = new Map<string, number>()
+    for (const indicator of this.actions.list()) {
+      const name = builtinName(indicator.name)
+      counts.set(name, (counts.get(name) ?? 0) + 1)
+    }
+    return counts
+  }
+
+  /** The "n active" line, Clear all, and each row's ×n. */
+  private renderCounts(): void {
+    const w = words()
+    const total = this.actions.list().length
+    const count = this.element.querySelector('.candl-imodal-count') as HTMLElement
+    count.textContent = filled(w.popupActive, { count: total })
+    const clear = this.element.querySelector('[data-clear]') as HTMLButtonElement
+    if (total === 0) this.confirming = false
+    clear.disabled = total === 0
+    clear.textContent = this.confirming ? w.popupClearConfirm : w.popupClearAll
+    const counts = this.counts()
+    for (const mark of this.sections.querySelectorAll<HTMLElement>('[data-count]')) {
+      const n = counts.get(mark.dataset.count ?? '') ?? 0
+      mark.textContent = n > 0 ? `×${n}` : ''
     }
   }
 
-  /** Light the active entry and tell the search box which it is. */
-  private markActive(scroll: boolean): void {
-    for (const option of this.body.querySelectorAll<HTMLElement>('[role="option"]')) {
-      const on = Number(option.dataset.index) === this.active
-      option.classList.toggle('is-active', on)
-      option.setAttribute('aria-selected', String(on))
-      if (on && scroll) option.scrollIntoView({ block: 'nearest' })
-    }
-    if (this.found.length > 0) this.search.setAttribute('aria-activedescendant', `${this.id}-o${this.active}`)
-    else this.search.removeAttribute('aria-activedescendant')
-  }
-
-  private add(entry: MenuEntry | undefined): void {
-    if (!entry) return
-    this.actions.add(entry.name)
+  /** The rows' add buttons, as they show (none in a folded section). */
+  private choices(): HTMLButtonElement[] {
+    return [...this.sections.querySelectorAll<HTMLButtonElement>('[data-add]')].filter((button) => button.getClientRects().length > 0)
   }
 
   private onKey(event: KeyboardEvent): void {
-    // Keys pressed in the menu stay in it: the chart's own (Delete, Escape, undo) don't act on them.
+    // Keys pressed here stay here: the chart's own (Delete, Escape, undo) don't act on them.
     event.stopPropagation()
     if (event.key === 'Escape') {
       event.preventDefault()
       this.close()
       return
     }
-    if (event.target !== this.search) return
-    const count = this.found.length
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    const target = event.target as HTMLElement
+    if (target.matches('[role="tab"]') && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault()
-      if (count === 0) return
-      this.active = (this.active + (event.key === 'ArrowDown' ? 1 : -1) + count) % count
-      this.markActive(true)
-    } else if (event.key === 'Home' && event.ctrlKey || event.key === 'End' && event.ctrlKey) {
-      event.preventDefault()
-      this.active = event.key === 'Home' ? 0 : Math.max(0, count - 1)
-      this.markActive(true)
-    } else if (event.key === 'Enter') {
-      event.preventDefault()
-      this.add(this.found[this.active])
+      this.setTab(this.tab === 'builtins' ? 'custom' : 'builtins', true)
+      return
     }
+    if (event.key === 'Tab') {
+      // Focus stays in the window.
+      const stops = [...this.window.querySelectorAll<HTMLElement>('button:not(:disabled), input')].filter((stop) => stop.getClientRects().length > 0 && stop.tabIndex >= 0)
+      const first = stops[0]
+      const last = stops[stops.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last?.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first?.focus()
+      }
+      return
+    }
+    const rows = this.choices()
+    if (target === this.search) {
+      // Down goes into the rows shown; Enter adds the top match.
+      if (event.key === 'ArrowDown' && rows[0]) {
+        event.preventDefault()
+        focusRow(rows[0])
+      } else if (event.key === 'Enter' && this.search.value.trim() && rows[0]) {
+        event.preventDefault()
+        rows[0].click()
+      }
+      return
+    }
+    const choice = target.closest<HTMLButtonElement>('[data-add]')
+    if (!choice || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
+    event.preventDefault()
+    const next = rows[rows.indexOf(choice) + (event.key === 'ArrowDown' ? 1 : -1)]
+    if (next) focusRow(next)
+    else if (event.key === 'ArrowUp') this.search.focus()
+  }
+
+  private setTab(tab: 'builtins' | 'custom', focus: boolean): void {
+    this.tab = tab
+    this.render()
+    if (focus) this.element.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.focus()
   }
 
   private onClick(event: MouseEvent): void {
@@ -302,39 +382,44 @@ export class IndicatorMenu {
       this.close()
       return
     }
-    const option = target.closest<HTMLElement>('[role="option"]')
-    if (option) {
-      this.active = Number(option.dataset.index)
-      this.add(this.found[this.active])
+    const tab = target.closest<HTMLElement>('[data-tab]')?.dataset.tab
+    if (tab === 'builtins' || tab === 'custom') {
+      this.setTab(tab, false)
       return
     }
-    const button = target.closest<HTMLButtonElement>('button[data-action]')
-    const id = button?.dataset.id
-    if (!button || !id) return
-    if (button.dataset.action === 'remove') this.actions.remove(id)
-    else if (button.dataset.action === 'visibility') this.actions.toggle(id)
-    else if (button.dataset.action === 'edit') {
-      if (this.editing.has(id)) this.editing.delete(id)
-      else this.editing.add(id)
+    const section = target.closest<HTMLElement>('[data-section]')
+    if (section) {
+      const key = section.dataset.section ?? ''
+      if (this.collapsed.has(key)) this.collapsed.delete(key)
+      else this.collapsed.add(key)
+      section.closest('section')?.classList.toggle('is-collapsed', this.collapsed.has(key))
+      section.setAttribute('aria-expanded', String(!this.collapsed.has(key)))
+      return
+    }
+    const star = target.closest<HTMLElement>('[data-star]')?.dataset.star
+    if (star) {
+      this.favourites = toggledFavourite(this.favourites ?? [], star)
+      saveFavourites(this.favourites)
       this.render()
-    }
-  }
-
-  /** An input box was changed: the indicator takes a number, anything else is marked and put back. */
-  private onInput(event: Event): void {
-    const input = event.target as HTMLInputElement
-    const { id, key } = input.dataset
-    if (!id || !key) return
-    const ok = this.actions.setInput(id, key, input.value)
-    input.setAttribute('aria-invalid', String(!ok))
-    if (!ok) {
-      const current = this.actions.list().find((indicator) => indicator.id === id)?.params[key]
-      if (current !== undefined) input.value = String(current)
       return
     }
-    // The row's summary shows the new inputs.
-    const row = input.closest('li')?.querySelector('.candl-imenu-row > span small')
-    const indicator = this.actions.list().find((entry) => entry.id === id)
-    if (row && indicator) row.textContent = Object.values(indicator.params).join(' ')
+    if (target.closest('[data-clear]')) {
+      // Everything at once: a second press says yes.
+      if (!this.confirming) {
+        this.confirming = true
+        this.renderCounts()
+        return
+      }
+      this.confirming = false
+      for (const indicator of this.actions.list()) this.actions.remove(indicator.id)
+      this.renderCounts()
+      return
+    }
+    const add = target.closest<HTMLElement>('[data-add]')?.dataset.add
+    if (add) {
+      // Every press adds another; the window stays open for more.
+      this.actions.add(add)
+      this.renderCounts()
+    }
   }
 }

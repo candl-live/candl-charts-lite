@@ -186,3 +186,53 @@ export class MenuActions {
     return this.chart.getIndicators()
   }
 }
+
+// ----- the popup's lists: favourites, then every built-in, most used first ----------
+
+/** Where the stars a viewer gives are kept, in this browser. */
+export const FAVOURITES_KEY = 'candl-charts.indicator-favourites.v1'
+
+/** The starred indicators, by name, in starring order: the viewer's own once they starred one, else the option's. */
+export function loadFavourites(given: readonly string[]): string[] {
+  try {
+    const raw = globalThis.localStorage?.getItem(FAVOURITES_KEY)
+    const saved: unknown = raw ? JSON.parse(raw) : null
+    if (Array.isArray(saved)) return saved.filter((name): name is string => typeof name === 'string')
+  } catch {
+    // Storage blocked or unreadable: the option's.
+  }
+  return [...given]
+}
+
+export function saveFavourites(names: readonly string[]): void {
+  try {
+    globalThis.localStorage?.setItem(FAVOURITES_KEY, JSON.stringify(names))
+  } catch {
+    // Storage blocked: the stars last until the page goes.
+  }
+}
+
+/** `names` with `name` starred or unstarred. */
+export const toggledFavourite = (names: readonly string[], name: string): string[] =>
+  names.includes(name) ? names.filter((entry) => entry !== name) : [...names, name]
+
+/** A section of the popup: its key, and the entries under it. */
+export interface PopupSection {
+  key: 'favourites' | 'all' | 'results' | 'custom'
+  entries: MenuEntry[]
+}
+
+/**
+ * The Built-ins tab's sections: the favourites (in starring order) when there are any, then every
+ * built-in, the most used first. A search replaces them with one ranked list of results.
+ */
+export function popupSections(entries: readonly MenuEntry[], favourites: readonly string[], query: string, rank: (name: string) => number): PopupSection[] {
+  const builtins = entries.filter((entry) => !entry.custom)
+  if (query.trim() !== '') return [{ key: 'results', entries: searchEntries(builtins, query) }]
+  const sections: PopupSection[] = []
+  const starred = favourites.map((name) => builtins.find((entry) => entry.name === name)).filter((entry): entry is MenuEntry => entry !== undefined)
+  if (starred.length > 0) sections.push({ key: 'favourites', entries: starred })
+  const all = builtins.map((entry, index) => ({ entry, index })).sort((a, b) => rank(a.entry.name) - rank(b.entry.name) || a.index - b.index).map(({ entry }) => entry)
+  sections.push({ key: 'all', entries: all })
+  return sections
+}

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLocale } from '../../core/locale'
 import type { ChartIndicator } from '../chart'
 import { builtinIndicators, defineCustomIndicator, type IndicatorInfo } from '../indicators'
-import { customIndicators, groupEntries, menuEntries, MenuActions, parseInput, resolveMenuOptions, searchEntries, type MenuChart } from './menu-model'
+import { customIndicators, groupEntries, menuEntries, MenuActions, parseInput, popupSections, resolveMenuOptions, searchEntries, toggledFavourite, type MenuChart } from './menu-model'
 import { uiWords } from './words'
 
 const builtins = builtinIndicators()
@@ -152,5 +152,30 @@ describe('the menu\'s words', () => {
     setLocale({ words: { indicators: 'Indikatoren', searchIndicators: 'Suchen' } })
     expect(warn).not.toHaveBeenCalled()
     expect(uiWords()).toMatchObject({ indicators: 'Indikatoren', searchIndicators: 'Suchen', onTheChart: 'On the chart' })
+  })
+})
+
+describe('the indicator popup\'s sections', () => {
+  const settings = resolveMenuOptions({ include: ['MA', 'EMA', 'RSI', 'MACD'] }, builtins, [custom])
+  const entries = menuEntries(builtins, [custom], settings)
+  const rank = (name: string): number => ['SMA', 'EMA', 'RSI', 'MACD'].indexOf(name)
+
+  it('favourites first in starring order, then every built-in the most used first; custom ones are on their own tab', () => {
+    const sections = popupSections(entries, ['RSI', 'SMA'], '', rank)
+    expect(sections.map((section) => section.key)).toEqual(['favourites', 'all'])
+    expect(names(sections[0].entries)).toEqual(['RSI', 'SMA'])
+    expect(names(sections[1].entries)).toEqual(['SMA', 'EMA', 'RSI', 'MACD'])
+    expect(popupSections(entries, [], '', rank).map((section) => section.key)).toEqual(['all'])
+  })
+
+  it('a search is one ranked list of results', () => {
+    const [results] = popupSections(entries, ['RSI'], 'ma', rank)
+    expect(results.key).toBe('results')
+    expect(names(results.entries)[0]).toBe('SMA')
+  })
+
+  it('a star toggles', () => {
+    expect(toggledFavourite(['RSI'], 'SMA')).toEqual(['RSI', 'SMA'])
+    expect(toggledFavourite(['RSI', 'SMA'], 'RSI')).toEqual(['SMA'])
   })
 })

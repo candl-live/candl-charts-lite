@@ -53,7 +53,8 @@ setLocale({})                                          // back to English
   - the legend's letters: `legendOpen`, `legendHigh`, `legendLow`, `legendClose`, `legendVolume`;
   - the card shown when the mouse is held on a bar: `open`, `high`, `low`, `close`, `volume`, `change`, `changeFromOpen`, `range`, `compact`, `vsPrevious`, `bar`, `barUp`, `barDown`;
   - the buttons' names: `zoomIn`, `zoomOut`, `scrollLeft`, `scrollRight`, `resetView`, `chartView`, `movePaneUp`, `movePaneDown`, `removeIndicator`, `showIndicator`, `hideIndicator`, `indicator`, `collapsePane`, `expandPane`, `maximizePane`, `restorePane`;
-  - the spinner: `loading`.
-- Indicator names and drawing-tool names stay as they are.
+  - the spinner: `loading`;
+  - the top bar and the indicator menu: `topBar` (the bar's name), `periods` (the period buttons' group), `indicators`, `darkTheme`, `screenshot`, `searchIndicators`, `favorites`, `onTheChart`, `noIndicatorsFound`, `noIndicatorsOnChart`, `editInputs`, `closeMenu`. Their English comes with the top bar's chunk, so `getLocale().words` lists these only once they are set.
+- Indicator names and categories, and drawing-tool names, stay as they are.
 
 `getLocale()` returns `{ locale, words }` as set now.

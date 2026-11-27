@@ -14,6 +14,8 @@ const chart = init('chart', {
   barDetails: true,
   controls: { priceAxis: { show: 'hover', buttons: ['auto', 'log'] } },
   drawings: { toolbar: true, magnet: 'weak' },
+  topBar: true,
+  indicatorMenu: { favorites: ['VOL', 'MA', 'RSI'] },
   styles: { candle: { type: 'candles' } },
 })!
 ```
@@ -30,6 +32,9 @@ Every option is optional. What you leave out keeps its default, and a key the ch
 | `barDetails` | The card shown when the mouse is held on a bar | `true` | `setBarDetails(on)` | [Bar details](#bar-details) |
 | `controls` | The buttons on the chart, its panes, indicator rows and price axis | all groups, shown on hover | `setControls(groups)` | [Buttons](controls.md) |
 | `drawings` | The drawing tools, their sidebar, magnet, keyboard and callbacks | no sidebar, all tools, magnet off | drawing methods | [Drawing tools](drawing-tools.md) |
+| `topBar` | The bar along the top: periods, the indicator menu's button, the theme switch, a picture, your own buttons | off | `setTopBar(options)` | [Top bar](top-bar.md#the-top-bar) |
+| `indicatorMenu` | Which indicators the indicator menu lists, and which first | all built-ins and custom ones | (set at `init`); open it with `openIndicatorMenu()` | [Indicator menu](top-bar.md#the-indicator-menu) |
+| `logo` | The CandL logo at the bottom left of the price chart, a link to candl.live | on | `setLogo(options)` | [Logo](top-bar.md#the-logo) |
 | `styles` | Colours, chart type, grid, axes, price marks, watermark, time zone | the theme's defaults | `setStyles(styles)` | [Styles](styles.md) |
 | `loading` | How long the loader has to answer, retrying after a failure, the spinner while the first bars load | 20 s, retry, spinner | (set at `init`) | [When a load fails](getting-started.md#when-a-load-fails) |
 
@@ -111,6 +116,23 @@ Full details are in [Drawing tools](drawing-tools.md).
 | `drawings.onChange` | Called when the drawings change: a good moment to save `chart.exportDrawings()` | none |
 
 Giving the `drawings` option fetches the drawing tools when the chart is made. Without it they're fetched the first time a drawing method is called, or when the symbol has saved drawings (see [What a page downloads](loading.md)).
+
+## Top bar, indicator menu and logo
+
+Full details are in [Top bar, indicator menu and logo](top-bar.md).
+
+| Option | What it sets | Default |
+|---|---|---|
+| `topBar` | `true`, `false`, or `{ show, items, periods }` | off |
+| `topBar.items` | In order: `'periods'`, `'indicators'`, `'theme'`, `'screenshot'`, `'spacer'`, and buttons of your own `{ icon, title, onClick }` | `['periods', 'indicators', 'spacer', 'theme', 'screenshot']` |
+| `topBar.periods` | The periods offered, each `{ span, type, label? }` | 1m, 5m, 15m, 1h, 4h, 1D, 1W |
+| `indicatorMenu.include` / `exclude` | Which built-ins the menu lists | all |
+| `indicatorMenu.favorites` | Listed first, in this order | none |
+| `indicatorMenu.custom` | List the indicators made with `createCustomIndicator` | `true` |
+| `logo` | `true`, `false`, or `{ show, link }` | on |
+| `logo.link` | Where a click on it goes, in a new tab; `null` for none | `'https://candl.live'` |
+
+The top bar and the menu are fetched only when `topBar` is given or `openIndicatorMenu()` is called.
 
 ## Styles
 

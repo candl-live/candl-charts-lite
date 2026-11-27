@@ -32,7 +32,7 @@ export async function openHarness(page: Page, query = ''): Promise<Watch> {
     if (message.type() === 'error') watch.errors.push(message.text())
     if (message.type() === 'warning') watch.warnings.push(message.text())
   })
-  watch.chunks = () => watch.requests.map((url) => url.match(/\/chunks\/([a-z-]+)-[\w-]+\.js$/)?.[1]).filter((name): name is string => !!name)
+  watch.chunks = () => watch.requests.map((url) => url.match(/\/chunks\/([a-z-]+)-[\w-]{8}\.js$/)?.[1]).filter((name): name is string => !!name)
   await page.addInitScript({ content: INSTRUMENT })
   await page.goto(`/test/browser/pages/harness.html${query}`)
   await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready === true)

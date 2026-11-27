@@ -1,11 +1,13 @@
 import type { DrawingLayer } from '../drawings/drawing-layer'
+import { scopedStorageKey } from '../drawings/storage-key'
+import { workspaceStorage } from '../core/storage'
 import type { IndicatorLayer } from '../indicators/indicator-layer'
 import { PaneDividerLayer } from '../panes/pane-divider-layer'
 import type { ChartSurface } from '../surface/chart-surface'
 import type { CandleLayer } from '../surface/layers/candle-layer'
 import type { CrosshairLayer } from '../surface/layers/crosshair-layer'
 import type { LegendParts } from './options'
-import type { ChartStylesInput } from './styles'
+import type { ChartStyles, ChartStylesInput } from './styles'
 import type { Period, SymbolInfo } from './types'
 
 /** Saved drawings an exportDrawings() string or the store holds: anything else is left out of a count. */
@@ -71,4 +73,24 @@ export function legendPartsOf(tooltip: NonNullable<NonNullable<ChartStylesInput[
   if (typeof tooltip.change?.show === 'boolean') parts.change = tooltip.change.show
   if (typeof tooltip.volume?.show === 'boolean') parts.volume = tooltip.volume.show
   return parts
+}
+
+/** The legend's parts as getStyles writes them, under candle.tooltip. */
+export function tooltipOf(legend: LegendParts): ChartStyles['candle']['tooltip'] {
+  return {
+    showRule: legend.show ? 'always' : 'none',
+    title: { show: legend.symbol || legend.period || legend.exchange },
+    values: { show: legend.open || legend.high || legend.low || legend.close },
+    change: { show: legend.change },
+    volume: { show: legend.volume },
+  }
+}
+
+/** A symbol's saved drawings, as the store has them. */
+export function storedDrawingsOf(ticker: string): unknown {
+  try {
+    return JSON.parse(workspaceStorage.getItem(scopedStorageKey(ticker)) ?? '[]')
+  } catch {
+    return []
+  }
 }

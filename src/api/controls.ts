@@ -156,6 +156,18 @@ export function resolveGroup<Button extends string, Context>(
   return { show, buttons }
 }
 
+/** The price axis's buttons as given: which (unknown names left out, with a warning) and when they show. */
+export function priceAxisGroup(group: ControlsOptions['priceAxis']): { buttons: PriceAxisButton[]; show: ControlsShow } {
+  const known: readonly PriceAxisButton[] = ['auto', 'log', 'percent']
+  const buttons = group === false ? [] : (group?.buttons ?? ['auto', 'log']).filter((button) => {
+    if (known.includes(button)) return true
+    console.warn(`[candl-charts] no price axis button is called "${button}"; they are: ${known.join(', ')}`)
+    return false
+  })
+  const show = group === false ? 'never' : group?.show === 'always' || group?.show === 'never' ? group.show : 'hover'
+  return { buttons, show }
+}
+
 /** What the buttons act on. */
 export interface ControlsHost {
   chart: unknown
@@ -323,7 +335,7 @@ export class ChartControls {
     this.nav.innerHTML = buttons.map((button, index) => {
       if (typeof button === 'string') {
         const start = button === 'scrollLeft' || button === 'reset'
-        const title = escapeHtml(words()[MAIN_TITLES[button]])
+        const title = escapeHtml(words()[MAIN_TITLES[button]] as string)
         return `<button type="button" data-main="${button}" class="${start && index > 0 ? 'is-group-start' : ''}" aria-label="${title}" title="${title}">${ICONS[button]}</button>`
       }
       const start = index > 0 && typeof buttons[index - 1] === 'string'

@@ -9,12 +9,14 @@ The chart itself is one small file and the core chunk it imports: about 270 kB, 
 | Drawing tools and their sidebar | the chart is made with the `drawings` option, a drawing call is made (`setDrawingTool`, `importDrawings`…), or its symbol has saved drawings | about 86 kB |
 | Built-in indicators (their scripts and the engine that runs them in workers) | the first `createIndicator` of a built-in | about 101 kB |
 | The script parser | only to show where a script has a syntax error | about 34 kB |
+| The top bar and the indicator menu | the chart is made with the `topBar` option, `setTopBar` shows it, or `openIndicatorMenu()` is called | about 8 kB |
+| The logo | the logo shows (the default; `logo: false` turns it off) | about 2 kB |
 
 Indicators of your own (`createCustomIndicator`) need none of these.
 
 `dist/candl-charts.js` and `dist/chunks/` hold the same code left readable, for a bundler to minify; served as they are, they are about a quarter larger (the core is about 108 kB gzipped). The build fails when the core, a chunk or the UMD file grows past its budget (`scripts/check-entry.mjs`).
 
-Calls don't wait: `createIndicator` returns its id at once, and a tool armed or drawings imported before the drawing tools arrive are applied when they do. Until then `getDrawings()` lists nothing. `chart.ready()` resolves once everything the chart has asked for has loaded, with `true`, or with `false` when a part could not be fetched (the chart's `error` event says which, and the next call that needs that part tries again):
+Calls don't wait: `createIndicator` returns its id at once, and a tool armed or drawings imported before the drawing tools arrive are applied when they do. Until then `getDrawings()` lists nothing. `chart.ready()` resolves once everything the chart has asked for has loaded (the logo and the top bar among them), with `true`, or with `false` when a part could not be fetched (the chart's `error` event says which, and the next call that needs that part tries again):
 
 ```ts
 const chart = init('chart', { drawings: { toolbar: true } })!

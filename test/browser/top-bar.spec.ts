@@ -1,0 +1,188 @@
+import { expect, test } from '@playwright/test'
+import { openHarness } from './support'
+
+// The top bar, the indicator menu and the logo: their chunks come only when they
+// are asked for.
+
+const indicatorNames = (page: import('@playwright/test').Page): Promise<string[]> =>
+  page.evaluate(() => window.chart.getIndicators().map((indicator: { name: string }) => indicator.name))
+
+test.describe('the top bar and the indicator menu', () => {
+  test('the top bar sits along the top, the chart below it; its indicators button opens the menu with focus in the search', async ({ page }) => {
+    const watch = await openHarness(page)
+    await page.evaluate(async () => {
+      window.makeChart('chart', { options: { topBar: true } })
+      await window.chart.ready()
+      await window.settled()
+    })
+    expect(await page.evaluate(() => document.querySelector('#chart canvas')!.getBoundingClientRect().top)).toBe(38)
+    const bar = page.getByRole('toolbar', { name: 'Chart tools' })
+    await expect(bar).toBeVisible()
+    // The chart is on 1-minute bars: that button is lit.
+    await expect(bar.getByRole('button', { name: '1m', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await bar.getByRole('button', { name: 'Indicators' }).click()
+    const menu = page.getByRole('dialog', { name: 'Indicators' })
+    await expect(menu).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Search indicators' })).toBeFocused()
+    await expect(bar.getByRole('button', { name: 'Indicators' })).toHaveAttribute('aria-expanded', 'true')
+    expect(watch.chunks()).toContain('top-bar-feature')
+    expect(watch.errors).toEqual([])
+  })
+
+  test('adds an indicator by keyboard, edits its input, hides and removes it; Escape closes and gives focus back', async ({ page }) => {
+    await openHarness(page)
+    await page.evaluate(async () => {
+      window.makeChart('chart', { options: { topBar: true } })
+      ;(window as unknown as { changes: string[] }).changes = []
+      window.chart.on('indicatorChange', (event: { type: string; name: string }) => (window as unknown as { changes: string[] }).changes.push(`${event.type}:${event.name}`))
+      await window.chart.ready()
+    })
+    const indicators = page.getByRole('button', { name: 'Indicators' })
+    await indicators.focus()
+    await page.keyboard.press('Enter')
+    const search = page.getByRole('combobox', { name: 'Search indicators' })
+    await expect(search).toBeFocused()
+    await page.keyboard.type('rsi')
+    await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('option').first()).toContainText('RSI')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => indicatorNames(page)).toEqual(['RSI'])
+    const row = page.locator('.candl-imenu-on li', { hasText: 'RSI' })
+    await expect(row).toBeVisible()
+    // Its inputs: a number is taken, anything else is put back.
+    await row.getByRole('button', { name: 'Edit inputs RSI' }).click()
+    const period = row.getByLabel('period')
+    await period.fill('21')
+    await period.press('Tab')
+    expect(await page.evaluate(() => window.chart.getIndicators()[0].params.period)).toBe(21)
+    await period.fill('abc')
+    await period.press('Tab')
+    await expect(period).toHaveValue('21')
+    expect(await page.evaluate(() => window.chart.getIndicators()[0].params.period)).toBe(21)
+    await row.getByRole('button', { name: 'Hide indicator RSI' }).click()
+    expect(await page.evaluate(() => window.chart.getIndicators()[0].visible)).toBe(false)
+    await page.getByRole('button', { name: 'Remove indicator RSI' }).click()
+    await expect.poll(() => indicatorNames(page)).toEqual([])
+    await search.focus()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'Indicators' })).toBeHidden()
+    await expect(indicators).toBeFocused()
+    expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual(['add:RSI', 'update:RSI', 'visibility:RSI', 'remove:RSI'])
+  })
+
+  test('the menu without the top bar, from code: favourites first, only the built-ins asked for, custom ones listed', async ({ page }) => {
+    await openHarness(page)
+    await page.evaluate(async () => {
+      const chart = window.makeChart('chart', { options: { indicatorMenu: { include: ['MA', 'EMA', 'RSI', 'MACD'], favorites: ['RSI'] } } })
+      chart.createCustomIndicator('MID', (bars: Array<{ high: number; low: number }>) => bars.map((bar) => (bar.high + bar.low) / 2))
+      chart.openIndicatorMenu()
+      await chart.ready()
+    })
+    await expect(page.getByRole('dialog', { name: 'Indicators' })).toBeVisible()
+    expect(await page.locator('[role="option"] b').allTextContents()).toEqual(['RSI', 'SMA', 'EMA', 'MACD', 'MID'])
+    await page.keyboard.type('sma')
+    expect(await page.locator('[role="option"] b').allTextContents()).toEqual(['SMA'])
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'Indicators' })).toBeHidden()
+  })
+
+  test('period buttons set the period; the theme switch and your own buttons work', async ({ page }) => {
+    await openHarness(page)
+    await page.evaluate(async () => {
+      ;(window as unknown as { pressed: number }).pressed = 0
+      window.makeChart('chart', { options: { topBar: { items: ['periods', 'theme', 'screenshot', { icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></svg>', title: 'Mine', onClick: () => { (window as unknown as { pressed: number }).pressed++ } }], periods: [{ span: 1, type: 'minute' }, { span: 5, type: 'minute', label: 'Five' }] } } })
+      await window.chart.ready()
+    })
+    await page.getByRole('button', { name: 'Five' }).click()
+    expect(await page.evaluate(() => window.chart.getPeriod())).toEqual({ span: 5, type: 'minute' })
+    await expect(page.getByRole('button', { name: 'Five' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('switch', { name: 'Dark theme' }).click()
+    expect(await page.evaluate(() => window.chart.getTheme())).toBe('dark')
+    await expect(page.getByRole('switch', { name: 'Dark theme' })).toHaveAttribute('aria-checked', 'true')
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Save a picture' }).click()
+    expect((await download).suggestedFilename()).toBe('TEST-5m.png')
+    await page.getByRole('button', { name: 'Mine' }).click()
+    expect(await page.evaluate(() => (window as unknown as { pressed: number }).pressed)).toBe(1)
+    // Hidden again: the chart takes the room back.
+    await page.evaluate(() => window.chart.setTopBar(false))
+    expect(await page.evaluate(() => document.querySelector('.candl-topbar'))).toBeNull()
+    expect(await page.evaluate(() => document.querySelector('#chart canvas')!.getBoundingClientRect().top)).toBe(0)
+  })
+
+  test('at phone width the menu is a sheet across the bottom', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 })
+    await openHarness(page)
+    await page.evaluate(async () => {
+      window.makeChart('chart', { options: { topBar: true } })
+      window.chart.openIndicatorMenu()
+      await window.chart.ready()
+    })
+    const box = await page.getByRole('dialog', { name: 'Indicators' }).boundingBox()
+    expect(box).toMatchObject({ x: 0, width: 390 })
+    expect(Math.round(box!.y + box!.height)).toBe(700)
+  })
+
+  test('the top bar chunk is not fetched when neither the top bar nor the menu is asked for', async ({ page }) => {
+    const watch = await openHarness(page)
+    await page.evaluate(async () => {
+      window.makeChart('chart', { options: { indicatorMenu: { favorites: ['RSI'] } } })
+      await window.chart.ready()
+      await window.settled()
+    })
+    await page.waitForTimeout(500)
+    expect(watch.chunks()).not.toContain('top-bar-feature')
+    expect(await page.evaluate(() => document.querySelector('.candl-topbar, .candl-imenu'))).toBeNull()
+  })
+})
+
+test.describe('the logo', () => {
+  test('at the bottom left of the price chart, above the time axis, a labelled link to candl.live in a new tab', async ({ page }) => {
+    await openHarness(page)
+    await page.evaluate(async () => {
+      window.makeChart('chart', { options: { drawings: { toolbar: true } } })
+      await window.chart.ready()
+      await window.settled()
+    })
+    const logo = page.getByRole('link', { name: 'CandL' })
+    await expect(logo).toHaveAttribute('href', 'https://candl.live')
+    await expect(logo).toHaveAttribute('target', '_blank')
+    await expect(logo).toHaveAttribute('rel', 'noopener')
+    const box = (await logo.boundingBox())!
+    // Right of the drawing sidebar, clear of the time axis at the foot.
+    expect(box.x).toBeGreaterThanOrEqual(46)
+    expect(box.height).toBeLessThanOrEqual(20)
+    const axis = await page.evaluate(() => (window.chart as unknown as { surface: { timeAxisHeight(): number } }).surface.timeAxisHeight())
+    expect(box.y + box.height).toBeLessThanOrEqual(700 - axis)
+    expect(await logo.evaluate((element) => getComputedStyle(element).opacity)).toBe('0.6')
+    // On the picture too: without it the picture differs.
+    const withLogo = await page.evaluate(() => window.chart.toImage())
+    await page.evaluate(() => window.chart.setLogo(false))
+    await expect(logo).toHaveCount(0)
+    expect(await page.evaluate(() => window.chart.toImage())).not.toBe(withLogo)
+    expect(await page.evaluate(() => window.chart.getLogo())).toEqual({ show: false, link: 'https://candl.live' })
+    // No link: a labelled picture.
+    await page.evaluate(() => window.chart.setLogo({ link: null }))
+    await expect(page.getByRole('img', { name: 'CandL' })).toBeVisible()
+  })
+
+  test('sits above indicator panes, on the price chart, and follows the theme', async ({ page }) => {
+    await openHarness(page)
+    await page.evaluate(async () => {
+      window.makeChart('chart')
+      window.chart.createIndicator('RSI')
+      await window.chart.ready()
+      await window.settled()
+    })
+    const logo = page.getByRole('link', { name: 'CandL' })
+    const paneTop = (): Promise<number | null> => page.evaluate(() => (window.chart as unknown as { indicators: { paneRegions(): Array<{ top: number }> } }).indicators.paneRegions()[0]?.top ?? null)
+    await expect.poll(paneTop).not.toBeNull()
+    const pane = (await paneTop()) as number
+    const box = (await logo.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(pane)
+    const stop = (): Promise<string | null> => logo.locator('stop').first().getAttribute('stop-color')
+    expect(await stop()).toBe('#7c3aed')
+    await page.evaluate(() => window.chart.setTheme('dark'))
+    expect(await stop()).toBe('#a78bfa')
+  })
+})

@@ -1,0 +1,40 @@
+import type { CustomButton, MainButtonContext } from '../controls'
+import { isIcon } from '../html'
+import { isPeriod } from '../period'
+import type { TopBarItem, TopBarPeriod } from '../top-bar-options'
+
+export const TOP_BAR_ITEMS: readonly TopBarItem[] = ['periods', 'indicators', 'theme', 'screenshot', 'spacer']
+
+type Item = TopBarItem | CustomButton<MainButtonContext>
+
+const warn = (message: string): void => console.warn(`[candl-charts] topBar: ${message}`)
+
+/** The items the bar can show, in order: a name it doesn't know, or a button of your own without an icon, title and onClick, is left out with a warning. */
+export function usableItems(items: readonly unknown[]): Item[] {
+  const out: Item[] = []
+  for (const item of items) {
+    if (typeof item === 'string') {
+      if (TOP_BAR_ITEMS.includes(item as TopBarItem)) out.push(item as TopBarItem)
+      else warn(`no item is called "${item}"; they are: ${TOP_BAR_ITEMS.join(', ')}`)
+    } else if (item && typeof item === 'object' && typeof (item as Item & object).onClick === 'function'
+      && typeof (item as CustomButton<MainButtonContext>).title === 'string' && isIcon((item as CustomButton<MainButtonContext>).icon)) {
+      out.push(item as CustomButton<MainButtonContext>)
+    } else {
+      warn('a button of your own needs an icon (SVG markup or an element), a title and an onClick function')
+    }
+  }
+  return out
+}
+
+/** The periods the bar can offer: anything that isn't a period is left out, with a warning. */
+export function usablePeriods(periods: readonly unknown[]): TopBarPeriod[] {
+  const out: TopBarPeriod[] = []
+  for (const period of periods) {
+    if (!isPeriod(period)) warn(`${JSON.stringify(period)} is not a period, e.g. { span: 1, type: 'day' }`)
+    else {
+      const label = (period as TopBarPeriod).label
+      out.push({ span: period.span, type: period.type, ...(typeof label === 'string' ? { label } : {}) })
+    }
+  }
+  return out
+}

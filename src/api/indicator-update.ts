@@ -1,7 +1,7 @@
 import { isColor } from '../core/color'
 import type { IndicatorInstance } from '../indicators/runtime'
 import { plotKeys, type StyledParts } from '../indicators/style'
-import type { IndicatorPane, ResolvedIndicator } from './indicators'
+import { resolveIndicator, type IndicatorPane, type ResolvedIndicator } from './indicators'
 
 /** An indicator's inputs as given: numbers, or true/false for an on/off input. */
 export type IndicatorParams = Record<string, number | boolean>
@@ -60,4 +60,17 @@ export function lineColors(styles: Readonly<Record<string, { color?: unknown }>>
     if (key.startsWith('plot:') && !key.includes('#') && typeof style?.color === 'string') colors[key.slice(5)] = style.color
   }
   return Object.keys(colors).length > 0 ? colors : undefined
+}
+
+/** The indicators on a chart, as getIndicators lists them: `names` holds the name each was added by. */
+export function listedIndicators(instances: readonly IndicatorInstance[], names: ReadonlyMap<string, string>): import('./chart').ChartIndicator[] {
+  return instances.map((instance) => {
+    const definition = resolveIndicator(names.get(instance.uid) ?? '')
+    const placement = instance.placement ?? definition?.placement ?? 'overlay'
+    const colors = lineColors(instance.styles as Record<string, { color?: unknown }> | undefined)
+    return {
+      id: instance.uid, name: names.get(instance.uid) ?? instance.id, params: { ...instance.params },
+      pane: placement === 'overlay' ? 'main' : 'separate', visible: instance.hidden !== true, ...(colors ? { colors } : {}),
+    }
+  })
 }

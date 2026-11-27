@@ -9,21 +9,23 @@ import { applySequence, stepInSequence } from '../panes/pane-layout'
 import { ChartSurface } from '../surface/chart-surface'
 import { CandleLayer } from '../surface/layers/candle-layer'
 import { CrosshairLayer } from '../surface/layers/crosshair-layer'
-import { ChartControls, type ControlsOptions } from './controls'
+import { ChartControls, priceAxisGroup, type ControlsOptions } from './controls'
 import { Feed } from './feed'
 import { toBarData } from './bars'
-import { listenForKeys } from './chart-keys'
-import { drawingsIn, legendPartsOf, titlesOf, wireLayers } from './chart-wiring'
+import { listenForKeys, type DrawingKeys } from './chart-keys'
+import { drawingsIn, legendPartsOf, storedDrawingsOf, titlesOf, tooltipOf, wireLayers } from './chart-wiring'
 import { ChartEvents, type ChartEventHandler, type ChartEventName, type VisibleRange } from './events'
 import { LoadingIndicator, loadingSettings, type LoadingSettings } from './loading'
 import { onLocaleChange } from '../core/locale'
 import { applyState, stateOf, type ChartState, type SetStateOptions } from './state'
-import { lineColors, mergedParams, recoloured, type IndicatorColors, type IndicatorParams, type UpdateIndicatorOptions } from './indicator-update'
+import { listedIndicators, mergedParams, recoloured, type IndicatorColors, type IndicatorParams, type UpdateIndicatorOptions } from './indicator-update'
 import { LoadWatch } from './load-watch'
 import { PointerEvents } from './pointer-events'
 import type { DrawingToolbar } from './drawing-toolbar'
-import { TOOLBAR_WIDTH } from './toolbar-width'
-import { resolveDrawingTool, supportedDrawingTools, type ChartDrawing, type DrawingOptions } from './drawings'
+import { ChartChrome } from './chrome'
+import type { LogoOptions, LogoSettings } from './logo'
+import type { TopBarOptions, TopBarSettings } from './top-bar-options'
+import { parseDrawingsJson, resolveDrawingTool, supportedDrawingTools, type ChartDrawing, type DrawingOptions } from './drawings'
 import { DEFAULT_CROSSHAIR, DEFAULT_LEGEND, mergeParts, type CrosshairOptions, type CrosshairParts, type LegendOptions, type LegendParts } from './options'
 import { defineCustomIndicator, isBuiltinIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
 import { periodMs } from './period'
@@ -31,9 +33,6 @@ import { applyStyles, initialSettings, REBINNED_TYPES, stylesOf, type ChartStyle
 import { resolvedColors, type ChartSettings } from '../chart/themes'
 import type { ChartType as EngineChartType } from '../chart/chart-types'
 import type { ChartOptions, ChartTheme, DataLoader, BarData, Period, SymbolInfo } from './types'
-
-/** The longest JSON importDrawings reads; the drawing tools hold the same limit when they load a saved set. */
-const MAX_IMPORT_LENGTH = 16_000_000
 
 /** Older bars are asked for once the view comes this close (in bars) to the oldest one. */
 const LOAD_OLDER_WITHIN = 50
@@ -74,6 +73,9 @@ export class Chart {
   private readonly drawingQueue: Array<(layer: DrawingLayer) => void> = []
   /** A tool armed before the tools loaded. */
   private pendingTool: DrawingKind | null = null
+  /** The keys' work on the drawings, from their chunk. */
+  private keys: DrawingKeys | null = null
+  private listDrawings: DrawingFeature['listedDrawings'] | null = null
   private indicatorsLoad: Promise<boolean> | null = null
   private precision = DEFAULT_PRICE_PRECISION
   private readonly drawingOptions: DrawingOptions
@@ -84,6 +86,8 @@ export class Chart {
   private toolbar: DrawingToolbar | null = null
   private readonly feed: Feed
   private readonly controls: ChartControls
+  /** The room round the chart, the top bar and the indicator menu. */
+  private readonly chrome: ChartChrome
   private instances: IndicatorInstance[] = []
   private readonly names = new Map<string, string>()
   private theme: ChartTheme
@@ -148,7 +152,7 @@ export class Chart {
     }
     this.host = document.createElement('div')
     this.host.className = 'candl-chart'
-    this.host.style.cssText = `position:absolute;top:0;right:0;bottom:0;left:${this.drawingOptions.toolbar ? TOOLBAR_WIDTH : 0}px`
+    this.host.style.cssText = 'position:absolute;top:0;right:0;bottom:0;left:0'
     container.appendChild(this.host)
     surface.mount(this.host)
     surface.setChartSettings(this.settings)
@@ -160,7 +164,7 @@ export class Chart {
         redo: () => this.redoDrawing(),
         tool: () => this.getDrawingTool(),
         clearTool: () => void this.setDrawingTool(null),
-      }))
+      }, () => this.keys))
     }
     this.pointer = new PointerEvents(this.host, surface, () => candles.data, this.events)
     this.events.onWatched = (name, watched) => this.pointer.watch(name, watched)
@@ -185,7 +189,10 @@ export class Chart {
         return { up: colors.up, down: colors.down }
       },
     }, { ...options.controls, ...(options.barDetails !== undefined ? { barDetails: options.barDetails } : {}) }, this.theme)
-    const placeControls = (): void => this.controls.layout()
+    const placeControls = (): void => {
+      this.controls.layout()
+      this.chrome?.placeLogo()
+    }
     indicators.onLegendLayoutChange(placeControls)
     indicators.onPaneCountChange(() => {
       surface.invalidateLayout()
@@ -249,6 +256,11 @@ export class Chart {
         if (!this.feed.retry()) this.page()
       },
     })
+    this.chrome = new ChartChrome({
+      chart: this, container, host: this.host, cleared: Promise.resolve(true), events: this.events, disposed: () => this.disposed,
+      theme: () => this.theme, colors: () => resolvedColors(this.theme, this.settings), sidebar: () => this.toolbar?.element ?? null,
+      relayout: () => this.setSize(), surface,
+    }, options.topBar, options.indicatorMenu, this.drawingOptions.toolbar === true, options.logo)
     this.applyPriceAxisButtons(options.controls?.priceAxis)
     // The drawing tools are their own download: fetched now when the chart is given them, else when first used.
     if (options.drawings) void this.loadDrawings()
@@ -312,6 +324,7 @@ export class Chart {
     this.indicators.setCurrentIntervalMs(ms)
     this.drawings?.setCurrentIntervalMs(ms)
     this.updateWatermark()
+    this.chrome.sync()
   }
 
   getPeriod(): Period | null {
@@ -380,6 +393,7 @@ export class Chart {
     this.indicators.setInstances(this.instances)
     // A built-in's script runs in the script engine, its own download: fetched the first time one is added.
     if (isBuiltinIndicator(definition.id)) void this.loadIndicatorRuntime()
+    this.changed('add', instance.uid)
     return instance.uid
   }
 
@@ -422,6 +436,7 @@ export class Chart {
       else this.pendingColors.set(id, changes.colors as readonly string[])
     }
     this.replaceInstance(next)
+    this.changed('update', id)
     return true
   }
 
@@ -437,6 +452,7 @@ export class Chart {
       return next
     })
     this.indicators.setInstances(this.instances)
+    this.changed('visibility', id)
     return true
   }
 
@@ -476,14 +492,7 @@ export class Chart {
 
   /** The drawings on this symbol, back to front (none listed until the drawing tools have loaded: see ready()). */
   getDrawings(): ChartDrawing[] {
-    if (!this.drawings) return []
-    return this.drawings.listDrawings().map((drawing) => ({
-      id: drawing.id,
-      type: drawing.kind,
-      name: drawing.name ?? '',
-      visible: drawing.hidden !== true,
-      locked: drawing.locked === true,
-    }))
+    return this.drawings && this.listDrawings ? this.listDrawings(this.drawings) : []
   }
 
   /** Before the drawing tools have loaded, the removal waits for them and this says true. */
@@ -539,14 +548,7 @@ export class Chart {
   /** Replace this symbol's drawings with ones exportDrawings gave (anything that isn't a drawing is left out). */
   importDrawings(json: string): number {
     this.assertAlive()
-    if (typeof json !== 'string' || json.length > MAX_IMPORT_LENGTH) throw new TypeError('importDrawings needs the JSON exportDrawings gave')
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(json)
-    } catch {
-      throw new TypeError('importDrawings needs the JSON exportDrawings gave')
-    }
-    if (!Array.isArray(parsed)) throw new TypeError('importDrawings needs the JSON exportDrawings gave')
+    const parsed = parseDrawingsJson(json)
     const symbol = this.feed.getSymbol()
     workspaceStorage.setItem(scopedStorageKey(symbol?.ticker ?? ''), JSON.stringify(parsed))
     if (!this.drawings) {
@@ -565,7 +567,7 @@ export class Chart {
    * (once one was added). Calls made before then are kept and applied in order.
    */
   ready(): Promise<boolean> {
-    return Promise.all([this.drawingsLoad, this.indicatorsLoad]).then((loaded) => loaded.every((part) => part !== false))
+    return Promise.all([this.drawingsLoad, this.indicatorsLoad, this.chrome.ready()]).then((loaded) => loaded.every((part) => part !== false))
   }
 
   /** The time window the chart shows, in epoch milliseconds (it can reach past the loaded bars); null before any bars loaded. */
@@ -593,14 +595,14 @@ export class Chart {
 
   /**
    * The chart as a picture: a data URL of the chart as it is now (bars, indicators,
-   * drawings, legend and axes; not the buttons or the drawing sidebar).
+   * drawings, legend, axes and the logo; not the buttons, the top bar or the drawing sidebar).
    * `type` is 'image/png' (default), 'image/jpeg' or 'image/webp'.
    */
   toImage(options: { type?: 'image/png' | 'image/jpeg' | 'image/webp'; quality?: number } = {}): string {
     if (this.disposed) return ''
     // Drawn now: a chart off screen isn't painted, and a change made a moment ago waits for the next frame.
     this.surface.paintForPicture()
-    return this.surface.pictureCanvas().toDataURL(options.type ?? 'image/png', options.quality)
+    return this.chrome.picture(this.surface.pictureCanvas()).toDataURL(options.type ?? 'image/png', options.quality)
   }
 
   /** Take an indicator off the chart, by the id createIndicator returned. */
@@ -608,24 +610,18 @@ export class Chart {
     this.assertAlive()
     const next = this.instances.filter((instance) => instance.uid !== id)
     if (next.length === this.instances.length) return false
+    const name = this.names.get(id) ?? ''
     this.instances = next
     this.names.delete(id)
     this.pendingColors.delete(id)
     this.indicators.setInstances(this.instances)
+    this.changed('remove', id, name)
     return true
   }
 
   /** The indicators on the chart, in the order they were added. */
   getIndicators(): ChartIndicator[] {
-    return this.instances.map((instance) => {
-      const definition = resolveIndicator(this.names.get(instance.uid) ?? '')
-      const placement = instance.placement ?? definition?.placement ?? 'overlay'
-      const colors = lineColors(instance.styles as Record<string, { color?: unknown }> | undefined)
-      return {
-        id: instance.uid, name: this.names.get(instance.uid) ?? instance.id, params: { ...instance.params },
-        pane: placement === 'overlay' ? 'main' : 'separate', visible: instance.hidden !== true, ...(colors ? { colors } : {}),
-      }
-    })
+    return listedIndicators(this.instances, this.names)
   }
 
   setTheme(theme: ChartTheme): void {
@@ -635,6 +631,7 @@ export class Chart {
     this.controls.setTheme(this.theme)
     this.toolbar?.setTheme(this.theme)
     this.spinner?.setTheme(this.theme)
+    this.chrome.sync()
   }
 
   /**
@@ -667,19 +664,13 @@ export class Chart {
       if (ms) this.surface.setIntervalHint(ms)
     }
     this.controls.layout()
+    this.chrome.sync()
   }
 
   /** Every style the chart has, as it is now. */
   getStyles(): ChartStyles {
     const styles = stylesOf(this.settings, this.chartType)
-    const legend = this.legend
-    styles.candle.tooltip = {
-      showRule: legend.show ? 'always' : 'none',
-      title: { show: legend.symbol || legend.period || legend.exchange },
-      values: { show: legend.open || legend.high || legend.low || legend.close },
-      change: { show: legend.change },
-      volume: { show: legend.volume },
-    }
+    styles.candle.tooltip = tooltipOf(this.legend)
     styles.crosshair.show = this.cross.show
     return styles
   }
@@ -740,9 +731,49 @@ export class Chart {
     return this.theme
   }
 
+  /**
+   * The bar along the top: true/false, or { items, periods } (an object shows it
+   * unless it says show: false). What you leave out stays as it is.
+   */
+  setTopBar(options: boolean | TopBarOptions): void {
+    this.assertAlive()
+    this.chrome.setTopBar(options)
+  }
+
+  getTopBar(): TopBarSettings {
+    return this.chrome.getTopBar()
+  }
+
+  /** The CandL logo at the bottom left: true/false, or { show, link } (link: null for none; default https://candl.live). */
+  setLogo(options: LogoOptions): void {
+    this.assertAlive()
+    this.chrome.setLogo(options)
+  }
+
+  getLogo(): LogoSettings {
+    return this.chrome.getLogo()
+  }
+
+  /** Open the indicator menu (with or without the top bar): search, add, and change what is on the chart. */
+  openIndicatorMenu(): void {
+    this.assertAlive()
+    this.chrome.openMenu()
+  }
+
+  closeIndicatorMenu(): void {
+    if (!this.disposed) this.chrome.closeMenu()
+  }
+
   /** Redraw at the container's size (the chart already follows the container on its own). */
   resize(): void {
     if (!this.disposed) this.surface.resize()
+  }
+
+  /** The chart's box moved: redraw at its size and place the buttons again. */
+  private setSize(): void {
+    this.surface.resize()
+    this.controls.layout()
+    this.chrome?.placeLogo()
   }
 
   /** @internal Use dispose(). */
@@ -759,6 +790,7 @@ export class Chart {
     this.drawingQueue.length = 0
     this.drawings?.destroy()
     this.toolbar?.destroy()
+    this.chrome.destroy()
     this.controls.destroy()
     this.host.remove()
     this.indicators.destroy()
@@ -786,13 +818,7 @@ export class Chart {
 
   /** The price axis's buttons: which, and when they show. */
   private applyPriceAxisButtons(group: ControlsOptions['priceAxis']): void {
-    const known = ['auto', 'log', 'percent']
-    const buttons = group === false ? [] : (group?.buttons ?? ['auto', 'log']).filter((button) => {
-      if (known.includes(button)) return true
-      console.warn(`[candl-charts] no price axis button is called "${button}"; they are: ${known.join(', ')}`)
-      return false
-    })
-    const show = group === false ? 'never' : group?.show === 'always' || group?.show === 'never' ? group.show : 'hover'
+    const { buttons, show } = priceAxisGroup(group)
     this.surface.setScaleButtons(buttons)
     this.settings = { ...this.settings, scaleModesButtons: show }
     this.surface.setChartSettings(this.settings)
@@ -818,6 +844,11 @@ export class Chart {
     if (range.end >= this.candles.data.length - 1) this.feed.loadNewer()
   }
 
+  /** An indicator changed: the host hears of it (the indicator menu among them). */
+  private changed(type: 'add' | 'remove' | 'update' | 'visibility', id: string, name = this.names.get(id) ?? ''): void {
+    this.events.emit('indicatorChange', { type, id, name })
+  }
+
   private replaceInstance(next: IndicatorInstance): void {
     this.instances = this.instances.map((instance) => (instance.uid === next.uid ? next : instance))
     this.indicators.setInstances(this.instances)
@@ -836,11 +867,7 @@ export class Chart {
 
   /** This symbol's saved drawings, as the store has them. */
   private storedDrawings(): unknown {
-    try {
-      return JSON.parse(workspaceStorage.getItem(scopedStorageKey(this.feed.getSymbol()?.ticker ?? '')) ?? '[]')
-    } catch {
-      return []
-    }
+    return storedDrawingsOf(this.feed.getSymbol()?.ticker ?? '')
   }
 
   /** Run `change` on the drawing tools: now, or once they have loaded (which this starts). */
@@ -864,7 +891,7 @@ export class Chart {
         console.warn('[candl-charts] the drawing tools failed to load', error)
         if (this.disposed) return false
         // No sidebar came: the chart takes back the room it kept for it.
-        this.setSidebarRoom(false)
+        this.chrome.setSidebarRoom(false)
         // A later drawing call tries again.
         this.drawingsLoad = null
         this.events.emit('error', { phase: 'chunk', chunk: 'drawings', error })
@@ -875,54 +902,27 @@ export class Chart {
   }
 
   /** The drawing tools have loaded: put them on the chart as it is now, then apply what was asked meanwhile. */
-  private attachDrawings({ DrawingLayer, DrawingToolbar }: DrawingFeature): void {
+  private attachDrawings({ makeDrawingLayer, DrawingToolbar, sidebarHost, drawingKeys, listedDrawings }: DrawingFeature): void {
     if (this.disposed || this.drawings) return
-    const { surface, candles, indicators } = this
-    const drawings = new DrawingLayer({
-      getCandles: () => candles.data,
-      intervalMs: 60_000,
-      onToolAutoReset: () => this.toolChanged(),
-      paneAt: (y) => indicators.paneAt(y),
-      // Drawings go on the indicator panes too, against each pane's own scale.
-      paneRegions: () => indicators.paneRegions(),
-      // Over an indicator's plot, the pointer says it can be picked.
-      hoverTarget: (x, y) => indicators.hover(x, y),
-    })
-    this.drawings = drawings
-    // The chart's own crosshair and legend draw at rest; the drawing layer's crosshair shows where a point lands while a tool is armed.
-    drawings.setCrosshairSuppressed(true)
-    drawings.setMagnet(this.drawingOptions.magnet === 'weak' || this.drawingOptions.magnet === 'strong', this.drawingOptions.magnet === 'strong' ? 3 : 1)
-    drawings.onNeedsPaint(() => surface.invalidate())
-    this.cleanups.push(drawings.onChange(() => {
-      this.toolbar?.sync()
-      this.drawingOptions.onChange?.()
-    }))
-    surface.registerLayer(drawings, { z: 30 })
-    drawings.setChartSettings(this.settings)
-    drawings.setTimeClock(surface.timeStyle().clock)
-    drawings.setPrecision(this.precision)
+    this.keys = drawingKeys
+    this.listDrawings = listedDrawings
     const period = this.feed.getPeriod()
-    const ms = period ? periodMs(period) : null
-    if (ms) drawings.setCurrentIntervalMs(ms)
-    const symbol = this.feed.getSymbol()
-    if (symbol) drawings.setStorageScope(symbol.ticker)
+    const drawings = this.drawings = makeDrawingLayer({
+      surface: this.surface, candles: this.candles, indicators: this.indicators, settings: this.settings, precision: this.precision,
+      intervalMs: period ? periodMs(period) : null, ticker: this.feed.getSymbol()?.ticker, magnet: this.drawingOptions.magnet,
+      toolChanged: () => this.toolChanged(), cleanups: this.cleanups,
+      changed: () => {
+        this.toolbar?.sync()
+        this.drawingOptions.onChange?.()
+      },
+    })
     if (this.drawingOptions.toolbar) {
-      this.setSidebarRoom(true)
-      this.toolbar = new DrawingToolbar(this.container, {
-        tool: () => drawings.getTool(),
-        setTool: (tool) => {
-          drawings.setTool(tool)
-          this.toolChanged()
-          this.host.parentElement?.focus({ preventScroll: true })
-        },
-        allowed: (kind) => this.allowedTools.has(kind),
-        magnet: () => drawings.getMagnet().on,
-        setMagnet: (on) => drawings.setMagnet(on, drawings.getMagnet().strength),
-        stats: () => drawings.drawingStats(),
-        lockAll: (locked) => drawings.setDrawingsLocked(drawings.drawingIds(), locked),
-        hideAll: (hidden) => drawings.setDrawingsHidden(drawings.drawingIds(), hidden),
-        removeAll: () => drawings.clearAll(),
-      }, this.theme)
+      this.chrome.setSidebarRoom(true)
+      this.toolbar = new DrawingToolbar(this.container, sidebarHost(drawings, (kind) => this.allowedTools.has(kind), () => {
+        this.toolChanged()
+        this.host.parentElement?.focus({ preventScroll: true })
+      }), this.theme)
+      this.chrome.place()
     }
     const tool = this.pendingTool
     this.pendingTool = null
@@ -930,16 +930,7 @@ export class Chart {
     drawings.setCrosshairSuppressed(this.getDrawingTool() === null)
     for (const change of this.drawingQueue.splice(0)) change(drawings)
     this.toolbar?.sync()
-    surface.invalidate()
-  }
-
-  /** Room for the drawing sidebar down the chart's left edge: kept while it loads and shows, given back when there is none. */
-  private setSidebarRoom(on: boolean): void {
-    const left = `${on ? TOOLBAR_WIDTH : 0}px`
-    if (this.host.style.left === left) return
-    this.host.style.left = left
-    this.surface.resize()
-    this.controls.layout()
+    this.surface.invalidate()
   }
 
   private loadIndicatorRuntime(): Promise<boolean> {

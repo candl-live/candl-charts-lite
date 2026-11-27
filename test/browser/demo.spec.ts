@@ -45,4 +45,36 @@ test.describe('the demo', () => {
     await page.mouse.move(600, 300)
     await expect.poll(async () => (await page.screenshot({ clip: box })).equals(away)).toBe(true)
   })
+
+  test('its top bar offers 1D, 1W and 1M, each answered by the loader; the indicator menu opens from it', async ({ page }) => {
+    const bar = page.getByRole('toolbar', { name: 'Chart tools' })
+    expect(await bar.getByRole('group', { name: 'Bar length' }).getByRole('button').allTextContents()).toEqual(['1D', '1W', '1M'])
+    const daily = await page.evaluate(() => window.chart.getDataList().length)
+    for (const [label, type] of [['1W', 'week'], ['1M', 'month']] as const) {
+      await bar.getByRole('button', { name: label, exact: true }).click()
+      await expect.poll(() => page.evaluate(() => window.chart.getPeriod()?.type)).toBe(type)
+      await expect.poll(() => page.evaluate(() => window.chart.getDataList().length)).toBeGreaterThan(0)
+      expect(await page.evaluate(() => window.chart.getDataList().length)).toBeLessThan(daily)
+    }
+    await bar.getByRole('button', { name: 'Indicators' }).click()
+    await expect(page.getByRole('dialog', { name: 'Indicators' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'CandL' })).toBeVisible()
+  })
+})
+
+test.describe('the demo with ?live', () => {
+  test('offers 1m, 5m, 15m and 1h, each made from its minute bars', async ({ page }) => {
+    await page.goto('/demo/index.html?live')
+    await page.waitForFunction(() => (window as unknown as { demoReady?: boolean }).demoReady === true)
+    await page.waitForFunction(() => window.chart.getDataList().length > 0)
+    const bar = page.getByRole('toolbar', { name: 'Chart tools' })
+    expect(await bar.getByRole('group', { name: 'Bar length' }).getByRole('button').allTextContents()).toEqual(['1m', '5m', '15m', '1h'])
+    for (const [label, ms] of [['5m', 300_000], ['15m', 900_000], ['1h', 3_600_000]] as const) {
+      await bar.getByRole('button', { name: label, exact: true }).click()
+      await expect.poll(() => page.evaluate((ms) => {
+        const bars = window.chart.getDataList()
+        return bars.length > 100 && bars.every((entry: { timestamp: number }) => entry.timestamp % ms === 0)
+      }, ms)).toBe(true)
+    }
+  })
 })

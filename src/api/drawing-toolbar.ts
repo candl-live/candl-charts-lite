@@ -1,6 +1,7 @@
 import { icon } from '../drawings/drawing-icons'
 import { TOOLBAR_GROUPS } from '../drawings/toolbar-groups'
 import { DRAWING_TOOLS } from '../drawings/tools'
+import type { DrawingLayer } from '../drawings/drawing-layer'
 import type { DrawingKind, DrawingTool } from '../drawings/types'
 
 /** The sidebar's width (px): the chart draws to its right. */
@@ -21,6 +22,24 @@ export interface ToolbarHost {
   lockAll(locked: boolean): void
   hideAll(hidden: boolean): void
   removeAll(): void
+}
+
+/** The sidebar's host for a drawing layer: `allowed` says which tools the chart may use, `toolSet` hears of each tool picked. */
+export function sidebarHost(drawings: DrawingLayer, allowed: (kind: DrawingKind) => boolean, toolSet: () => void): ToolbarHost {
+  return {
+    tool: () => drawings.getTool(),
+    setTool: (tool) => {
+      drawings.setTool(tool)
+      toolSet()
+    },
+    allowed,
+    magnet: () => drawings.getMagnet().on,
+    setMagnet: (on) => drawings.setMagnet(on, drawings.getMagnet().strength),
+    stats: () => drawings.drawingStats(),
+    lockAll: (locked) => drawings.setDrawingsLocked(drawings.drawingIds(), locked),
+    hideAll: (hidden) => drawings.setDrawingsHidden(drawings.drawingIds(), hidden),
+    removeAll: () => drawings.clearAll(),
+  }
 }
 
 const STYLE_ID = 'candl-charts-toolbar'

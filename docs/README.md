@@ -10,6 +10,7 @@
 | [Buttons on the chart](controls.md) | The zoom and scroll buttons, pane buttons, indicator row buttons, price axis buttons, and buttons of your own |
 | [Indicators](indicators.md) | Adding, hiding and removing indicators; indicators from your own function |
 | [Built-in indicators](built-in-indicators.md) | All 112, by category, with their names and inputs |
+| [Top bar, indicator menu and logo](top-bar.md) | The bar along the top, the menu that adds and edits indicators, the CandL logo |
 | [Drawing tools](drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
 | [Saving a chart, and its language](saving-and-language.md) | `getState` and `setState`; `setLocale` for numbers, dates and the chart's words |
 | [What a page downloads](loading.md) | The core, what is fetched on first use, and `chart.ready()` |

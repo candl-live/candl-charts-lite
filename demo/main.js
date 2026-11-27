@@ -7,8 +7,30 @@ const asked = new URLSearchParams(location.search).get('theme')
 const theme = asked === 'dark' || asked === 'light' ? asked : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 document.documentElement.dataset.theme = theme
 
+const params = new URLSearchParams(location.search)
+const live = params.has('live')
+
 const chart = init('chart', {
   theme,
+
+  // The bar along the top: the periods the data loader below can answer, the indicator menu, the theme switch and a picture.
+  topBar: {
+    items: ['periods', 'indicators', 'spacer', 'theme', 'screenshot'],
+    periods: live
+      ? [{ span: 1, type: 'minute' }, { span: 5, type: 'minute' }, { span: 15, type: 'minute' }, { span: 1, type: 'hour' }]
+      : [{ span: 1, type: 'day' }, { span: 1, type: 'week' }, { span: 1, type: 'month' }],
+  },
+
+  // The indicator menu (the top bar's Indicators button, or chart.openIndicatorMenu()): favourites first.
+  indicatorMenu: {
+    favorites: ['VOL', 'MA', 'EMA', 'RSI', 'MACD', 'BOLL'],
+    // include: ['MA', 'RSI'],   // only these built-ins
+    // exclude: ['ZIGZAG'],      // all but these
+    custom: true,                // list the indicators made with createCustomIndicator
+  },
+
+  // The CandL logo at the bottom left, a link to candl.live.
+  logo: { show: true, link: 'https://candl.live' },
 
   // The legend at the top left: one switch for each part.
   legend: {
@@ -131,10 +153,8 @@ const chart = init('chart', {
   },
 })
 window.chart = chart
-const params = new URLSearchParams(location.search)
-
-if (params.has('live')) {
-  // ?live: a made-up market on 1-minute bars that ticks every second.
+if (live) {
+  // ?live: a made-up market on 1-minute bars that ticks every second, shown in 1m, 5m, 15m or 1h bars.
   chart.setSymbol({ ticker: 'LIVE-DEMO', exchange: 'Demo Exchange' })
   chart.setPeriod({ span: 1, type: 'minute' })
   chart.setStyles({ candle: { priceMark: { last: { countdown: true } } } })
@@ -142,16 +162,51 @@ if (params.has('live')) {
 } else {
   chart.setSymbol({ ticker: 'TestSymbol', exchange: 'Demo Exchange' })
   chart.setPeriod({ span: 1, type: 'day' })
-  // 978 daily bars, from demo/sample-ohlcv.json.
-  const bars = await fetch('./sample-ohlcv.json').then((response) => response.json())
+  // 978 daily bars, from demo/sample-ohlcv.json, and the same as weekly and monthly bars.
+  const daily = await fetch('./sample-ohlcv.json').then((response) => response.json())
+  const byPeriod = { day: daily, week: aggregate(daily, weekOf), month: aggregate(daily, monthOf) }
   chart.setDataLoader({
-    getBars: ({ callback }) => callback(bars)
+    getBars: ({ period, callback }) => callback(byPeriod[period.type] ?? [], false),
   })
 }
 
-/** A data loader for a made-up market: minute bars on a random walk, history on request, a tick every second. */
+/** Bars joined into longer ones: `bucketOf` gives the start of the bar each one goes in. Oldest first, in and out. */
+function aggregate(bars, bucketOf) {
+  const out = []
+  for (const bar of bars) {
+    const timestamp = bucketOf(bar.timestamp)
+    const last = out[out.length - 1]
+    if (last && last.timestamp === timestamp) {
+      last.high = Math.max(last.high, bar.high)
+      last.low = Math.min(last.low, bar.low)
+      last.close = bar.close
+      last.volume = (last.volume ?? 0) + (bar.volume ?? 0)
+    } else {
+      out.push({ timestamp, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume ?? 0 })
+    }
+  }
+  return out
+}
+
+/** The Monday (UTC) of a time's week, and the first of its month. */
+function weekOf(timestamp) {
+  const day = new Date(timestamp)
+  const start = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate())
+  return start - ((day.getUTCDay() + 6) % 7) * 86_400_000
+}
+function monthOf(timestamp) {
+  const day = new Date(timestamp)
+  return Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), 1)
+}
+
+/**
+ * A data loader for a made-up market: minute bars on a random walk, history on request, a tick every second.
+ * Each period it is asked for (1m, 5m, 15m, 1h) is the minute bars joined into bars of that length.
+ */
 function liveLoader(lastPrice) {
   const MINUTE = 60_000
+  /** At most this many minutes of history, made as the chart scrolls back. */
+  const MOST = 60 * 24 * 90
   const step = (price) => price * (1 + (Math.random() - 0.5) * 0.0016)
   const round = (price) => Math.round(price * 100) / 100
   const bar = (timestamp, open) => {
@@ -163,7 +218,7 @@ function liveLoader(lastPrice) {
     }
     return { timestamp, open: round(open), high: round(high), low: round(low), close: round(close), volume: Math.round(20 + Math.random() * 180) }
   }
-  /** `count` bars ending just before `end`, finishing near `closeAt`. */
+  /** `count` minute bars ending just before `end`, finishing near `closeAt`. */
   const history = (end, count, closeAt) => {
     const bars = []
     let price = closeAt
@@ -178,38 +233,53 @@ function liveLoader(lastPrice) {
     }
     return bars
   }
+  const lengthOf = (period) => period.span * (period.type === 'hour' ? 60 : 1) * MINUTE
 
-  let current = null
-  /** The oldest bar's open: older bars end there, so the history joins up. */
-  let oldestOpen = lastPrice
+  /** Every minute bar made so far, oldest first; the last one is the live minute. */
+  let minutes = []
+  /** Make `count` more minutes of history before the oldest one. */
+  const older = (count) => {
+    const made = history(minutes[0].timestamp, Math.min(count, MOST - minutes.length), minutes[0].open)
+    minutes = [...made, ...minutes]
+  }
   let timer = null
   return {
-    getBars: ({ type, timestamp, callback }) => {
-      if (type === 'init') {
+    getBars: ({ type, timestamp, period, callback }) => {
+      const length = lengthOf(period)
+      const per = length / MINUTE
+      if (minutes.length === 0) {
         const now = Math.floor(Date.now() / MINUTE) * MINUTE
-        const past = history(now, 500, lastPrice)
-        oldestOpen = past[0].open
-        current = { timestamp: now, open: lastPrice, high: lastPrice, low: lastPrice, close: lastPrice, volume: 0 }
-        callback([...past, current], true)
+        minutes = [{ timestamp: now, open: lastPrice, high: lastPrice, low: lastPrice, close: lastPrice, volume: 0 }]
+        older(500)
+      }
+      if (type === 'init') {
+        if (minutes.length < 500 * per) older(500 * per - minutes.length)
+        callback(aggregate(minutes, (time) => time - (time % length)).slice(-500), minutes.length < MOST)
       } else if (type === 'backward') {
-        // Older bars as the chart scrolls back: 500 more each time, a day's worth at most.
-        const older = history(timestamp, 500, oldestOpen)
-        oldestOpen = older[0].open
-        callback(older, older[0].timestamp > Date.now() - 2 * 24 * 60 * MINUTE)
+        // Older bars as the chart scrolls back: 500 more each time, up to MOST minutes in all.
+        if (minutes[0].timestamp >= timestamp - 500 * length) older(500 * per)
+        const before = minutes.filter((minute) => minute.timestamp < timestamp)
+        callback(aggregate(before, (time) => time - (time % length)).slice(-500), minutes.length < MOST)
       } else {
         callback([])
       }
     },
-    subscribeBar: ({ callback }) => {
+    subscribeBar: ({ period, callback }) => {
+      const length = lengthOf(period)
+      clearInterval(timer)
       timer = setInterval(() => {
         const minute = Math.floor(Date.now() / MINUTE) * MINUTE
+        let current = minutes[minutes.length - 1]
         if (minute > current.timestamp) {
           // A new minute: a new bar opens where the last one closed.
           current = { timestamp: minute, open: current.close, high: current.close, low: current.close, close: current.close, volume: 0 }
+          minutes.push(current)
         }
         const close = round(step(current.close))
-        current = { ...current, close, high: Math.max(current.high, close), low: Math.min(current.low, close), volume: current.volume + Math.round(Math.random() * 12) }
-        callback(current)
+        Object.assign(current, { close, high: Math.max(current.high, close), low: Math.min(current.low, close), volume: current.volume + Math.round(Math.random() * 12) })
+        // The bar of this period the live minute is in, as it is now.
+        const start = minute - (minute % length)
+        callback(aggregate(minutes.filter((entry) => entry.timestamp >= start), () => start)[0])
       }, 1000)
     },
     unsubscribeBar: () => clearInterval(timer),

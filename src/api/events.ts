@@ -6,7 +6,7 @@ export interface ChartErrorEvent {
   /** What was thrown or rejected. */
   error: unknown
   /** For 'chunk': which part failed to load. */
-  chunk?: 'drawings' | 'indicators'
+  chunk?: 'drawings' | 'indicators' | 'topBar' | 'logo'
 }
 
 /** The time window the chart shows, in epoch milliseconds (it can reach past the loaded bars). */
@@ -44,6 +44,15 @@ export interface LoadingEvent {
   loading: boolean
 }
 
+/** An indicator was added, removed, changed or shown or hidden: by a call, a button on the chart or the indicator menu. */
+export interface IndicatorChangeEvent {
+  type: 'add' | 'remove' | 'update' | 'visibility'
+  /** The indicator's id, as createIndicator returned it. */
+  id: string
+  /** The name it was added by, e.g. 'RSI'. */
+  name: string
+}
+
 /** Every event a chart sends, and what its handler is given. */
 export interface ChartEventMap {
   /** A load, the live subscription or a part of the library failed. */
@@ -58,12 +67,14 @@ export interface ChartEventMap {
   dataLoaded: DataLoadedEvent
   /** The chart asked the data loader for bars, or stopped waiting on it. */
   loading: LoadingEvent
+  /** An indicator was added, removed, changed, or shown or hidden. */
+  indicatorChange: IndicatorChangeEvent
 }
 
 export type ChartEventName = keyof ChartEventMap
 export type ChartEventHandler<Name extends ChartEventName> = (event: ChartEventMap[Name]) => void
 
-const NAMES: readonly ChartEventName[] = ['error', 'visibleRangeChange', 'crosshairMove', 'click', 'dataLoaded', 'loading']
+const NAMES: readonly ChartEventName[] = ['error', 'visibleRangeChange', 'crosshairMove', 'click', 'dataLoaded', 'loading', 'indicatorChange']
 
 /** Handlers by event name. A handler that throws is reported and doesn't stop the others, or the chart. */
 export class ChartEvents {

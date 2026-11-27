@@ -45,7 +45,23 @@ export interface ChartWords {
   maximizePane: string
   restorePane: string
   loading: string
+  /** The top bar and the indicator menu (their English is in their own chunk: getLocale lists these once set). */
+  topBar?: string
+  periods?: string
+  indicators?: string
+  darkTheme?: string
+  screenshot?: string
+  searchIndicators?: string
+  favorites?: string
+  onTheChart?: string
+  noIndicatorsFound?: string
+  noIndicatorsOnChart?: string
+  editInputs?: string
+  closeMenu?: string
 }
+
+/** The top bar's and the indicator menu's words: their English comes with them (top-bar/words.ts). */
+const UI_WORDS = 'topBar periods indicators darkTheme screenshot searchIndicators favorites onTheChart noIndicatorsFound noIndicatorsOnChart editInputs closeMenu'.split(' ')
 
 export const DEFAULT_WORDS: Readonly<ChartWords> = Object.freeze({
   legendOpen: 'O',
@@ -148,7 +164,7 @@ export function setLocale(options: LocaleOptions): void {
     console.warn('[candl-charts] setLocale: words takes an object, e.g. { volume: "Volumen" }')
   } else {
     for (const [key, value] of Object.entries(options.words ?? {})) {
-      if (!(key in DEFAULT_WORDS)) console.warn(`[candl-charts] setLocale: no word is called "${key}"`)
+      if (!(key in DEFAULT_WORDS) && !UI_WORDS.includes(key)) console.warn(`[candl-charts] setLocale: no word is called "${key}"`)
       else if (typeof value !== 'string') console.warn(`[candl-charts] setLocale: words.${key} must be text`)
       else words[key as keyof ChartWords] = value
     }

@@ -151,3 +151,6 @@ export function defineCustomIndicator(name: string, calc: CustomIndicatorCalc, o
   defineIndicator(definition)
   return id
 }
+
+/** The custom indicators made on this page, by name, to their definition's id (the indicator menu lists them). */
+export const customIndicatorIds = (): ReadonlyMap<string, string> => customNames

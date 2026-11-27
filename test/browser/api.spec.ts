@@ -354,6 +354,8 @@ test.describe('the view and the pointer', () => {
     await openHarness(page)
     const image = await page.evaluate(async () => {
       const chart = window.makeChart('chart')
+      // The logo, its own small download, is on the picture once it has come.
+      await chart.ready()
       await window.settled()
       const host = document.getElementById('chart')!
       const light = chart.toImage()

@@ -10,12 +10,16 @@ export interface KeyHost {
   clearTool(): void
 }
 
+/** The keys' work once the drawing tools are there (drawing-keys.ts, in their chunk). */
+export type DrawingKeys = (event: KeyboardEvent, drawings: DrawingLayer, host: KeyHost) => void
+
 /**
  * Keys while the chart has focus: Escape, Delete, Enter, undo and redo. The
- * container is made focusable for it. Returns what puts the container back as
- * it was.
+ * container is made focusable for it. Until the drawing tools have loaded only
+ * Escape does anything (it puts back a tool armed meanwhile); `keys` gives their
+ * handler once they have. Returns what puts the container back as it was.
  */
-export function listenForKeys(container: HTMLElement, host: KeyHost): () => void {
+export function listenForKeys(container: HTMLElement, host: KeyHost, keys: () => DrawingKeys | null): () => void {
   const madeFocusable = !container.hasAttribute('tabindex')
   if (madeFocusable) container.tabIndex = 0
   const focus = (): void => container.focus({ preventScroll: true })
@@ -23,24 +27,9 @@ export function listenForKeys(container: HTMLElement, host: KeyHost): () => void
     const target = event.target as Element | null
     if (target && target !== container && target.closest('input, textarea, select, [contenteditable]')) return
     const drawings = host.drawings()
-    const key = event.key.toLowerCase()
-    const mod = (event.metaKey || event.ctrlKey) && !event.altKey
-    if (mod && key === 'z' && !event.shiftKey) {
-      event.preventDefault()
-      host.undo()
-    } else if (mod && ((key === 'z' && event.shiftKey) || key === 'y')) {
-      event.preventDefault()
-      host.redo()
-    } else if (event.key === 'Enter') {
-      if (drawings?.finishDraft()) event.preventDefault()
-    } else if (event.key === 'Escape') {
-      if (drawings?.isDrafting()) drawings.cancelDraft()
-      else if (host.tool() !== null) host.clearTool()
-      else if (drawings && !drawings.cancelGesture()) drawings.selectIds([])
-    } else if ((event.key === 'Delete' || event.key === 'Backspace') && drawings?.getSelected()) {
-      event.preventDefault()
-      drawings.deleteSelected()
-    }
+    const handle = keys()
+    if (drawings && handle) handle(event, drawings, host)
+    else if (event.key === 'Escape' && host.tool() !== null) host.clearTool()
   }
   container.addEventListener('pointerdown', focus)
   container.addEventListener('keydown', onKey)

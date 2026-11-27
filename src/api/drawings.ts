@@ -57,3 +57,21 @@ export interface DrawingOptions {
   /** The drawings changed (added, moved, restyled, removed): a good moment to save exportDrawings(). */
   onChange?: () => void
 }
+
+/** The longest JSON importDrawings reads; the drawing tools hold the same limit when they load a saved set. */
+const MAX_IMPORT_LENGTH = 16_000_000
+
+/** What importDrawings was given, read: an array, or a TypeError. */
+export function parseDrawingsJson(json: string): unknown[] {
+  const refused = (): TypeError => new TypeError('importDrawings needs the JSON exportDrawings gave')
+  if (typeof json !== 'string' || json.length > MAX_IMPORT_LENGTH) throw refused()
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    throw refused()
+  }
+  if (!Array.isArray(parsed)) throw refused()
+  return parsed
+}
+

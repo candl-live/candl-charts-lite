@@ -10,19 +10,23 @@ const legendValues = (page: Page): Promise<string> => page.evaluate(() =>
 // indicators' scripts only when a chart uses them.
 
 test.describe('loading on first use', () => {
-  test('a plain chart fetches only the core', async ({ page }) => {
+  test('a plain chart fetches only the core and the logo; without the logo, only the core', async ({ page }) => {
     const watch = await openHarness(page)
     await page.evaluate(() => window.makeChart('chart'))
     await page.waitForTimeout(800)
     expect(await page.evaluate(() => document.querySelector('#chart canvas')!.getBoundingClientRect().left)).toBe(0)
-    expect(watch.chunks().filter((chunk) => chunk !== 'index')).toEqual([])
+    expect(watch.chunks().filter((chunk) => chunk !== 'index')).toEqual(['logo-feature'])
     expect(watch.errors).toEqual([])
+    const bare = await openHarness(page)
+    await page.evaluate(() => window.makeChart('chart', { options: { logo: false } }))
+    await page.waitForTimeout(800)
+    expect(bare.chunks().filter((chunk) => chunk !== 'index')).toEqual([])
   })
 
   test('an indicator of your own computes with only the core', async ({ page }) => {
     const watch = await openHarness(page)
     await page.evaluate(async () => {
-      const chart = window.makeChart('chart')
+      const chart = window.makeChart('chart', { options: { logo: false } })
       chart.createCustomIndicator('MID', (bars: Array<{ high: number; low: number }>) => bars.map((bar) => (bar.high + bar.low) / 2))
       await window.settled()
     })

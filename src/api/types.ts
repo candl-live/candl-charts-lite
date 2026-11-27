@@ -78,4 +78,10 @@ export interface ChartOptions {
   controls?: import('./controls').ControlsOptions
   /** How long the data loader has to answer, whether a failed load is tried again, and the spinner while the first bars load. */
   loading?: import('./loading').LoadingOptions
+  /** The bar along the top: periods, the indicator menu, the theme switch, a picture of the chart, your own buttons. Default off (see setTopBar). */
+  topBar?: boolean | import('./top-bar-options').TopBarOptions
+  /** Which indicators the indicator menu lists (see openIndicatorMenu and setIndicatorMenu). */
+  indicatorMenu?: import('./top-bar-options').IndicatorMenuOptions
+  /** The CandL logo at the chart's bottom left, a link to candl.live: true (default), false, or { show, link }. */
+  logo?: import('./logo').LogoOptions
 }

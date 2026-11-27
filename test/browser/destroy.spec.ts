@@ -7,9 +7,10 @@ test.describe('dispose', () => {
     await page.waitForTimeout(300)
     const before = await probe(page)
     await page.evaluate(async () => {
-      window.makeChart('chart', { count: 2000, options: { drawings: { toolbar: true } } })
+      window.makeChart('chart', { count: 2000, options: { drawings: { toolbar: true }, topBar: true } })
       window.chart.createIndicator('RSI')
       window.chart.createIndicator('MA')
+      window.chart.openIndicatorMenu()
       await window.chart.ready()
     })
     await page.mouse.move(600, 300)

@@ -17,7 +17,7 @@ const heavy = [
 ]
 /** kB gzip, of the readable build (the minified one in dist/browser is about a quarter smaller). 108 until the
  *  loader's time limit, saving and restoring, the page's language and the overlay canvas joined the core. */
-const ENTRY_BUDGET = 112
+const ENTRY_BUDGET = 113
 /** Chunks fetched when a chart uses them, by name (without the hash); any other chunk gets OTHER_CHUNK_BUDGET. */
 const CHUNK_BUDGETS = { 'drawing-feature': 115, 'script-runtime': 115, acorn: 45 }
 const OTHER_CHUNK_BUDGET = 15

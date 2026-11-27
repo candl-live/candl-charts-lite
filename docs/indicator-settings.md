@@ -46,4 +46,4 @@ What the chart's methods don't take isn't offered: a line's width, style and vis
 
 ## What is fetched
 
-The dialog is a chunk of its own (about 11 kB gzipped, with the palette and the menu), fetched the first time one opens, only once the CANDL_KEY has verified.
+The dialog is a chunk of its own (about 11 kB gzipped, with the palette and the menu), fetched the first time one opens.

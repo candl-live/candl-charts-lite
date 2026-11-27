@@ -133,6 +133,7 @@ export function drawingMenuEntries(chrome: ChartChrome, id: string): MenuEntry[]
       id: 'intervals',
       label: w.menuIntervals,
       icon: icon('interval'),
+      hint: w[`${INTERVALS.find(([value]) => value === visibility)?.[1] ?? 'menuIntervalsAll'}Short`],
       submenu: INTERVALS.map(([value, word]) => ({
         label: w[word], radio: true, checked: value === visibility, run: () => layer.setDrawingsIntervalVisibility([id], value),
       })),

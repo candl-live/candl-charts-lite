@@ -19,7 +19,7 @@ import { ui } from './words'
 const STYLE = `
 .candl-settings { width: min(760px, 100%); height: min(600px, 100%); }
 .candl-settings .candl-window-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.candl-settings-search { flex: none; height: 32px; padding: 0 9px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--cb-border); border-radius: 4px; background: var(--cb-field); color: var(--cb-muted); }
+.candl-settings-search { flex: none; height: 32px; margin-top: 8px; padding: 0 9px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--cb-border); border-radius: 4px; background: var(--cb-field); color: var(--cb-muted); }
 .candl-settings-search:focus-within { border-color: var(--cb-ring); }
 .candl-settings-search svg { width: 15px; height: 15px; flex: none; }
 .candl-settings-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--cb-fg); font: inherit; font-size: 14px; }

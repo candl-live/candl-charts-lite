@@ -1,16 +1,19 @@
-import { ensureContrast, fillTextWithHalo } from '../../chart/contrast'
+import { contrastRatio, ensureContrast, fillTextWithHalo } from '../../chart/contrast'
 import { formatCompact, formatFullTime, formatIndexed, formatPercentChange, formatPrice } from '../../chart/scales'
 import { roundedRect, slotAt } from '../canvas-shapes'
 import { textWidth } from '../text-width'
-import { LEGEND_FONT, dashPattern, scaleFont, tagHeight } from '../../chart/themes'
+import { FONT_FAMILY, LEGEND_FONT, dashPattern, scaleFont, tagHeight } from '../../chart/themes'
+import { ROW, legendRowView, type IndicatorLegendRow, type LegendRowBox } from './legend-row'
 import { words } from '../../core/locale'
 import type { Candle } from '../../core/types'
 import type { Layer, SurfaceFrame } from '../types'
 
 /** The legend's middle, below the price chart's top. */
 const LEGEND_TOP = 18
-/** The space between legend rows. */
-const ROW_HEIGHT = 20
+/** An indicator's row: lighter than the bar's values above it. */
+const ROW_FONT = `12px ${FONT_FAMILY}`
+
+export type { IndicatorLegendRow, LegendRowBox } from './legend-row'
 
 /** One value in the legend: its letters (none for a change) and its text. */
 interface LegendPart {
@@ -38,19 +41,6 @@ export interface LegendParts {
   indicatorInputs: boolean
   /** The indicator's values at the bar under the crosshair. */
   indicatorValues: boolean
-}
-
-/** One indicator's row in the legend. */
-export interface IndicatorLegendRow {
-  id: string
-  color: string
-  label: string
-  values: string
-  hidden: boolean
-  failed?: boolean
-  /** Top of its own pane (canvas y) when it draws in one. */
-  paneTop?: number
-  offscreen?: boolean
 }
 
 /** What the crosshair draws. Everything is on by default. */
@@ -82,7 +72,7 @@ export interface CrosshairLayerOptions {
   /** The indicators' legend rows, at the bar under the crosshair. */
   indicatorRows?: () => readonly IndicatorLegendRow[]
   /** Where each indicator's row was drawn (canvas px): its middle, and where its text ends. Called when they move. */
-  onRowsChange?: (rows: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }>) => void
+  onRowsChange?: (rows: readonly LegendRowBox[]) => void
   /** The magnet: on, it pulls the crosshair onto a bar's stick and the nearest open, high, low or close (strength 1 within 48 px, 2 within 96, 3 always); off, the crosshair follows the pointer. */
   magnet?: () => { on: boolean; strength: number }
   /** Where the bar's own stick is drawn, for a bar centred at `centerX` (css px, on a pixel's middle): the vertical line sits on it. */
@@ -113,6 +103,8 @@ export class CrosshairLayer implements Layer {
   private cross: CrosshairParts = { ...DEFAULT_CROSSHAIR }
   private repaint: (() => void) | null = null
   private rowsKey = ''
+  /** Each row's buttons' width (none: 0), and the row under the pointer or the keyboard. */
+  private rowChrome: { widths: ReadonlyMap<string, number>; active: string | null } = { widths: new Map(), active: null }
 
   constructor(private readonly options: CrosshairLayerOptions) {}
 
@@ -136,6 +128,16 @@ export class CrosshairLayer implements Layer {
 
   setLegend(parts: LegendParts): void {
     this.legend = { ...parts }
+    this.repaint?.()
+  }
+
+  /** The buttons after each row (their width, from api/controls.ts) and the row they show on: its backing reaches
+   *  under them. */
+  setRowChrome(widths: ReadonlyMap<string, number>, active: string | null): void {
+    const same = active === this.rowChrome.active && widths.size === this.rowChrome.widths.size
+      && [...widths].every(([id, width]) => this.rowChrome.widths.get(id) === width)
+    if (same) return
+    this.rowChrome = { widths, active }
     this.repaint?.()
   }
 
@@ -174,7 +176,7 @@ export class CrosshairLayer implements Layer {
     if (over && this.cross.show) this.drawCrosshair(ctx, frame, pointer)
     if (frame.plotHeight >= 1 && this.legend.show) this.drawLegend(ctx, frame, candles, hovered ?? candles.length - 1)
     const boxes = this.legend.show && this.legend.indicators ? this.drawIndicatorRows(ctx, frame) : []
-    const key = boxes.map((box) => `${box.id}:${box.y}:${Math.round(box.right)}:${box.hidden}`).join('|')
+    const key = boxes.map((box) => `${box.id}:${box.y}:${Math.round(box.right)}:${box.hidden}:${box.source}`).join('|')
     if (key !== this.rowsKey) {
       this.rowsKey = key
       this.options.onRowsChange?.(boxes)
@@ -286,36 +288,64 @@ export class CrosshairLayer implements Layer {
     ctx.fillText(timeText, tagLeft + width / 2, frame.contentHeight + 1 + tag / 2)
   }
 
-  /** Each indicator's name and values: over the price under the bar's values, in a pane at its top. */
-  private drawIndicatorRows(ctx: CanvasRenderingContext2D, frame: SurfaceFrame): Array<{ id: string; y: number; right: number; hidden: boolean }> {
+  /**
+   * Each indicator's row, candl.live's: a dash in its colour, its name in the muted ink and its values in the bright
+   * one; over the price under the bar's values, in a pane at its top. The row under the pointer (or the keyboard)
+   * sits on the chrome's colour, a pane's row always on the chart's; a hidden indicator's dash and text are faint.
+   */
+  private drawIndicatorRows(ctx: CanvasRenderingContext2D, frame: SurfaceFrame): LegendRowBox[] {
     const rows = this.options.indicatorRows?.() ?? []
-    const boxes: Array<{ id: string; y: number; right: number; hidden: boolean }> = []
+    const boxes: LegendRowBox[] = []
     if (rows.length === 0) return boxes
     ctx.save()
-    ctx.font = LEGEND_FONT
+    ctx.font = ROW_FONT
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    let overlayY = frame.plotTop + LEGEND_TOP + ROW_HEIGHT
+    const { colors, settings } = frame
+    const dark = contrastRatio(colors.bg, '#000000') < contrastRatio(colors.bg, '#ffffff')
+    const backdrop = settings.legendBackground ? settings.legendBackgroundOpacity : 0
+    let overlayY = frame.plotTop + ROW.firstRow
     for (const row of rows) {
       if (row.offscreen) continue
-      const inPane = row.paneTop !== undefined
-      if (!inPane && frame.plotHeight < 1) continue
-      const y = inPane ? (row.paneTop as number) + LEGEND_TOP - 4 : overlayY
-      if (!inPane) overlayY += ROW_HEIGHT
-      const values = this.legend.indicatorValues ? row.values : ''
-      ctx.globalAlpha = row.hidden ? 0.45 : 1
-      let x = this.inset
-      if (row.label) {
-        ctx.fillStyle = frame.colors.text
-        fillTextWithHalo(ctx, row.label, x, y, frame.colors.bg)
-        x += textWidth(ctx, `${row.label}  `, LEGEND_FONT)
+      const view = legendRowView(row, this.legend.indicatorValues)
+      if (!view.inPane && frame.plotHeight < 1) continue
+      const y = view.inPane ? (row.paneTop as number) + ROW.paneRow : overlayY
+      if (!view.inPane) overlayY += ROW.pitch
+      const left = this.inset
+      const labelX = left + ROW.dashWidth + ROW.gap
+      const labelWidth = view.label ? textWidth(ctx, view.label, ROW_FONT) : 0
+      const valuesX = view.label ? labelX + labelWidth + ROW.gap : labelX
+      const valuesWidth = view.values ? textWidth(ctx, view.values, ROW_FONT) : 0
+      const right = view.values ? valuesX + valuesWidth : view.label ? labelX + labelWidth : left + ROW.dashWidth
+      const active = this.rowChrome.active === row.id
+      const backing = active ? { color: dark ? '#1F1F1F' : '#FFFFFF', alpha: ROW.hoverBacking }
+        : view.inPane ? { color: colors.bg, alpha: ROW.paneBacking }
+          : backdrop > 0 ? { color: colors.bg, alpha: backdrop } : null
+      if (backing) {
+        ctx.globalAlpha = backing.alpha
+        ctx.fillStyle = backing.color
+        const width = right - left + 2 * ROW.pad + (this.rowChrome.widths.get(row.id) ?? 0)
+        roundedRect(ctx, left - ROW.pad, Math.round(y - ROW.height / 2), width, ROW.height, ROW.radius)
+        ctx.fill()
       }
-      if (values) {
-        ctx.fillStyle = row.failed ? frame.colors.down : row.color
-        fillTextWithHalo(ctx, values, x, y, frame.colors.bg)
-        x += textWidth(ctx, values, LEGEND_FONT)
+      ctx.globalAlpha = view.alpha
+      ctx.fillStyle = view.dash
+      roundedRect(ctx, left, Math.round(y) - ROW.dashHeight / 2, ROW.dashWidth, ROW.dashHeight, 1)
+      ctx.fill()
+      // Off a backing, a halo in the chart's colour keeps the text readable over candles and lines.
+      const text = (value: string, x: number): void => {
+        if (backing) ctx.fillText(value, x, y)
+        else fillTextWithHalo(ctx, value, x, y, colors.bg)
       }
-      boxes.push({ id: row.id, y: Math.round(y), right: x, hidden: row.hidden })
+      if (view.label) {
+        ctx.fillStyle = colors.mutedText
+        text(view.label, labelX)
+      }
+      if (view.values) {
+        ctx.fillStyle = view.failed ? colors.down : colors.text
+        text(view.values, valuesX)
+      }
+      boxes.push({ id: row.id, y: Math.round(y), right, hidden: row.hidden, source: row.source === true })
     }
     ctx.restore()
     return boxes

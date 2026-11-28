@@ -1,6 +1,6 @@
 import { customScriptId } from '../custom-ids'
 import { effectivePlacement, indicatorLabel, isOnInterval, paneSideOf, type ComputedIndicator } from '../runtime'
-import { isColorsOnly } from '../types'
+import { isColorsOnly, type IndicatorDef } from '../types'
 import { PREVIEW_UID } from './constants'
 import { candleColour } from './instance-style'
 import { valid } from './render'
@@ -81,6 +81,13 @@ export function legendRows(layer: IndicatorLayer): IndicatorLegendRow[] {
       // Off this interval: out of the legend too (the Layers panel still lists it).
       offscreen: !shown(indicator) || !isOnInterval(indicator.instance, layer.currentIntervalMs),
       ...(indicator.strategy ? { strategy: true } : {}),
+      source: indicatorSource(indicator.definition) !== null,
     }
   })
+}
+
+/** An indicator's code, as the legend's { } shows it: its script's, or the function a custom indicator was made from;
+ *  null when there is none to show. */
+export function indicatorSource(definition: IndicatorDef | undefined): string | null {
+  return definition?.script?.source ?? definition?.source ?? null
 }

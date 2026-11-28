@@ -1,6 +1,6 @@
 import { words } from '../../core/locale'
 
-// The indicator popup's words (popup…) and the indicator settings dialog's (inputs…), in English:
+// The indicator popup's words (popup…), the indicator settings dialog's (inputs…) and its code's (source…), in English:
 // setLocale replaces any of them. Indicator names and their inputs' names stay as they are.
 export const ENGLISH = {
   popupTitle: 'Indicators',
@@ -40,6 +40,11 @@ export const ENGLISH = {
   inputsOk: 'Ok',
   inputsOpen: 'Settings',
   inputsClose: 'Close settings',
+  sourceHeading: 'Source code',
+  sourceCopy: 'Copy',
+  sourceCopied: 'Copied',
+  sourceClose: 'Close source code',
+  sourceNone: 'This indicator has no code to show.',
 }
 
 export type Words = { [K in keyof typeof ENGLISH]?: string }

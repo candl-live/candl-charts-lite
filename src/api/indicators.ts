@@ -127,6 +127,7 @@ export function defineCustomIndicator(name: string, calc: CustomIndicatorCalc, o
   const id = `${CUSTOM_PREFIX}${key}`
   const colors = options.colors && options.colors.length > 0 ? options.colors : PALETTE
   const defaults = { ...(options.params ?? {}) }
+  const source = sourceOf(calc)
   const definition: IndicatorDef = {
     id,
     label: key,
@@ -135,6 +136,9 @@ export function defineCustomIndicator(name: string, calc: CustomIndicatorCalc, o
     params: Object.entries(defaults).map(([param, value]) => ({ key: param, label: param, default: value })),
     range: options.range,
     category: 'Custom',
+    // The legend's { } shows the function as the page has it (minified where the page's build minifies); not a
+    // built-in or bound function's "[native code]".
+    ...(source !== undefined ? { source } : {}),
     compute(candles, params) {
       const result = calc(candles.map(toBarData), { ...defaults, ...params })
       const lines: Array<[string, ReadonlyArray<number | null | undefined>]> = Array.isArray(result)
@@ -150,6 +154,11 @@ export function defineCustomIndicator(name: string, calc: CustomIndicatorCalc, o
   customNames.set(key, id)
   defineIndicator(definition)
   return id
+}
+
+function sourceOf(calc: unknown): string | undefined {
+  const text = Function.prototype.toString.call(calc)
+  return /\{\s*\[native code\]\s*\}\s*$/.test(text) ? undefined : text
 }
 
 /** The custom indicators made on this page, by name, to their definition's id (the indicator menu lists them). */

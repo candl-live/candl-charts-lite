@@ -97,7 +97,7 @@ const chart = init('chart', {
   controls: {
     main: { show: 'hover', buttons: ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset'] },
     pane: { show: 'hover', buttons: ['moveUp', 'moveDown', 'remove', 'collapse', 'maximize'] },
-    indicator: { show: 'hover', buttons: ['visibility', 'remove'] },
+    indicator: { show: 'hover', buttons: ['visibility', 'settings', 'source', 'remove'] },  // eye, gear, { } and ×
     priceAxis: { show: 'always', buttons: ['auto', 'log'] },  // also 'percent'
   },
 

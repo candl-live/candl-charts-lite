@@ -180,6 +180,9 @@ export class Chart {
       movePane: (id, step) => this.movePane(id, step),
       removeIndicator: (id) => void this.removeIndicator(id),
       setIndicatorVisible: (id, visible) => void this.setIndicatorVisible(id, visible),
+      openSource: (id) => this.chrome.dialog((dialogs) => dialogs.openIndicatorSource(this.chrome, id)),
+      rowChrome: (widths, active) => crosshair.setRowChrome(widths, active),
+      rowButtons: () => this.chrome.part('rowButtons', () => import('./legend-buttons')),
       candles: () => candles.data,
       intervalMs: () => {
         const period = this.feed.getPeriod()

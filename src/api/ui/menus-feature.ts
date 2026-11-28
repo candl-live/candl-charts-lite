@@ -4,10 +4,9 @@ import type { ChartChrome } from '../chrome'
 import { paint } from '../ui-tokens'
 import { openContextMenu, type MenuEntry } from './menu'
 import { chartMenuEntries, drawingMenuEntries, indicatorMenuEntries, menuOptions, priceAxisEntries, withoutExcluded } from './menu-entries'
+import { ROW } from '../../surface/layers/legend-row'
 import { ui } from './words'
 
-/** Half a legend row's height: a right-click this close to a row's middle is on it. */
-const ROW_HALF = 10
 
 /**
  * What was right-clicked, as candl.live picks it: a drawing being placed is let go; the time axis
@@ -43,7 +42,8 @@ export function openMenu(chrome: ChartChrome, event: MouseEvent): void {
     if (options.priceAxis !== false) show(priceAxisEntries(chrome, () => chrome.dialog((dialogs) => dialogs.openChartSettings(chrome, 'scales'))), w.menuPriceScale)
     return
   }
-  const row = host.controls.rowBoxes.find((entry) => Math.abs(entry.y - y) <= ROW_HALF && x >= host.crosshair.inset - 4 && x <= entry.right + 60)
+  // On a legend row: its backing, the buttons' room after the text included.
+  const row = host.controls.rowBoxes.find((entry) => Math.abs(entry.y - y) <= ROW.height / 2 && x >= host.crosshair.inset - ROW.pad && x <= entry.right + host.controls.rowWidth(entry.id) + ROW.pad)
   const indicator = row?.id ?? host.indicators.indicatorAt(x, y)
   const drawing = row ? null : layer?.drawingAt(x, y) ?? null
   if (drawing !== null && layer) {

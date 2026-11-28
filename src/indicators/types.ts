@@ -233,6 +233,8 @@ export interface IndicatorDef {
   /** Set when the def comes from a script (see scripting/). The layer runs it
    *  in the worker pool; `compute` is the same script run in-process. */
   script?: { source: string; hash: string }
+  /** For an indicator made from a function (createCustomIndicator): that function's text, shown by the legend's { }. */
+  source?: string
   /** Menu section (from `//@category`). */
   category?: string
   /** Needs real volume (from `//@needs volume`): skipped, with a legend notice, on feeds without it. */

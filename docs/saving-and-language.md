@@ -52,7 +52,7 @@ setLocale({})                                          // back to English
 - **`words`** replaces any of the chart's own words. The rest stay in English. These are:
   - the legend's letters: `legendOpen`, `legendHigh`, `legendLow`, `legendClose`, `legendVolume`;
   - the card shown when the mouse is held on a bar: `open`, `high`, `low`, `close`, `volume`, `change`, `changeFromOpen`, `range`, `compact`, `vsPrevious`, `bar`, `barUp`, `barDown`;
-  - the buttons' names: `zoomIn`, `zoomOut`, `scrollLeft`, `scrollRight`, `resetView`, `chartView`, `movePaneUp`, `movePaneDown`, `removeIndicator`, `showIndicator`, `hideIndicator`, `indicator`, `collapsePane`, `expandPane`, `maximizePane`, `restorePane`;
+  - the buttons' names: `zoomIn`, `zoomOut`, `scrollLeft`, `scrollRight`, `resetView`, `chartView`, `movePaneUp`, `movePaneDown`, `removeIndicator`, `indicatorSettings`, `indicatorSource`, `showIndicator`, `hideIndicator`, `indicator`, `collapsePane`, `expandPane`, `maximizePane`, `restorePane`;
   - the spinner: `loading`;
   - the top bar and the indicator menu: `topBar` (the bar's name), `periods` (the period buttons' group), `indicators`, `darkTheme`, `screenshot`, `searchIndicators`, `favorites`, `onTheChart`, `noIndicatorsFound`, `noIndicatorsOnChart`, `editInputs`, `closeMenu`, `fullscreen`, `exitFullscreen`, and every word whose name starts `period…` (the time frame menu: `periodMinute`, `periodMinutes`, …, `periodAdd`), `chartType…` (the chart type menu and each type's name), `screenshot…` (the picture menu: `screenshotDownload`, `screenshotCopy`, `screenshotOpen`);
   - the [bottom bar](bottom-bar.md): `bottomBar`, and the words starting `range…` and `goTo…`;

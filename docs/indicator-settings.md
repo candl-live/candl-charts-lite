@@ -12,6 +12,7 @@ chart.openIndicatorSettings(id)
 It opens from:
 
 - `chart.openIndicatorSettings(id)`, with the id `createIndicator` returned (nothing happens for an id the chart doesn't have);
+- the gear on the indicator's row in the legend (see [Indicators](indicators.md#its-row-in-the-legend));
 - an indicator's right-click menu (on its line or its legend row): *Settings…*;
 - the bar over a selected indicator: its settings button;
 - the [Layers panel](top-bar.md#the-right-bar): the gear on the indicator's row, a double-click on the row, or Enter on it.

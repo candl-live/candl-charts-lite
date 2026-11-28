@@ -52,7 +52,7 @@ off()
 
 | Event | The handler gets | When |
 |---|---|---|
-| `error` | `{ phase, error, chunk? }` | A load failed (`phase` is `'init'`, `'backward'` or `'forward'`), the loader's `subscribeBar` threw (`'subscribe'`), or a part of the library could not be fetched (`'chunk'`, with `chunk` `'drawings'`, `'indicators'`, `'topBar'`, `'indicatorMenu'`, `'bottomBar'`, `'rightBar'`, `'logo'`, `'menus'`, `'selectionBar'`, `'dialogs'` or `'providerPicker'`). `error` is what was thrown, or a `LoadTimeoutError` when the loader didn't answer in time. See [When a load fails](getting-started.md#when-a-load-fails) |
+| `error` | `{ phase, error, chunk? }` | A load failed (`phase` is `'init'`, `'backward'` or `'forward'`), the loader's `subscribeBar` threw (`'subscribe'`), or a part of the library could not be fetched (`'chunk'`, with `chunk` `'drawings'`, `'indicators'`, `'topBar'`, `'indicatorMenu'`, `'bottomBar'`, `'rightBar'`, `'logo'`, `'menus'`, `'selectionBar'`, `'dialogs'`, `'providerPicker'` or `'rowButtons'`). `error` is what was thrown, or a `LoadTimeoutError` when the loader didn't answer in time. See [When a load fails](getting-started.md#when-a-load-fails) |
 | `loading` | `{ type, loading }` | The chart asked the loader for bars (`loading: true`), or stopped waiting: it answered, failed or ran out of time (`false`). `type` is `'init'`, `'backward'` or `'forward'` |
 | `dataLoaded` | `{ type, count, total }` | Bars arrived and are on the chart: `type` is `'init'`, `'backward'` or `'forward'`, `count` how many the loader handed over, `total` how many the chart holds now |
 | `visibleRangeChange` | `{ from, to }` | The time window moved: a scroll, a zoom, new bars, or `setVisibleRange`. Milliseconds |

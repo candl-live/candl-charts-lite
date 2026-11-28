@@ -17,13 +17,28 @@ chart.removeIndicator(vol)
 - `chart.updateIndicator(id, { params?, colors?, pane? })` changes an indicator already on the chart and returns whether it was there. `params` takes any of its inputs (the rest stay); `colors` is an array in the order of its lines, or `{ lineName: colour }`; `pane` moves it over the price or into a pane of its own.
 - `chart.setIndicatorVisible(id, visible)` hides or shows it; a hidden indicator keeps its row in the legend, dimmed.
 - `chart.removeIndicator(id)` takes it off and returns whether it was there.
-- Hovering an indicator's row in the legend shows an eye (hide or show) and a bin (remove) after it; see [Buttons](controls.md).
+- Each indicator has a row in the legend; see [Its row in the legend](#its-row-in-the-legend).
 - `chart.getIndicators()` lists the chart's indicators in the order they were added.
 - `getSupportedIndicators()` (imported from the package) returns the [built-in indicators](built-in-indicators.md) as data.
 
 Built-in indicators run in background workers, so a chart with many of them stays smooth; their code is fetched the first time a chart adds one (see [What a page downloads](loading.md)). They recalculate at once when bars load, and at most once a second on live updates. A `source` input picks the price an indicator reads: `0` close, `1` open, `2` high, `3` low, `4` (high + low) / 2, `5` (high + low + close) / 3, `6` (open + high + low + close) / 4.
 
-### Custom indicators
+### Its row in the legend
+
+Each indicator's row is candl.live's: a short dash in the indicator's colour, its name and inputs (*SMA 9*) in the muted ink, and its value at the bar under the crosshair in the bright ink. An indicator with several lines has one dash, in its first line's colour, and its values side by side, a space apart (*BB 20 SMA 2 82,845.79 89,310.32 76,381.25*). Rows over the price chart sit under the bar's values, one under the next; an indicator in its own pane has its row at the pane's top, always on a faint backing in the chart's colour so a line near the top doesn't run through it.
+
+While the pointer (or the keyboard) is on a row, the row sits on a rounded backing (`#1F1F1F` at 85% on a dark chart) and its buttons show after the value:
+
+| Button | Does |
+|---|---|
+| Eye | hides the indicator, or shows it again (`setIndicatorVisible`). A hidden indicator keeps its row, its dash and text faint (45%), and the eye is crossed out. |
+| Gear | opens its [settings](indicator-settings.md) (`openIndicatorSettings`). |
+| `{ }` | shows its code, read-only, in a window like the settings, with a **Copy** button: a built-in's script (the one it runs, as the chart already holds it: nothing is fetched for it), or for an indicator made with `createCustomIndicator`, the function you gave it, as the page has it (minified if your build minifies it). A function whose text the browser won't give (a bound or built-in function) has no `{ }`. |
+| × | removes it (`removeIndicator`). |
+
+On a touch screen the buttons show without a hover. Which buttons, and when, is the `indicator` group of [`controls`](controls.md); `controls: { indicator: false }` leaves them out. The legend's own options (names, inputs, values) are under `legend` in [Configuration](configuration.md#legend).
+
+## Custom indicators
 
 ```ts
 // One line: the midpoint of each bar, averaged over `length` bars, drawn over the price.

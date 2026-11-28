@@ -3,14 +3,15 @@ import { localeVersion, numberFormat, words, type ChartWords } from '../core/loc
 import type { Candle } from '../core/types'
 import type { IndicatorLayer } from '../indicators/indicator-layer'
 import type { ChartSurface } from '../surface/chart-surface'
+import { ROW, ROW_BUTTONS, type LegendRowBox, type RowButton } from '../surface/layers/legend-row'
 import { ensureStyleElement, escapeHtml, iconMarkup, isIcon } from './html'
 
 /** The main chart's buttons, shown over the bottom middle of the plot. */
 export type MainButton = 'zoomOut' | 'zoomIn' | 'scrollLeft' | 'scrollRight' | 'reset'
 /** An indicator pane's buttons, shown at its top right. */
 export type PaneButton = 'moveUp' | 'moveDown' | 'remove' | 'collapse' | 'maximize'
-/** An indicator's buttons, shown after its row in the legend: show or hide it, its settings, remove it. */
-export type IndicatorButton = 'visibility' | 'settings' | 'remove'
+/** An indicator's buttons, shown after its row in the legend: show or hide it, its settings, its code, remove it. */
+export type IndicatorButton = RowButton
 /** The price axis's buttons, at its foot. */
 export type PriceAxisButton = 'auto' | 'log' | 'percent'
 
@@ -44,7 +45,7 @@ export interface PaneButtonContext {
 export interface ControlsOptions {
   main?: ControlGroup<MainButton, MainButtonContext> | false
   pane?: ControlGroup<PaneButton, PaneButtonContext> | false
-  /** After each indicator's row in the legend, while the pointer is on the row. */
+  /** After each indicator's row in the legend, while the pointer (or the keyboard) is on the row; always on a touch screen. */
   indicator?: ControlGroup<IndicatorButton, PaneButtonContext> | false
   /** On the price axis, at its foot: 'auto' (the scale fits the bars; lit while it does), 'log' (logarithmic), 'percent'. Default ['auto', 'log'], shown while the pointer is on the axis. */
   priceAxis?: { show?: ControlsShow; buttons?: ReadonlyArray<PriceAxisButton> } | false
@@ -54,7 +55,7 @@ export interface ControlsOptions {
 
 export const MAIN_BUTTONS: readonly MainButton[] = ['zoomOut', 'zoomIn', 'scrollLeft', 'scrollRight', 'reset']
 export const PANE_BUTTONS: readonly PaneButton[] = ['moveUp', 'moveDown', 'remove', 'collapse', 'maximize']
-export const INDICATOR_BUTTONS: readonly IndicatorButton[] = ['visibility', 'settings', 'remove']
+export const INDICATOR_BUTTONS: readonly IndicatorButton[] = ROW_BUTTONS
 
 const icon = (path: string): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`
@@ -72,9 +73,6 @@ const ICONS = {
   expand: icon('<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>'),
   maximize: icon('<path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/>'),
   restore: icon('<path d="M9 5v4H5M19 9h-4V5M15 19v-4h4M5 15h4v4"/>'),
-  eye: icon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
-  settings: icon('<circle cx="12" cy="12" r="3.1"/><path d="M19.2 12a7.2 7.2 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7.4 7.4 0 0 0-2.1-1.2L14.3 3h-4l-.4 2.7a7.4 7.4 0 0 0-2.1 1.2l-2.3-1-2 3.4 2 1.5a7.2 7.2 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7.4 7.4 0 0 0 2.1 1.2l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 2.1-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/>'),
-  eyeOff: icon('<path d="M4 4l16 16M9.9 5.7A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.2 3.9M6.3 7.6A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a9.4 9.4 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
 }
 
 const MAIN_TITLES: Record<MainButton, keyof ChartWords> = {
@@ -94,8 +92,8 @@ const HOVER_HEIGHT = 120
 
 const STYLE_ID = 'candl-charts-controls'
 const STYLE = `
-.candl-controls { --cc-bg: #ffffff; --cc-fg: #1f2430; --cc-hint: #6b7280; --cc-border: #d9dde6; --cc-hover: #eef0f4; --cc-ring: #5b8def; --cc-shadow: 0 6px 18px rgba(20, 24, 36, 0.16); }
-.candl-controls[data-theme="dark"] { --cc-bg: #1e2128; --cc-fg: #e6e8ee; --cc-hint: #9aa1ad; --cc-border: #343944; --cc-hover: #2a2e37; --cc-ring: #7aa2ff; --cc-shadow: 0 6px 18px rgba(0, 0, 0, 0.32); }
+.candl-controls { --cc-bg: #ffffff; --cc-fg: #1f2430; --cc-hint: #6b7280; --cc-border: #d9dde6; --cc-hover: #eef0f4; --cc-ring: #5b8def; --cc-shadow: 0 6px 18px rgba(20, 24, 36, 0.16) }
+.candl-controls[data-theme="dark"] { --cc-bg: #1e2128; --cc-fg: #e6e8ee; --cc-hint: #9aa1ad; --cc-border: #343944; --cc-hover: #2a2e37; --cc-ring: #7aa2ff; --cc-shadow: 0 6px 18px rgba(0, 0, 0, 0.32) }
 .candl-controls { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
 .candl-nav, .candl-pane-buttons { position: absolute; display: flex; opacity: 0; pointer-events: none; transition: opacity 120ms; }
 .candl-nav { gap: 8px; transform: translateX(-50%); }
@@ -112,10 +110,6 @@ const STYLE = `
 .candl-pane-buttons.is-compact { gap: 4px; }
 .candl-pane-buttons.is-compact button { width: 24px; height: 24px; }
 .candl-pane-buttons.is-compact svg { width: 14px; height: 14px; }
-.candl-row-buttons { position: absolute; display: flex; gap: 4px; opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity 120ms; }
-.candl-row-buttons.is-shown, .candl-row-buttons:focus-within { opacity: 1; pointer-events: auto; }
-.candl-row-buttons button { width: 24px; height: 24px; border: 1px solid var(--cc-border); background: var(--cc-bg); }
-.candl-row-buttons svg { width: 15px; height: 15px; }
 .candl-bar-details { position: absolute; z-index: 1; min-width: 190px; padding: 8px 10px 9px; border: 1px solid var(--cc-border); border-radius: 4px; background: var(--cc-bg); color: var(--cc-fg); box-shadow: var(--cc-shadow); font: 12px/18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
 .candl-bar-details[hidden] { display: none; }
 .candl-bar-details-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--cc-border); }
@@ -125,7 +119,7 @@ const STYLE = `
 .candl-bar-details dd { margin: 0; text-align: right; }
 .candl-bar-details dd.is-up { color: var(--cc-up); }
 .candl-bar-details dd.is-down { color: var(--cc-down); }
-@media (hover: none) { .candl-controls [data-show="hover"] { display: none; } }
+@media (hover: none) { .candl-nav[data-show="hover"], .candl-pane-buttons[data-show="hover"] { display: none; } }
 @media (prefers-reduced-motion: reduce) { .candl-nav, .candl-pane-buttons { transition: none; } }
 `
 
@@ -178,6 +172,12 @@ export interface ControlsHost {
   movePane(indicatorId: string, step: -1 | 1): void
   removeIndicator(indicatorId: string): void
   setIndicatorVisible(indicatorId: string, visible: boolean): void
+  /** The indicator's code, read-only, in a dialog (the legend row's { }). */
+  openSource(indicatorId: string): void
+  /** Each row's buttons' width, and the row they show on: the legend draws the row's backing under them. */
+  rowChrome(widths: ReadonlyMap<string, number>, active: string | null): void
+  /** The legend rows' buttons (their chunk); null if it failed. */
+  rowButtons(): Promise<typeof import('./legend-buttons') | null>
   /** For the bar-details card: the bars, the bar length, the card's title and the up and down colours. */
   candles(): readonly Candle[]
   intervalMs(): number
@@ -198,13 +198,16 @@ export class ChartControls {
   private pane: Resolved<PaneButton, PaneButtonContext>
   private indicator: Resolved<IndicatorButton, PaneButtonContext>
   private readonly rows: HTMLDivElement
-  rowBoxes: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }> = []
-  private rowKey = ''
-  /** Each row's buttons by the row's id, and where they were last put: found and moved only when that changes. */
-  private rowGroups = new Map<string, { group: HTMLElement; top: string; left: string }>()
+  rowBoxes: readonly LegendRowBox[] = []
+  /** The rows' buttons, fetched with the first row. */
+  private rowButtons: import('./legend-buttons').RowButtons | null = null
+  private rowButtonsLoad = false
   /** Where the canvas sits in the container, read once until the layout changes (layout()). */
   private canvasPlace: { top: number; left: number } | null = null
   private hoveredRow: string | null = null
+  /** The row a button of which has the keyboard focus. */
+  private focusedRow: string | null = null
+  private rowWidths = new Map<string, number>()
   private hoveredPane: string | null = null
   private barDetailsOn: boolean
   private readonly details: HTMLDivElement
@@ -268,7 +271,6 @@ export class ChartControls {
     listen(this.root, 'dblclick', (event) => event.stopPropagation())
     listen(this.nav, 'click', (event) => this.onNavClick(event))
     listen(this.panes, 'click', (event) => this.onPaneClick(event))
-    listen(this.rows, 'click', (event) => this.onRowClick(event))
   }
 
   setOptions(options: ControlsOptions): void {
@@ -280,7 +282,7 @@ export class ChartControls {
     if (options.pane !== undefined) this.pane = resolveGroup(options.pane, PANE_BUTTONS, 'pane')
     if (options.indicator !== undefined) {
       this.indicator = resolveGroup(options.indicator, INDICATOR_BUTTONS, 'indicator')
-      this.rowKey = ''
+      this.rowButtons?.reset()
       this.renderRows()
     }
     this.renderNav()
@@ -297,7 +299,7 @@ export class ChartControls {
     this.nav.setAttribute('aria-label', words().chartView)
     this.renderNav()
     this.paneKey = ''
-    this.rowKey = ''
+    this.rowButtons?.reset()
     this.renderPanes()
     this.renderRows()
   }
@@ -325,6 +327,7 @@ export class ChartControls {
   destroy(): void {
     this.cancelHold()
     for (const cleanup of this.cleanups.splice(0)) cleanup()
+    this.rowButtons?.destroy()
     this.root.remove()
   }
 
@@ -381,50 +384,45 @@ export class ChartControls {
   }
 
   /** Where the legend drew each indicator's row: its buttons go just after it. */
-  setRows(rows: ReadonlyArray<{ id: string; y: number; right: number; hidden: boolean }>): void {
+  setRows(rows: readonly LegendRowBox[]): void {
     this.rowBoxes = rows
     this.renderRows()
   }
 
+  /** How wide a row's buttons are, with the space before them (none: 0). */
+  rowWidth(id: string): number {
+    return this.rowWidths.get(id) ?? 0
+  }
+
   private renderRows(): void {
-    const { show, buttons } = this.indicator
-    const rows = show === 'never' ? [] : this.rowBoxes
-    const key = rows.map((row) => `${row.id}|${row.hidden}`).join('~') + `#${show}#${buttons.length}#${localeVersion()}`
-    if (key !== this.rowKey) {
-      this.rowKey = key
-      const said = words()
-      this.rows.innerHTML = rows.map((row) => {
-        const markup = buttons.map((button, index) => {
-          if (typeof button !== 'string') {
-            return `<button type="button" data-custom="${index}" aria-label="${escapeHtml(button.title)}" title="${escapeHtml(button.title)}">${iconMarkup(button.icon, button)}</button>`
-          }
-          if (button === 'visibility') {
-            const title = escapeHtml(row.hidden ? said.showIndicator : said.hideIndicator)
-            return `<button type="button" data-row-button="visibility" aria-label="${title}" title="${title}">${row.hidden ? ICONS.eyeOff : ICONS.eye}</button>`
-          }
-          if (button === 'settings') {
-            const title = escapeHtml(said.indicatorSettings)
-            return `<button type="button" data-row-button="settings" aria-label="${title}" title="${title}">${ICONS.settings}</button>`
-          }
-          const remove = escapeHtml(said.removeIndicator)
-          return `<button type="button" data-row-button="remove" aria-label="${remove}" title="${remove}">${ICONS.remove}</button>`
-        }).join('')
-        return `<div class="candl-row-buttons" role="toolbar" aria-label="${escapeHtml(said.indicator)}" data-show="${show}" data-row="${escapeHtml(row.id)}">${markup}</div>`
-      }).join('')
-      this.rowGroups = new Map([...this.rows.querySelectorAll<HTMLElement>('[data-row]')].map((group) => [group.dataset.row ?? '', { group, top: '', left: '' }]))
+    const rows = this.indicator.show === 'never' ? [] : this.rowBoxes
+    if (!this.rowButtons) {
+      if (rows.length === 0 || this.rowButtonsLoad) return
+      this.rowButtonsLoad = true
+      void this.host.rowButtons().then((feature) => {
+        this.rowButtonsLoad = false
+        if (!feature || !this.root.isConnected) return
+        this.rowButtons = new feature.RowButtons(this.rows, {
+          host: this.host,
+          group: () => this.indicator,
+          hovered: () => this.hoveredRow,
+          leave: () => { this.hoveredRow = null },
+          focus: (id) => this.focusRow(id),
+          place: () => this.canvasOffset(),
+          run: (action) => this.run(action),
+        })
+        this.renderRows()
+      })
+      return
     }
-    // The rows move with the crosshair (a value's text grows and shrinks): no reading of the page's layout here,
-    // and a row's buttons are only moved when their place changed.
-    const { top, left } = this.canvasOffset()
-    for (const row of rows) {
-      const held = this.rowGroups.get(row.id)
-      if (!held) continue
-      const rowTop = `${top + row.y}px`
-      const rowLeft = `${left + Math.round(row.right) + 8}px`
-      if (held.top !== rowTop) held.group.style.top = held.top = rowTop
-      if (held.left !== rowLeft) held.group.style.left = held.left = rowLeft
-      held.group.classList.toggle('is-shown', show === 'always' || row.id === this.hoveredRow)
-    }
+    this.rowWidths = new Map(this.rowButtons.render(rows))
+    this.syncRowChrome()
+  }
+
+  /** The legend draws the active row's backing under its buttons: the one under the keyboard, else the pointer. */
+  private syncRowChrome(): void {
+    const active = this.focusedRow ?? this.hoveredRow
+    this.host.rowChrome(this.rowWidths, active !== null && this.rowWidths.has(active) ? active : null)
   }
 
   private showRow(id: string | null): void {
@@ -432,27 +430,13 @@ export class ChartControls {
     this.hoveredRow = id
     const always = this.indicator.show === 'always'
     this.rows.querySelectorAll<HTMLElement>('[data-row]').forEach((group) => group.classList.toggle('is-shown', always || group.dataset.row === id))
+    this.syncRowChrome()
   }
 
-  private onRowClick(event: MouseEvent): void {
-    const button = (event.target as Element).closest<HTMLElement>('button')
-    const id = button?.closest<HTMLElement>('[data-row]')?.dataset.row
-    if (!button || !id) return
-    const custom = button.dataset.custom
-    if (custom !== undefined) {
-      const entry = this.indicator.buttons[Number(custom)]
-      if (entry && typeof entry !== 'string') this.run(() => entry.onClick({ chart: this.host.chart, indicatorId: id }))
-      return
-    }
-    if (button.dataset.rowButton === 'visibility') {
-      const row = this.rowBoxes.find((entry) => entry.id === id)
-      this.host.setIndicatorVisible(id, row ? row.hidden : true)
-    } else if (button.dataset.rowButton === 'settings') {
-      (this.host.chart as { openIndicatorSettings(id: string): void }).openIndicatorSettings(id)
-    } else if (button.dataset.rowButton === 'remove') {
-      this.host.removeIndicator(id)
-      this.hoveredRow = null
-    }
+  private focusRow(id: string | null): void {
+    if (id === this.focusedRow) return
+    this.focusedRow = id
+    this.syncRowChrome()
   }
 
   private paneButton(button: PaneButton, title: string, svg: string): string {
@@ -488,7 +472,7 @@ export class ChartControls {
       const onButtons = target?.closest?.('[data-row]') as HTMLElement | null
       if (onButtons) this.showRow(onButtons.dataset.row ?? null)
       else if (event.buttons === 0) {
-        const row = this.rowBoxes.find((box) => Math.abs(y - box.y) <= 10 && x >= 0 && x <= box.right + 8 + 24 * this.indicator.buttons.length + 8)
+        const row = this.rowBoxes.find((box) => Math.abs(y - box.y) <= ROW.height / 2 && x >= 0 && x <= box.right + (this.rowWidths.get(box.id) ?? 0) + ROW.pad)
         this.showRow(row?.id ?? null)
       }
     }

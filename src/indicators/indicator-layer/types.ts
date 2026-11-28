@@ -74,6 +74,8 @@ export interface IndicatorLegendRow {
   offscreen?: boolean
   /** The script places orders: its row has a Report button. */
   strategy?: boolean
+  /** Its code can be shown: a script's, or the function a custom indicator was made from. */
+  source?: boolean
 }
 
 /** A pane scale stretched about its middle (zoom) and shifted (offset, in its own heights). */

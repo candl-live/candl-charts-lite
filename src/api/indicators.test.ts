@@ -58,6 +58,14 @@ describe('a custom indicator', () => {
     expect(outputs[0].values[5]).toBe(candles[5].close)
   })
 
+  it('keeps its function\'s text for the legend\'s { }; a bound function has none to show', () => {
+    const calc = (data: readonly BarData[]): number[] => data.map((bar) => bar.close * 2)
+    defineCustomIndicator('TWICE', calc)
+    expect(getIndicator(resolveIndicator('TWICE')!.id)!.source).toBe(calc.toString())
+    defineCustomIndicator('BOUND', calc.bind(null))
+    expect(getIndicator(resolveIndicator('BOUND')!.id)!.source).toBeUndefined()
+  })
+
   it('draws one line per key when it returns several', () => {
     defineCustomIndicator('BAND', (data) => ({ upper: data.map((bar) => bar.high), lower: data.map((bar) => bar.low) }), { colors: ['#111111', '#222222'] })
     const outputs = bars(resolveIndicator('BAND'))

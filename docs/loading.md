@@ -11,7 +11,9 @@ The chart itself is one small file and the core chunk it imports: about 270 kB, 
 | The script parser | only to show where a script has a syntax error | about 34 kB |
 | The top bar | the chart is made with the `topBar` option, `setTopBar` shows it, or `openIndicatorMenu()` is called | about 11 kB |
 | The indicator popup | it first opens | about 7 kB |
+| The buttons after the indicators' legend rows (eye, gear, `{ }`, ×) | the first indicator row shows | about 3 kB |
 | An indicator's settings | they first open | about 4 kB |
+| An indicator's code (the row's `{ }`) | it first opens | about 2 kB |
 | The right-click menus | the first right-click on the chart | about 3 kB |
 | The chart settings | they first open | about 8 kB |
 | The bar over a selection | a drawing or an indicator is first selected | about 4 kB |
@@ -23,7 +25,7 @@ The chart itself is one small file and the core chunk it imports: about 270 kB, 
 | The bars' shared words and colours | with the first of the bars | about 2 kB |
 | The logo | the logo shows (the default; `logo: false` turns it off) | about 2 kB |
 
-Indicators of your own (`createCustomIndicator`) need none of these.
+Indicators of your own (`createCustomIndicator`) compute with none of these; their legend rows fetch only the buttons.
 
 `dist/candl-charts.js` and `dist/chunks/` hold the same code left readable, for a bundler to minify; served as they are, they are about a quarter larger (the core is about 113 kB gzipped). The build fails when the core, a chunk or the UMD file grows past its budget (`scripts/check-entry.mjs`).
 

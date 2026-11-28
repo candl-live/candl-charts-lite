@@ -23,7 +23,7 @@ test.describe('loading on first use', () => {
     expect(bare.chunks().filter((chunk) => chunk !== 'index')).toEqual([])
   })
 
-  test('an indicator of your own computes with only the core', async ({ page }) => {
+  test('an indicator of your own computes with only the core; its legend row fetches only its buttons', async ({ page }) => {
     const watch = await openHarness(page)
     await page.evaluate(async () => {
       const chart = window.makeChart('chart', { options: { logo: false } })
@@ -31,7 +31,8 @@ test.describe('loading on first use', () => {
       await window.settled()
     })
     await expect.poll(() => legendValues(page)).toMatch(/\d/)
-    expect(watch.chunks().filter((chunk) => chunk !== 'index')).toEqual([])
+    await page.waitForSelector('#chart [data-row-button]', { state: 'attached' })
+    expect(watch.chunks().filter((chunk) => chunk !== 'index')).toEqual(['legend-buttons'])
   })
 
   test('a built-in indicator returns its id at once, then its script loads and it shows values', async ({ page }) => {

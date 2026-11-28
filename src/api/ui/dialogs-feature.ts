@@ -20,3 +20,8 @@ export function openIndicatorSettings(chrome: ChartChrome, id: string): void {
 export function openDrawingSettings(chrome: ChartChrome, id: string): void {
   import('./drawing-settings').then((dialog) => chrome.host.disposed() || dialog.openDrawingSettings(chrome, id), (error: unknown) => failed(chrome, error))
 }
+
+/** An indicator's code, read-only, with a Copy button (the legend row's { }). */
+export function openIndicatorSource(chrome: ChartChrome, id: string): void {
+  import('./indicator-source').then((dialog) => chrome.host.disposed() || dialog.openIndicatorSource(chrome, id), (error: unknown) => failed(chrome, error))
+}

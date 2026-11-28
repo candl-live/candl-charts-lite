@@ -36,6 +36,8 @@ npm run soak:chrome           # the soak in the installed Chrome, shown, with CP
 #                   Chrome DevTools opens (Performance, Load profile). The indicator workers aren't sampled
 ```
 
+`test/coverage.md` lists candl.live's own test cases that are about the chart, each with the package test that checks it (or why there is none) and its result on the last run.
+
 Every push and pull request runs the type check, the unit tests, the build and the browser tests (`.github/workflows/ci.yml`); the frame-rate, frame-time and target-rate tests are left to a machine of your own.
 
 The source is in `src/`: `api/` (what a page calls), `surface/` (the canvas, scales and layers), `chart/` (chart types, themes, scales), `indicators/`, `drawings/` and `core/`. No file is over 1,000 lines; a part that grows past that becomes a folder with an `index.ts`.

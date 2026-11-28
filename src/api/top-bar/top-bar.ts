@@ -13,7 +13,7 @@ import { CHART_TYPE_GROUPS, chartTypeIcon, chartTypeName } from './chart-types'
 import { DropMenu } from './drop-menu'
 import type { IndicatorMenu } from './indicator-menu'
 import { usableItems, usablePeriods } from './items'
-import { CUSTOM_MAX, CUSTOM_UNITS, customPeriod, periodLabel, periodName, periodSections, sameLength, samePeriod, unitWord, type Section } from './periods'
+import { CUSTOM_MAX, customPeriod, customUnits, periodLabel, periodName, periodSections, sameLength, samePeriod, unitWord, type Section } from './periods'
 import { ensureStyle, ICONS, paint } from './style'
 
 export { periodLabel } from './periods'
@@ -334,7 +334,7 @@ export class TopBar {
     const input = root?.querySelector<HTMLInputElement>('input[data-key="count"]')
     const unit = root?.querySelector<HTMLSelectElement>('select[data-key="unit"]')
     if (!input || !unit) return false
-    const typed = customPeriod(input.value, unit.value)
+    const typed = customPeriod(input.value, unit.value, this.customUnits())
     input.setAttribute('aria-invalid', String(!typed))
     if (!typed) {
       input.focus()
@@ -347,6 +347,12 @@ export class TopBar {
     if (!this.settings?.periods.some((entry) => samePeriod(period, entry))) this.addPeriod(period)
     if (!samePeriod(this.chart.getPeriod(), period)) this.chart.setPeriod(period)
     return true
+  }
+
+  /** The custom row's units: topBar.customPeriodUnits as given to init, else all of them. */
+  private customUnits(): ReturnType<typeof customUnits> {
+    const given = this.chrome?.options.topBar
+    return customUnits(typeof given === 'object' && given !== null ? given.customPeriodUnits : undefined)
   }
 
   private periodMarkup(): string {
@@ -367,7 +373,7 @@ export class TopBar {
     const custom = settings.customPeriod
       ? `<div class="candl-pop-custom" role="group" aria-label="${escapeHtml(w.periodCustom)}">`
         + `<input type="number" min="1" max="${CUSTOM_MAX}" step="1" inputmode="numeric" placeholder="45" data-key="count" aria-label="${escapeHtml(w.periodCount)}">`
-        + `<select data-key="unit" aria-label="${escapeHtml(w.periodUnit)}">${CUSTOM_UNITS.map((unit) =>
+        + `<select data-key="unit" aria-label="${escapeHtml(w.periodUnit)}">${this.customUnits().map((unit) =>
           `<option value="${unit}">${escapeHtml(unit === 'minute' ? w.periodMin : unitWord(w, unit, false))}</option>`).join('')}</select>`
         + `<button type="button" data-add data-key="add">${escapeHtml(w.periodAdd)}</button></div>`
       : ''

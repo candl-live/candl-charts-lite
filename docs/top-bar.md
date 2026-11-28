@@ -20,7 +20,7 @@ init('chart', {
       onClick: ({ chart }) => share(chart.toImage()),
     }],
     periods: [{ span: 1, type: 'day' }, { span: 1, type: 'week' }, { span: 1, type: 'month', label: 'Month' }],
-    customPeriod: false,
+    customPeriodUnits: ['day', 'week', 'month'],   // a loader of daily bars: no minutes or hours in the custom row
     onSymbolClick: ({ chart }) => openMySymbolSearch(chart),
   },
 })
@@ -36,10 +36,11 @@ chart.getTopBar()                            // { show, items, periods, customPe
 | `items` | The items, in order: `'symbol'`, `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'` (pushes what follows to the right) and buttons of your own | `['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
 | `periods` | The periods the time frame menu lists, each `{ span, type, label? }` | 1m, 3m, 5m, 15m, 30m, 1h, 4h, 1D, 1W, 1M |
 | `customPeriod` | The menu's last row: a number, a unit and Add, for a period of your own | `true` |
+| `customPeriodUnits` | The units that row offers, of `'minute'`, `'hour'`, `'day'`, `'week'` and `'month'`: those your data loader answers. Read from the options given to `init`; `setTopBar` doesn't change it and `getTopBar` doesn't return it | all five |
 | `onSymbolClick` | Makes the market a button that calls this with `{ chart }` (your own symbol search); without it the market is a label | `null` |
 
 - **The market** is the symbol's `logo` (an image address, given to `setSymbol`) and its ticker in bold; its `name` is the tooltip. It follows `setSymbol`. There is no data source or account in the bar.
-- **The time frame menu** says the period short (`1m`, `4h`, `1D`) with a mark in its corner. It lists the periods under MINUTES, HOURS and DAYS (seconds and years in sections of their own), each section folding; a pick calls `setPeriod`. With `customPeriod`, a number from 1 to 999 and a unit (min, hour, day, week, month) and Add sets that period and lists it for this chart. Offer only periods your data loader answers.
+- **The time frame menu** says the period short (`1m`, `4h`, `1D`) with a mark in its corner. It lists the periods under MINUTES, HOURS and DAYS (seconds and years in sections of their own), each section folding; a pick calls `setPeriod`. With `customPeriod`, a number from 1 to 999 and a unit (min, hour, day, week, month, or those `customPeriodUnits` names) and Add (or Enter) sets that period and lists it for this chart; a number that isn't one is marked, and a period as long as one listed (60 minutes, 7 days) picks that one. Offer only periods your data loader answers.
 - **The chart type menu** shows the chart type's icon with a corner mark. It lists the 19 types in two columns, under Bars & candles, Lines & areas and Re-binned; a pick calls `setStyles({ candle: { type } })`.
 - **Indicators** opens and closes the [indicator menu](#the-indicator-menu) beside it.
 - **The picture** (a camera with a corner mark) opens a menu: Download image (`toImage()` as a PNG named after the ticker and period, e.g. `BTCUSDT-1D.png`), Copy image (to the clipboard, where the page may write one) and Open in new tab.

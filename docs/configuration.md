@@ -135,6 +135,7 @@ Full details are in [Top bar, indicator menu, right bar and logo](top-bar.md) an
 | `topBar.items` | In order: `'symbol'`, `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'`, and buttons of your own `{ icon, title, onClick }` | `['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
 | `topBar.periods` | The periods the time frame menu lists, each `{ span, type, label? }` | 1m, 3m, 5m, 15m, 30m, 1h, 4h, 1D, 1W, 1M |
 | `topBar.customPeriod` | The menu's row for a period of your own | `true` |
+| `topBar.customPeriodUnits` | The units that row offers (of minute, hour, day, week, month); read at `init` | all five |
 | `topBar.onSymbolClick` | Makes the market a button that calls this | none |
 | `bottomBar` | `true`, `false`, or `{ show, ranges, goTo, clock }` | off |
 | `bottomBar.ranges` | The period each range switches to; `null` leaves it out | 1D 1m, 5D 5m, 1M 30m, 3M 1h, 6M 4h, YTD 1D, 1Y 1D, 5Y 1W, All 1W |

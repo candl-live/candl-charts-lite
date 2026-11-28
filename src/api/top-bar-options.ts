@@ -24,6 +24,11 @@ export interface TopBarOptions {
   periods?: readonly TopBarPeriod[]
   /** The 'periods' menu's row for a period of your own (a number and a unit, and Add). Default true. */
   customPeriod?: boolean
+  /**
+   * The units the custom row offers, of 'minute', 'hour', 'day', 'week' and 'month' (those your data loader can
+   * answer). Default all five. Read from the options given to init: setTopBar doesn't change it.
+   */
+  customPeriodUnits?: ReadonlyArray<Period['type']>
   /** Makes the 'symbol' item a button: called when it's pressed, e.g. to open your own symbol search. Without it the item is a label. */
   onSymbolClick?: ((context: MainButtonContext) => void) | null
 }

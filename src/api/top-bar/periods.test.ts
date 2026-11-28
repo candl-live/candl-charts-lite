@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultTopBar } from '../top-bar-options'
 import { chartTypeName, CHART_TYPE_GROUPS } from './chart-types'
-import { customPeriod, periodLabel, periodName, periodSections } from './periods'
+import { customPeriod, customUnits, periodLabel, periodName, periodSections } from './periods'
 import { uiWords } from './words'
 import { CHART_TYPES } from '../styles'
 
@@ -38,6 +38,16 @@ describe('the time frame menu', () => {
     for (const [span, unit] of [['0', 'minute'], ['1000', 'hour'], ['1.5', 'day'], ['', 'day'], ['-3', 'day'], ['abc', 'day'], ['5', 'second'], ['5', 'year'], ['5', 'fortnight']]) {
       expect(customPeriod(span, unit)).toBeNull()
     }
+  })
+
+  it('offers the units customPeriodUnits names, in their usual order, and takes only those', () => {
+    expect(customUnits(undefined)).toEqual(['minute', 'hour', 'day', 'week', 'month'])
+    expect(customUnits(['month', 'day', 'week'])).toEqual(['day', 'week', 'month'])
+    expect(customUnits(['second', 'year'])).toEqual(['minute', 'hour', 'day', 'week', 'month'])
+    expect(customUnits([])).toEqual(['minute', 'hour', 'day', 'week', 'month'])
+    const units = customUnits(['day', 'week', 'month'])
+    expect(customPeriod('2', 'day', units)).toEqual({ span: 2, type: 'day' })
+    expect(customPeriod('45', 'minute', units)).toBeNull()
   })
 })
 

@@ -22,10 +22,12 @@ const chart = init('chart', {
   topBar: {
     items: ['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen'],
     periods: live
-      ? [{ span: 1, type: 'minute' }, { span: 5, type: 'minute' }, { span: 15, type: 'minute' }, { span: 1, type: 'hour' }]
+      ? [{ span: 1, type: 'minute' }, { span: 5, type: 'minute' }, { span: 15, type: 'minute' }, { span: 1, type: 'hour' }, { span: 4, type: 'hour' }]
       : [{ span: 1, type: 'day' }, { span: 1, type: 'week' }, { span: 1, type: 'month' }],
-    // No row for a time frame of your own: the loaders below answer only the periods listed.
-    customPeriod: false,
+    // The menu's last row adds a time frame of your own: a number and a unit. The loaders below make any number of the
+    // units offered here from their finest bars (the sample's days; ?live's minutes), so the row offers only those.
+    customPeriod: true,
+    customPeriodUnits: live ? ['minute', 'hour', 'day'] : ['day', 'week', 'month'],
     onSymbolClick: ({ chart }) => console.log('symbol pressed:', chart.getSymbol()?.ticker),
   },
 
@@ -42,7 +44,7 @@ const chart = init('chart', {
   },
 
   // The bar under the chart: range buttons, Go to and the time in UTC. Each range switches to a period the loader below
-  // answers (null leaves a button out): the sample has daily, weekly and monthly bars; ?live has 1m, 5m, 15m and 1h.
+  // answers (null leaves a button out): the sample has days, weeks and months; ?live has minutes, hours and days.
   bottomBar: {
     ranges: live
       ? { '1D': { span: 1, type: 'minute' }, '5D': { span: 5, type: 'minute' }, '1M': { span: 1, type: 'hour' }, '3M': { span: 1, type: 'hour' },
@@ -190,8 +192,11 @@ const chart = init('chart', {
   },
 })
 window.chart = chart
+// Lengths in ms, and a Monday (5 Jan 1970, UTC) that weeks of bars count from.
+const MINUTE = 60_000, HOUR = 3_600_000, DAY = 86_400_000, WEEK = 7 * DAY, MONDAY = 4 * DAY
+
 if (live) {
-  // ?live: a made-up market on 1-minute bars that ticks every second, shown in 1m, 5m, 15m or 1h bars.
+  // ?live: a made-up market on 1-minute bars that ticks every second, shown in bars of any number of minutes, hours or days.
   chart.setSymbol({ ticker: 'LIVE-DEMO', name: 'A made-up live market', exchange: 'Demo Exchange', logo: LIVE_LOGO })
   chart.setPeriod({ span: 1, type: 'minute' })
   chart.setStyles({ candle: { priceMark: { last: { countdown: true } } } })
@@ -199,12 +204,27 @@ if (live) {
 } else {
   chart.setSymbol({ ticker: 'TestSymbol', name: 'Sample daily bars', exchange: 'Demo Exchange', logo: SAMPLE_LOGO })
   chart.setPeriod({ span: 1, type: 'day' })
-  // 978 daily bars, from demo/sample-ohlcv.json, and the same as weekly and monthly bars.
+  // 978 daily bars, from demo/sample-ohlcv.json, joined into bars of any number of days, weeks or months.
   const daily = await fetch('./sample-ohlcv.json').then((response) => response.json())
-  const byPeriod = { day: daily, week: aggregate(daily, weekOf), month: aggregate(daily, monthOf) }
-  chart.setDataLoader({
-    getBars: ({ period, callback }) => callback(byPeriod[period.type] ?? [], false),
-  })
+  chart.setDataLoader(sampleLoader(daily))
+}
+
+/** The sample's daily bars as bars of any number of days, weeks or months (each made once, then kept). */
+function sampleLoader(daily) {
+  // The sample's bars open at 16:00 UTC: N-day bars do too. Weeks open on Monday and months on the 1st, at 00:00 UTC.
+  const dayAt = daily.length ? daily[0].timestamp % DAY : 0
+  const made = new Map()
+  return {
+    getBars: ({ period, callback }) => {
+      if (period.type !== 'day' && period.type !== 'week' && period.type !== 'month') {
+        console.warn(`demo: the sample has daily bars, so no ${period.span} ${period.type} bars`)
+        return callback([], false)
+      }
+      const key = `${period.span} ${period.type}`
+      if (!made.has(key)) made.set(key, period.span === 1 && period.type === 'day' ? daily : aggregate(daily, bucketOf(period, dayAt).start))
+      callback(made.get(key), false)
+    },
+  }
 }
 
 /** A round logo for the top bar, as an inline SVG: any image URL works (setSymbol's `logo`). */
@@ -231,23 +251,34 @@ function aggregate(bars, bucketOf) {
   return out
 }
 
-/** The Monday (UTC) of a time's week, and the first of its month. */
-function weekOf(timestamp) {
-  const day = new Date(timestamp)
-  const start = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate())
-  return start - ((day.getUTCDay() + 6) % 7) * 86_400_000
+/** A period's length in ms (minutes, hours, days and weeks), or 0 for one of no fixed length. */
+function periodLength(period) {
+  return ({ minute: MINUTE, hour: HOUR, day: DAY, week: WEEK }[period.type] ?? 0) * period.span
 }
-function monthOf(timestamp) {
-  const day = new Date(timestamp)
-  return Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), 1)
+
+/**
+ * Where a bar of `period` starts: `start(time)` for the bar a time is in, `next(start)` for the one after. Minutes and
+ * hours count from 1 Jan 1970 (UTC), days too at `dayAt` past midnight, weeks from a Monday, months from January 1970.
+ */
+function bucketOf(period, dayAt = 0) {
+  if (period.type === 'month') {
+    const start = (time) => {
+      const day = new Date(time)
+      const months = (day.getUTCFullYear() - 1970) * 12 + day.getUTCMonth()
+      return Date.UTC(1970, months - (((months % period.span) + period.span) % period.span), 1)
+    }
+    return { start, next: (begin) => { const day = new Date(begin); return Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + period.span, 1) } }
+  }
+  const length = periodLength(period)
+  const origin = period.type === 'week' ? MONDAY : period.type === 'day' ? dayAt : 0
+  return { start: (time) => time - ((((time - origin) % length) + length) % length), next: (begin) => begin + length }
 }
 
 /**
  * A data loader for a made-up market: minute bars on a random walk, history on request, a tick every second.
- * Each period it is asked for (1m, 5m, 15m, 1h) is the minute bars joined into bars of that length.
+ * Each period it is asked for (any number of minutes, hours or days) is the minute bars joined into bars of that length.
  */
 function liveLoader(lastPrice) {
-  const MINUTE = 60_000
   /** At most this many minutes of history, made as the chart scrolls back. */
   const MOST = 60 * 24 * 90
   const step = (price) => price * (1 + (Math.random() - 0.5) * 0.0016)
@@ -271,45 +302,47 @@ function liveLoader(lastPrice) {
       made.close = round(price)
       made.high = Math.max(made.high, made.close)
       made.low = Math.min(made.low, made.close)
-      bars.unshift(made)
+      bars.push(made)
       price = open
     }
-    return bars
+    return bars.reverse()
   }
-  const lengthOf = (period) => period.span * (period.type === 'hour' ? 60 : 1) * MINUTE
 
   /** Every minute bar made so far, oldest first; the last one is the live minute. */
   let minutes = []
-  /** Make `count` more minutes of history before the oldest one. */
+  /** Make `count` more minutes of history before the oldest one (up to MOST in all). */
   const older = (count) => {
-    const made = history(minutes[0].timestamp, Math.min(count, MOST - minutes.length), minutes[0].open)
+    const made = history(minutes[0].timestamp, Math.max(0, Math.min(count, MOST - minutes.length)), minutes[0].open)
     minutes = [...made, ...minutes]
   }
   let timer = null
   return {
     getBars: ({ type, timestamp, period, callback }) => {
-      const length = lengthOf(period)
-      const per = length / MINUTE
+      const length = period.type === 'week' ? 0 : periodLength(period)
+      if (!length) {
+        console.warn(`demo: the made-up market has minute bars, so no ${period.span} ${period.type} bars`)
+        return callback([], false)
+      }
       if (minutes.length === 0) {
         const now = Math.floor(Date.now() / MINUTE) * MINUTE
         minutes = [{ timestamp: now, open: lastPrice, high: lastPrice, low: lastPrice, close: lastPrice, volume: 0 }]
-        older(500)
       }
-      if (type === 'init') {
-        if (minutes.length < 500 * per) older(500 * per - minutes.length)
-        callback(aggregate(minutes, (time) => time - (time % length)).slice(-500), minutes.length < MOST)
-      } else if (type === 'backward') {
-        // Older bars as the chart scrolls back: 500 more each time, up to MOST minutes in all.
-        if (minutes[0].timestamp >= timestamp - 500 * length) older(500 * per)
-        const before = minutes.filter((minute) => minute.timestamp < timestamp)
-        callback(aggregate(before, (time) => time - (time % length)).slice(-500), minutes.length < MOST)
-      } else {
-        callback([])
-      }
+      if (type === 'forward') return callback([])
+      const bucket = (time) => time - (time % length)
+      // 500 bars before `until` (now, or the oldest bar on the chart as it scrolls back), and the minutes they need.
+      const until = type === 'backward' && timestamp ? timestamp : Infinity
+      const want = bucket(Math.min(until, minutes[minutes.length - 1].timestamp + MINUTE)) - 500 * length
+      if (minutes[0].timestamp > want) older(Math.ceil((minutes[0].timestamp - want) / MINUTE))
+      const bars = aggregate(minutes.filter((minute) => minute.timestamp < until), bucket)
+      // The oldest bar is cut short unless its first minute opens it: while there is more to make, the next page has it whole.
+      const whole = minutes.length < MOST && bars.length > 0 && bars[0].timestamp !== minutes[0].timestamp ? bars.slice(1) : bars
+      const page = whole.slice(-500)
+      callback(page, minutes.length < MOST || whole.length > page.length)
     },
     subscribeBar: ({ period, callback }) => {
-      const length = lengthOf(period)
+      const length = periodLength(period)
       clearInterval(timer)
+      if (!length || period.type === 'week') return
       timer = setInterval(() => {
         const minute = Math.floor(Date.now() / MINUTE) * MINUTE
         let current = minutes[minutes.length - 1]
@@ -322,7 +355,9 @@ function liveLoader(lastPrice) {
         Object.assign(current, { close, high: Math.max(current.high, close), low: Math.min(current.low, close), volume: current.volume + Math.round(Math.random() * 12) })
         // The bar of this period the live minute is in, as it is now.
         const start = minute - (minute % length)
-        callback(aggregate(minutes.filter((entry) => entry.timestamp >= start), () => start)[0])
+        let first = minutes.length - 1
+        while (first > 0 && minutes[first - 1].timestamp >= start) first -= 1
+        callback(aggregate(minutes.slice(first), () => start)[0])
       }, 1000)
     },
     unsubscribeBar: () => clearInterval(timer),

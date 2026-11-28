@@ -48,10 +48,16 @@ export function periodSections(periods: readonly TopBarPeriod[]): Array<{ sectio
     .filter((group) => group.entries.length > 0)
 }
 
-/** The custom row's period: a whole number from 1 to CUSTOM_MAX of one of its units, or null. */
-export function customPeriod(span: string, unit: string): Period | null {
+/** The units the custom row offers: those of CUSTOM_UNITS that `given` (topBar.customPeriodUnits) names, in CUSTOM_UNITS' order; all of them when it names none. */
+export function customUnits(given: unknown): readonly Unit[] {
+  const units = Array.isArray(given) ? CUSTOM_UNITS.filter((unit) => given.includes(unit)) : []
+  return units.length > 0 ? units : CUSTOM_UNITS
+}
+
+/** The custom row's period: a whole number from 1 to CUSTOM_MAX of one of its units (`units`, default all), or null. */
+export function customPeriod(span: string, unit: string, units: readonly Unit[] = CUSTOM_UNITS): Period | null {
   const text = span.trim()
-  if (!/^\d{1,3}$/.test(text) || !CUSTOM_UNITS.includes(unit as Unit)) return null
+  if (!/^\d{1,3}$/.test(text) || !units.includes(unit as Unit)) return null
   const period = { span: Number(text), type: unit as Unit }
   return period.span >= 1 && period.span <= CUSTOM_MAX && isPeriod(period) ? period : null
 }

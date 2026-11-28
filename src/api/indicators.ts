@@ -2,6 +2,7 @@ import { defineIndicator, definedIndicator } from '../indicators/extras'
 import type { IndicatorDef, IndicatorOutput } from '../indicators/types'
 import { INDICATOR_CATALOGUE, type IndicatorCatalogueEntry } from './indicator-catalogue'
 import { toBarData } from './bars'
+import { getScript, SCRIPT_PREFIX } from './scripts'
 import type { BarData } from './types'
 
 /** Where an indicator draws: over the price ('main') or in a pane of its own below it ('separate'). */
@@ -78,6 +79,8 @@ const customNames = new Map<string, string>()
 export function resolveIndicator(name: string): ResolvedIndicator | null {
   if (typeof name !== 'string' || name.trim() === '') return null
   const key = name.trim()
+  // A saved script's indicator, while the script is in the list.
+  if (key.startsWith(SCRIPT_PREFIX)) return getScript(key.slice(SCRIPT_PREFIX.length)) ? definedIndicator(key) ?? null : null
   const custom = customNames.get(key)
   if (custom) return definedIndicator(custom) ?? null
   const upper = key.toUpperCase()

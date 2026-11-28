@@ -3,6 +3,25 @@ import type { IndicatorInstance } from '../indicators/runtime'
 import { plotKeys, type StyledParts } from '../indicators/style'
 import { resolveIndicator, type IndicatorPane, type ResolvedIndicator } from './indicators'
 
+export interface CreateIndicatorOptions {
+  /** Its inputs, e.g. { length: 50 }; any left out keep their defaults. An on/off input takes true or false. */
+  params?: IndicatorParams
+  /** Draw over the price ('main') or in a pane of its own ('separate'); default: where the indicator belongs. */
+  pane?: IndicatorPane
+}
+
+/** An indicator on a chart, as getIndicators lists it. */
+export interface ChartIndicator {
+  /** What removeIndicator takes. */
+  id: string
+  name: string
+  params: Record<string, number>
+  pane: IndicatorPane
+  visible: boolean
+  /** Line colours by line name, where they were changed with updateIndicator. */
+  colors?: Record<string, string>
+}
+
 /** An indicator's inputs as given: numbers, or true/false for an on/off input. */
 export type IndicatorParams = Record<string, number | boolean>
 
@@ -21,7 +40,8 @@ export function mergedParams(current: Readonly<Record<string, number>>, given: I
   const next = { ...current }
   if (typeof given !== 'object' || given === null) return next
   for (const [key, value] of Object.entries(given)) {
-    if (!definition.params.some((param) => param.key === key)) {
+    // A script's inputs are known once the script engine has looked at it: until then any is taken.
+    if (!definition.params.some((param) => param.key === key) && !(definition.id.startsWith('script:') && definition.params.length === 0)) {
       const known = definition.params.map((param) => param.key).join(', ') || 'none'
       console.warn(`[candl-charts] ${name} has no input "${key}"; its inputs are: ${known}`)
     } else if (typeof value === 'boolean') next[key] = value ? 1 : 0
@@ -63,7 +83,7 @@ export function lineColors(styles: Readonly<Record<string, { color?: unknown }>>
 }
 
 /** The indicators on a chart, as getIndicators lists them: `names` holds the name each was added by. */
-export function listedIndicators(instances: readonly IndicatorInstance[], names: ReadonlyMap<string, string>): import('./chart').ChartIndicator[] {
+export function listedIndicators(instances: readonly IndicatorInstance[], names: ReadonlyMap<string, string>): ChartIndicator[] {
   return instances.map((instance) => {
     const definition = resolveIndicator(names.get(instance.uid) ?? '')
     const placement = instance.placement ?? definition?.placement ?? 'overlay'

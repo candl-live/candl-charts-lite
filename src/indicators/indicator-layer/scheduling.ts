@@ -1,10 +1,8 @@
 import type { Candle } from '../../core/types'
 import type { ComputedIndicator, IndicatorInstance } from '../runtime'
-import { customScriptId } from '../custom-ids'
 import type { IndicatorStrategy } from '../types'
 import { RECOMPUTE_THROTTLE_MS, PREVIEW_UID } from './constants'
 import { computeKey, styled } from './instance-style'
-import type { ChartAlertCondition } from './types'
 import type { IndicatorLayer } from './index'
 
 export function setCandles(layer: IndicatorLayer, candles: readonly Candle[]): void {
@@ -94,26 +92,6 @@ export function publish(layer: IndicatorLayer): void {
   layer.barColorSeries = barColors.length === 0 ? null : barColors.map((output) => output.colors as (string | null)[])
   layer.paneCountChanged?.(layer.enabled ? layer.paneCount() : 0)
   layer.repaint?.()
-}
-
-export function alertConditions(layer: IndicatorLayer): ChartAlertCondition[] {
-  const conditions: ChartAlertCondition[] = []
-  for (const instance of layer.instances) {
-    const result = layer.results.get(instance.uid)
-    if (!result || result.instance.id !== instance.id) continue
-    // Only a script the user wrote raises conditions, and the alert keeps the script as it is now.
-    const scriptId = customScriptId(instance.id)
-    const source = scriptId ? layer.customScripts.get(scriptId)?.source : undefined
-    if (!source) continue
-    const script = { name: result.label, source, params: { ...instance.params } }
-    for (const condition of result.alerts ?? []) conditions.push({ ...condition, uid: instance.uid, indicator: result.label, script })
-    // A strategy's order fills are one more.
-    if (result.strategy) {
-      const symbol = layer.requestHost?.chart()?.symbol ?? ''
-      if (layer.runtime) conditions.push({ ...layer.runtime.orderFillsCondition(result.strategy.fills, layer.candles.length, result.label, symbol), uid: instance.uid, indicator: result.label, script })
-    }
-  }
-  return conditions
 }
 
 export function strategyReports(layer: IndicatorLayer): Array<{ uid: string; label: string; strategy: IndicatorStrategy }> {

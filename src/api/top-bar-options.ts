@@ -73,6 +73,14 @@ export interface IndicatorMenuOptions {
   favorites?: readonly string[]
   /** List the indicators made with createCustomIndicator. Default true. */
   custom?: boolean
+  /** The script editor on the Custom tab (and the legend's { } opening it). Default true. */
+  editor?: boolean
+  /** The saved scripts to start with, in place of what this browser kept (a page that keeps them itself). */
+  scripts?: readonly import('./scripts').CustomScript[]
+  /** Keep the saved scripts in localStorage (candl-charts.scripts.v1). Default true; false for the whole page. */
+  storeScripts?: boolean
+  /** Told the whole list whenever a script is saved or removed (by the editor or a call). */
+  onScriptsChange?: (scripts: import('./scripts').CustomScript[]) => void
 }
 
 /** The bottom bar's range buttons: that much history, ending at the latest bar ('All': every bar loaded). */

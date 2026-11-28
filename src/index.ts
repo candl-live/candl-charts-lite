@@ -20,6 +20,8 @@ export type { CrosshairOptions, CrosshairParts, LegendOptions, LegendParts } fro
 export type { ChartStyles, ChartStylesInput, ChartType, LineStyle } from './api/styles'
 export type { ControlGroup, ControlsOptions, ControlsShow, CustomButton, IndicatorButton, MainButton, PriceAxisButton, MainButtonContext, PaneButton, PaneButtonContext } from './api/controls'
 export type { CustomIndicatorCalc, CustomIndicatorOptions, IndicatorInfo, IndicatorPane } from './api/indicators'
+export type { CustomScript } from './api/scripts'
+export type { ScriptCompileError, ScriptIndicatorOptions } from './api/script-api'
 
 export type { ChartDrawing, DrawingOptions, DrawingToolInfo } from './api/drawings'
 

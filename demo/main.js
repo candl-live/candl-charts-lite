@@ -35,6 +35,10 @@ const chart = init('chart', {
     // include: ['MA', 'RSI'],   // only these built-ins
     // exclude: ['ZIGZAG'],      // all but these
     custom: true,                // list the indicators made with createCustomIndicator
+    // The Custom tab's script editor: write indicators in the script language, keep them (localStorage,
+    // candl-charts.scripts.v1), add them; a legend row's { } opens an indicator's code in it.
+    editor: true,
+    onScriptsChange: (scripts) => console.log('saved scripts:', scripts.map((script) => script.name)),
   },
 
   // The bar under the chart: range buttons, Go to and the time in UTC. Each range switches to a period the loader below

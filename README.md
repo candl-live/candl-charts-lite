@@ -1,6 +1,6 @@
 # candl-charts-lite
 
-Financial charts on canvas. Make a chart, tell it the symbol and period, give it a data loader, and it draws. Add any of 112 built-in indicators by name, or your own from a function.
+Financial charts on canvas. Make a chart, tell it the symbol and period, give it a data loader, and it draws. Add any of 112 built-in indicators by name, or your own from a function or a script (written in the indicator popup's script editor, or handed to `createScriptIndicator`).
 
 ## Setting up a chart
 
@@ -188,6 +188,7 @@ Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; styl
 | [Right-click menus](docs/context-menus.md) | The menus on the chart, the price axis, a drawing and an indicator; turning them off or leaving items out |
 | [Chart settings](docs/chart-settings.md) | The settings window: candles, the status line, scales and lines, the canvas and the watermark |
 | [Indicator popup](docs/indicator-popup.md) | candl.live's indicator window: search, favourites, adding by keyboard |
+| [Script editor](docs/script-editor.md) | The Custom tab: indicators of your own in the script language, the saved scripts, a built-in's code; `createScriptIndicator` |
 | [Indicator settings](docs/indicator-settings.md) | An indicator's inputs, line colours and visibility |
 | [Selection bar](docs/selection-bar.md) | The bar over a selected drawing or indicator |
 | [Drawing settings](docs/drawing-settings.md) | A drawing's style, text, coordinates and visibility; `getDrawingStyle` and `setDrawingStyle` |

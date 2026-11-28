@@ -2,6 +2,7 @@ import type { UiWords } from '../api/ui/words'
 import type { Words as IndicatorUiWords } from '../api/ui/words-indicators'
 import type { Words as DrawingUiWords } from '../api/ui/words-drawings'
 import type { Words as ProviderUiWords } from '../api/ui/words-provider'
+import type { Words as ScriptUiWords } from '../api/script-editor/words'
 
 /**
  * The language a page's charts write in: how numbers are written (the
@@ -13,7 +14,7 @@ import type { Words as ProviderUiWords } from '../api/ui/words-provider'
 /** Every word a chart writes by itself. Indicator and drawing-tool names are not among them. The parts that open on
  *  demand (the right-click menus, the dialogs, the bar over a selection, the API_PROVIDER_KEY picker) keep their
  *  English with them, in src/api/ui/words*.ts. */
-export interface ChartWords extends UiWords, IndicatorUiWords, DrawingUiWords, ProviderUiWords {
+export interface ChartWords extends UiWords, IndicatorUiWords, DrawingUiWords, ProviderUiWords, ScriptUiWords {
   /** The legend's letters before each price. */
   legendOpen: string
   legendHigh: string

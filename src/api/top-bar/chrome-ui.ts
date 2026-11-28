@@ -30,13 +30,21 @@ export class ChromeUi {
       this.bar = null
     }
     if (chrome.openPending) {
+      const script = chrome.scriptPending
       chrome.openPending = false
-      this.open()
+      chrome.scriptPending = null
+      if (script) this.openScript(script)
+      else this.open()
     }
   }
 
   open(): void {
     this.withMenu((menu) => menu.open())
+  }
+
+  /** The menu on its Custom tab, its editor on indicator `id`'s code. */
+  openScript(id: string): void {
+    this.withMenu((menu) => menu.openScript(id))
   }
 
   close(): void {
@@ -68,7 +76,7 @@ export class ChromeUi {
     const { host, menuOptions } = this.chrome
     this.menuLoad ??= import('./indicator-menu').then(({ IndicatorMenu }) => {
       if (this.gone || host.disposed()) return null
-      this.menu = new IndicatorMenu(host.container, host.chart, menuOptions, host.theme(), host.colors(), () => (this.chrome.settings.show ? TOP_BAR_HEIGHT : 0))
+      this.menu = new IndicatorMenu(host.container, host.chart, menuOptions, host.theme(), host.colors(), () => (this.chrome.settings.show ? TOP_BAR_HEIGHT : 0), this.chrome)
       this.bar?.attachMenu()
       return this.menu
     }, (error: unknown) => {

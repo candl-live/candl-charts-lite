@@ -61,6 +61,10 @@ test.describe('the demo', () => {
     }
     await bar.getByRole('button', { name: 'Indicators' }).click()
     await expect(page.getByRole('dialog', { name: 'Indicators' })).toBeVisible()
+    // The script editor is on: the Custom tab writes and keeps scripts.
+    await page.getByRole('tab', { name: 'Custom' }).click()
+    await expect(page.getByRole('textbox', { name: /Script code$/ })).toBeVisible()
+    await expect(page.locator('.candl-se-row', { hasText: 'On this page' })).toContainText('MID')
     await expect(page.getByRole('link', { name: 'CandL' })).toBeVisible()
   })
 })

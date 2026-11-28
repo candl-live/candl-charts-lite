@@ -33,10 +33,21 @@ While the pointer (or the keyboard) is on a row, the row sits on a rounded backi
 |---|---|
 | Eye | hides the indicator, or shows it again (`setIndicatorVisible`). A hidden indicator keeps its row, its dash and text faint (45%), and the eye is crossed out. |
 | Gear | opens its [settings](indicator-settings.md) (`openIndicatorSettings`). |
-| `{ }` | shows its code, read-only, in a window like the settings, with a **Copy** button: a built-in's script (the one it runs, as the chart already holds it: nothing is fetched for it), or for an indicator made with `createCustomIndicator`, the function you gave it, as the page has it (minified if your build minifies it). A function whose text the browser won't give (a bound or built-in function) has no `{ }`. |
+| `{ }` | opens its code in the [script editor](script-editor.md): a built-in's script read-only, with **Edit** and **Save as copy**; a saved script's, to edit. For an indicator made with `createCustomIndicator` it shows the function you gave it, read-only, in a window like the settings with a **Copy** button, as the page has it (minified if your build minifies it); so it does for every indicator with `indicatorMenu.editor: false`. A function whose text the browser won't give (a bound or built-in function) has no `{ }`. |
 | × | removes it (`removeIndicator`). |
 
 On a touch screen the buttons show without a hover. Which buttons, and when, is the `indicator` group of [`controls`](controls.md); `controls: { indicator: false }` leaves them out. The legend's own options (names, inputs, values) are under `legend` in [Configuration](configuration.md#legend).
+
+## Indicators from a script
+
+```ts
+const id = await chart.createScriptIndicator(`
+const length = input.int("length", "Length", 20, { min: 1 });
+plot(ta.sma(close, length), { name: "SMA" });
+`, { name: 'My average', pane: 'main' })
+```
+
+An indicator can be written in the script language the built-ins are written in, and runs as they do: in the script engine's workers, recalculated when bars load and on live updates. `createScriptIndicator(source, { name?, params?, pane? })` checks it, saves it to the page's list of scripts and adds it, and resolves with its id; it rejects with a `ScriptCompileError` (`message`, `line`, `column`) when it doesn't compile. Its settings show the inputs it declares. The viewer writes and keeps such scripts in the [script editor](script-editor.md), on the indicator popup's Custom tab; `getCustomScripts`, `saveCustomScript` and `removeCustomScript` work on the same list, and `chart.createIndicator('script:' + id)` adds one.
 
 ## Custom indicators
 

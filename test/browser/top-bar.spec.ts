@@ -77,7 +77,11 @@ test.describe('the top bar and the indicator menu', () => {
     await page.keyboard.type('sma')
     expect(await badges(0)).toEqual(['SMA'])
     await page.getByRole('tab', { name: 'Custom' }).click()
-    expect(await badges(0)).toEqual(['MID'])
+    // The Custom tab is the script editor; the ones made on the page are in its list, to add.
+    await expect(page.locator('.candl-se-row', { hasText: 'On this page' })).toContainText('MID')
+    await page.getByRole('button', { name: 'Add MID' }).click()
+    await expect.poll(() => page.evaluate(() => window.chart.getIndicators().map((indicator) => indicator.name))).toEqual(['MID', 'MID'])
+    await page.getByRole('tab', { name: 'Custom' }).focus()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog', { name: 'Indicators' })).toBeHidden()
   })

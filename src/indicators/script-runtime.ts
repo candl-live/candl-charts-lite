@@ -3,7 +3,10 @@
 // built-in indicator; until then the indicator layer works without it.
 
 export { getIndicator, onIndicatorDefinitionsChange } from './index'
-export { customIndicatorDefinition } from './custom'
+export { customIndicatorDefinition, scriptDefinition } from './custom'
+export { onDeclarationsChange, whenDeclared } from './scripting/declarations'
+export { parseHeader } from './scripting/engine'
+export { registry } from './index'
 export { CancelledError, ScriptDataset, releaseScriptPool, retainScriptPool } from './scripting/pool'
 export { ScriptError } from './scripting/script-error'
 export { orderFillsCondition } from './scripting/order-fills'

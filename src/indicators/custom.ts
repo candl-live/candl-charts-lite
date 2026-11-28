@@ -1,5 +1,6 @@
 import type { IndicatorDef } from './types'
 import { declaredFor } from './scripting/declarations'
+import { hashSource } from './scripting/engine'
 import { workspaceStorage } from '../core/storage'
 
 export { CUSTOM_INDICATOR_PREFIX, customIndicatorId, customScriptId, type CustomIndicatorScript, type CustomIndicatorStatus } from './custom-ids'
@@ -89,4 +90,17 @@ function shortLabel(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)
   if (words.length > 1) return words.slice(0, 4).map((word) => word[0]?.toUpperCase() ?? '').join('')
   return name.trim().slice(0, 8).toUpperCase() || 'SCRIPT'
+}
+
+/** A saved script's indicator (the chart's `script:` ids) with what the script engine found in it: its inputs, its scale. */
+export function scriptDefinition(script: { source: string }, base: IndicatorDef): IndicatorDef {
+  const hash = hashSource(script.source)
+  const declaration = declaredFor(script.source, hash)
+  return {
+    ...base,
+    script: { source: script.source, hash },
+    ...(declaration ? { params: declaration.params } : {}),
+    ...(declaration?.header.range ? { range: declaration.header.range } : {}),
+    ...(declaration?.header.needsVolume ? { needsVolume: true } : {}),
+  }
 }

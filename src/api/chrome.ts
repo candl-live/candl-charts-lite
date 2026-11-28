@@ -18,7 +18,7 @@ type RightBar = Instance<typeof import('./right-bar-feature')['RightBar']>
 type Menus = typeof import('./ui/menus-feature')
 type SelectionBar = Instance<typeof import('./ui/selection-bar-feature')['SelectionBar']>
 type Dialogs = typeof import('./ui/dialogs-feature')
-export type Chunk = 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'menus' | 'selectionBar' | 'dialogs' | 'providerPicker' | 'rowButtons'
+export type Chunk = 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'menus' | 'selectionBar' | 'dialogs' | 'providerPicker' | 'rowButtons' | 'scripts' | 'scriptEditor'
 
 // What the chart hands the room-keeping and the chunks it brings in.
 export interface ChromeHost {
@@ -42,6 +42,8 @@ export interface ChromeHost {
   drawings(): import('../drawings/drawing-layer').DrawingLayer | null
   // The chart's box moved: redraw at its size and place the buttons again.
   relayout(): void
+  // The script engine (the built-ins' and the saved scripts'), fetched when first needed; false when it failed.
+  runtime(): Promise<boolean>
 }
 
 // The room round the chart (top bar, bottom bar, drawing sidebar, right bar) and the chunks
@@ -51,8 +53,9 @@ export class ChartChrome {
   bottom: BottomBarSettings = { show: false, ranges: {}, goTo: true, clock: true }
   right: RightBarSettings = { show: false, items: ['layers'], open: null }
   readonly menuOptions: IndicatorMenuOptions
-  // openIndicatorMenu was called before the chunk arrived.
+  // openIndicatorMenu was called before the chunk arrived; with the indicator whose code the legend's { } asked for.
   openPending = false
+  scriptPending: string | null = null
   private sidebarRoom: boolean
   private ui: ChromeUi | null = null
   private loaded: Promise<boolean> | null = null
@@ -157,8 +160,22 @@ export class ChartChrome {
     }
   }
 
+  // The legend row's { }: a built-in's or a saved script's code in the indicator popup's editor; a function's (or any,
+  // with the editor off) read-only, in a window of its own.
+  openSource(id: string): void {
+    const instance = this.host.indicators.instances.find((entry) => entry.uid === id)
+    if (!instance) return
+    if (instance.id.startsWith('user:') || this.menuOptions.editor === false) this.dialog((dialogs) => dialogs.openIndicatorSource(this, id))
+    else if (this.ui) this.ui.openScript(id)
+    else {
+      this.scriptPending = id
+      this.openMenu()
+    }
+  }
+
   closeMenu(): void {
     this.openPending = false
+    this.scriptPending = null
     this.ui?.close()
   }
 

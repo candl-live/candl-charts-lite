@@ -37,7 +37,7 @@ Every option is optional. What you leave out keeps its default, and a key the ch
 | `topBar` | The bar along the top: the market, the time frame and chart type menus, the indicator menu's button, a picture, full screen, your own buttons | off | `setTopBar(options)` | [Top bar](top-bar.md#the-top-bar) |
 | `bottomBar` | The bar under the chart: range buttons (1D to All), Go to, a UTC clock | off | `setBottomBar(options)` | [Bottom bar](bottom-bar.md) |
 | `rightBar` | The bar down the right edge, with Layers: the drawings and indicators on the chart | off | `setRightBar(options)` | [Right bar](top-bar.md#the-right-bar) |
-| `indicatorMenu` | Which indicators the indicator popup lists, and which are starred | all built-ins and custom ones | (set at `init`); open it with `openIndicatorMenu()` | [Indicator popup](indicator-popup.md) |
+| `indicatorMenu` | Which indicators the indicator popup lists, and which are starred; its script editor and the saved scripts | all built-ins and custom ones, the editor on | (set at `init`); open it with `openIndicatorMenu()` | [Indicator popup](indicator-popup.md), [Script editor](script-editor.md) |
 | `selectionBar` | The bar over a selected drawing or indicator: colours, width, style, settings, lock, delete, more | on | (set at `init`) | [Selection bar](selection-bar.md) |
 | `logo` | The CandL logo at the bottom left of the price chart, a link to candl.live | on | `setLogo(options)` | [Logo](top-bar.md#the-logo) |
 | `contextMenu` | The right-click menus on the chart, its price axis, drawings and indicators: `true`, `false`, or which and items to leave out | on | (set at `init`) | [Right-click menus](context-menus.md) |
@@ -144,6 +144,10 @@ Full details are in [Top bar, indicator menu, right bar and logo](top-bar.md) an
 | `indicatorMenu.include` / `exclude` | Which built-ins the menu lists | all |
 | `indicatorMenu.favorites` | Starred and listed first until the viewer stars their own (kept in localStorage under `candl-charts.indicator-favourites.v1`) | none |
 | `indicatorMenu.custom` | List the indicators made with `createCustomIndicator` | `true` |
+| `indicatorMenu.editor` | The [script editor](script-editor.md) on the Custom tab, opened by a legend row's `{ }` too | `true` |
+| `indicatorMenu.scripts` | The saved scripts to start with, in place of what this browser kept | none |
+| `indicatorMenu.storeScripts` | Keep the saved scripts in localStorage under `candl-charts.scripts.v1` (`false`: for the whole page) | `true` |
+| `indicatorMenu.onScriptsChange` | Told the list of saved scripts whenever one is saved or removed | none |
 | `logo` | `true`, `false`, or `{ show, link }` | on |
 | `logo.link` | Where a click on it goes, in a new tab; `null` for none | `'https://candl.live/'` |
 

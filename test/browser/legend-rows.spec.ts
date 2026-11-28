@@ -99,9 +99,21 @@ test.describe('the legend rows', () => {
     await expect(page.getByRole('dialog', { name: 'Relative Strength Index' })).toBeVisible()
   })
 
-  test('{ } shows a built-in\'s script, read-only, and Copy puts it on the clipboard', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  test('{ } opens a built-in\'s script in the script editor, read-only', async ({ page }) => {
     await chart(page)
+    const [, rsi] = await groups(page)
+    await page.mouse.move(rsi.left - 30, rsi.top + rsi.height / 2)
+    await page.locator(`#chart [data-row="${rsi.id}"] [data-row-button="source"]`).click()
+    await expect(page.getByRole('dialog', { name: 'Indicators' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Custom' })).toHaveAttribute('aria-selected', 'true')
+    const code = page.getByRole('textbox', { name: 'Relative Strength Index · Script code' })
+    await expect(code).toHaveJSProperty('readOnly', true)
+    await expect(code).toHaveValue(/\/\/@version/)
+  })
+
+  test('with the editor off, { } shows a built-in\'s script, read-only, and Copy puts it on the clipboard', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await chart(page, { indicatorMenu: { editor: false } })
     const [, rsi] = await groups(page)
     await page.mouse.move(rsi.left - 30, rsi.top + rsi.height / 2)
     await page.locator(`#chart [data-row="${rsi.id}"] [data-row-button="source"]`).click()

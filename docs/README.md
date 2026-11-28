@@ -15,6 +15,7 @@
 | [Right-click menus](context-menus.md) | The menus on the chart, the price axis, a drawing and an indicator; turning them off or leaving items out |
 | [Chart settings](chart-settings.md) | The settings window: candles, the status line, scales and lines, the canvas and the watermark |
 | [Indicator popup](indicator-popup.md) | candl.live's indicator window: search, favourites, adding by keyboard |
+| [Script editor](script-editor.md) | The Custom tab: indicators of your own in the script language, the saved scripts, a built-in's code; `createScriptIndicator` |
 | [Indicator settings](indicator-settings.md) | An indicator's inputs, line colours and visibility |
 | [Selection bar](selection-bar.md) | The bar over a selected drawing or indicator |
 | [Drawing settings](drawing-settings.md) | A drawing's style, text, coordinates and visibility; `getDrawingStyle` and `setDrawingStyle` |

@@ -11,6 +11,8 @@ The chart itself is one small file and the core chunk it imports: about 270 kB, 
 | The script parser | only to show where a script has a syntax error | about 34 kB |
 | The top bar | the chart is made with the `topBar` option, `setTopBar` shows it, or `openIndicatorMenu()` is called | about 11 kB |
 | The indicator popup | it first opens | about 7 kB |
+| The script editor (the popup's Custom tab) | the Custom tab, or a legend row's `{ }`, first opens it | about 11 kB |
+| `createScriptIndicator` | its first call | under 1 kB |
 | The buttons after the indicators' legend rows (eye, gear, `{ }`, ×) | the first indicator row shows | about 3 kB |
 | An indicator's settings | they first open | about 4 kB |
 | An indicator's code (the row's `{ }`) | it first opens | about 2 kB |

@@ -14,7 +14,7 @@ import { type StyledParts } from '../style'
 import { DRAG_TO_MOVE, NEW_PANE_STRIP, PLOT_HIT_RADIUS, TOUCH_PLOT_HIT_RADIUS } from './constants'
 import { applyInstanceColor } from './instance-style'
 import { plotNear } from './hit-test'
-import type { ChartAlertCondition, IndicatorLayerEntry, IndicatorLegendRow, IndicatorPaneRegion, IndicatorReadings, PaneControl, ScaleAdjust } from './types'
+import type { IndicatorLayerEntry, IndicatorLegendRow, IndicatorPaneRegion, IndicatorReadings, PaneControl, ScaleAdjust } from './types'
 import * as scheduling from './scheduling'
 import * as runs from './runs'
 import { RunBook } from './runs'
@@ -471,14 +471,6 @@ export class IndicatorLayer implements Layer {
   /** One pass over the indicators on the chart (runs.ts); `takeCandles` false: on the candles the last pass saw. */
   /** @internal */ recompute(takeCandles = true): void {
     runs.recompute(this, takeCandles)
-  }
-
-  /**
-   * The conditions the scripts on this chart raise (alertcondition), each with the indicator that raises
-   * it and what a script alert needs to run it again: the script as it is now and the inputs it ran with.
-   */
-  alertConditions(): ChartAlertCondition[] {
-    return scheduling.alertConditions(this)
   }
 
   /** The reports of the strategies on this chart, in the order they were added. */

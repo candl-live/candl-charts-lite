@@ -2,7 +2,7 @@
 
 [← All docs](README.md)
 
-candl.live's indicator window, for adding indicators: a window over the chart with every built-in indicator, a search, favourites, and the indicators made with `createCustomIndicator`. The top bar's Indicators button opens and closes it; `openIndicatorMenu()` opens it with or without the top bar, and `closeIndicatorMenu()` closes it.
+candl.live's indicator window, for adding indicators: a window over the chart with every built-in indicator, a search, favourites, and on its Custom tab the [script editor](script-editor.md) (scripts of your own, and the indicators made with `createCustomIndicator`). The top bar's Indicators button opens and closes it; `openIndicatorMenu()` opens it with or without the top bar, and `closeIndicatorMenu()` closes it.
 
 ```ts
 const chart = init('chart', {
@@ -11,6 +11,7 @@ const chart = init('chart', {
     favorites: ['VOL', 'MA', 'RSI'],   // starred until the viewer stars their own
     exclude: ['ZIGZAG'],               // or include: [...] for only those
     custom: true,                      // the Custom tab lists indicators made with createCustomIndicator
+    editor: true,                      // the Custom tab is the script editor
   },
 })!
 
@@ -24,10 +25,12 @@ chart.on('indicatorChange', ({ type, id, name }) => save(chart.getState()))
 | `indicatorMenu.exclude` | These built-ins are not listed | none |
 | `indicatorMenu.favorites` | The favourites before the viewer stars any, in this order | none |
 | `indicatorMenu.custom` | The Custom tab lists the indicators made with `createCustomIndicator` on this page | `true` |
+| `indicatorMenu.editor` | The Custom tab is the [script editor](script-editor.md), and a legend row's `{ }` opens it | `true` |
+| `indicatorMenu.scripts` / `storeScripts` / `onScriptsChange` | The saved scripts to start with; whether they are kept in `localStorage` (`candl-charts.scripts.v1`); told the list when it changes. See [Saved scripts](script-editor.md#saved-scripts) | none / `true` / none |
 
 ## What it holds
 
-- **Two tabs.** Built-ins, and Custom (the indicators made with `createCustomIndicator`; with `custom: false`, none).
+- **Two tabs.** Built-ins, and Custom (`{ } Custom`): the [script editor](script-editor.md), with the saved scripts and the indicators made with `createCustomIndicator` down its left. With `editor: false`, Custom lists only the `createCustomIndicator` ones (with `custom: false`, none).
 - **A search box**, with how many indicators are on the chart (`2 active`) and **Clear all** beside it. Clear all asks first: its second press (it then says *Remove all?*) removes every indicator (`removeIndicator`).
 - **Favourites**, then **All indicators**, each a section that folds, with its count. All indicators lists the most used first (moving averages, RSI, MACD, volume, Bollinger Bands, VWAP…), then the rest in the catalogue's order. Each row is a badge with the indicator's short name, its full name and, under it, its category (or *No inputs*), and `×2` when it is on the chart twice.
 - **A star** on each built-in's row: a press makes it a favourite, or not. The viewer's stars are kept in this browser (`localStorage`, key `candl-charts.indicator-favourites.v1`); until they star one, the `favorites` option's are shown.
@@ -38,7 +41,7 @@ Changing an indicator already on the chart is in its [settings](indicator-settin
 
 ## The keyboard and screen readers
 
-Focus goes to the search box when it opens. Down moves into the rows, Up and Down move between them, and Enter (or Space) adds the one in focus; Up from the first row goes back to the search. Enter in the search box adds the top match. Left and Right move between the tabs. Escape closes it and gives focus back to where it was (the top bar's button); a press on the backdrop closes it too. Tab stays inside the window.
+Focus goes to the search box when it opens (to the code, when a legend row's `{ }` opened it on the Custom tab; the editor's keys are in [The script editor](script-editor.md#the-keyboard-and-screen-readers)). Down moves into the rows, Up and Down move between them, and Enter (or Space) adds the one in focus; Up from the first row goes back to the search. Enter in the search box adds the top match. Left and Right move between the tabs. Escape closes it and gives focus back to where it was (the top bar's button); a press on the backdrop closes it too. Tab stays inside the window. The window follows the chart's size while open: it becomes a sheet when the chart narrows past 600 px.
 
 It is a dialog (`aria-modal`) named *Indicators*; the tabs are a tab list, each section's header a button saying whether it is open (`aria-expanded`), each row a button named *Add Relative Strength Index*, each star a toggle button (`aria-pressed`) named *Add Relative Strength Index to favourites*.
 
@@ -50,4 +53,4 @@ Its words go through `setLocale` (their names start `popup…`: `popupTitle`, `p
 
 ## What is fetched
 
-It is a chunk of its own (about 7 kB gzipped), fetched the first time it opens, and only.
+It is a chunk of its own (about 8 kB gzipped), fetched the first time it opens. The script editor is another (about 12 kB), fetched when the Custom tab first shows.

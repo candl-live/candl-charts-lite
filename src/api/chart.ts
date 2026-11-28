@@ -18,7 +18,9 @@ import { ChartEvents, type ChartEventHandler, type ChartEventName, type VisibleR
 import { LoadingIndicator, loadingSettings, type LoadingSettings } from './loading'
 import { onLocaleChange } from '../core/locale'
 import { applyState, stateOf, type ChartState, type SetStateOptions } from './state'
-import { listedIndicators, mergedParams, recoloured, type IndicatorColors, type IndicatorParams, type UpdateIndicatorOptions } from './indicator-update'
+import { listedIndicators, mergedParams, recoloured, type ChartIndicator, type CreateIndicatorOptions, type IndicatorColors, type UpdateIndicatorOptions } from './indicator-update'
+import { bindScripts, getScripts, removeScript, saveScript, useScriptRuntime, type CustomScript } from './scripts'
+import type { ScriptIndicatorOptions } from './script-api'
 import { LoadWatch } from './load-watch'
 import { PointerEvents } from './pointer-events'
 import type { DrawingToolbar } from './drawing-toolbar'
@@ -43,24 +45,7 @@ const DEFAULT_PRICE_PRECISION = 2
 /** The drawing tools and their sidebar, as their own chunk loads them. */
 type DrawingFeature = typeof import('./drawing-feature')
 
-export interface CreateIndicatorOptions {
-  /** Its inputs, e.g. { length: 50 }; any left out keep their defaults. An on/off input takes true or false. */
-  params?: IndicatorParams
-  /** Draw over the price ('main') or in a pane of its own ('separate'); default: where the indicator belongs. */
-  pane?: IndicatorPane
-}
-
-/** An indicator on a chart, as getIndicators lists it. */
-export interface ChartIndicator {
-  /** What removeIndicator takes. */
-  id: string
-  name: string
-  params: Record<string, number>
-  pane: IndicatorPane
-  visible: boolean
-  /** Line colours by line name, where they were changed with updateIndicator. */
-  colors?: Record<string, string>
-}
+export type { ChartIndicator, CreateIndicatorOptions } from './indicator-update'
 
 /** A chart on a page: made by init(), removed by dispose(). */
 export class Chart {
@@ -180,7 +165,7 @@ export class Chart {
       movePane: (id, step) => this.movePane(id, step),
       removeIndicator: (id) => void this.removeIndicator(id),
       setIndicatorVisible: (id, visible) => void this.setIndicatorVisible(id, visible),
-      openSource: (id) => this.chrome.dialog((dialogs) => dialogs.openIndicatorSource(this.chrome, id)),
+      openSource: (id) => this.chrome.openSource(id),
       rowChrome: (widths, active) => crosshair.setRowChrome(widths, active),
       rowButtons: () => this.chrome.part('rowButtons', () => import('./legend-buttons')),
       candles: () => candles.data,
@@ -264,8 +249,9 @@ export class Chart {
     this.chrome = new ChartChrome({
       chart: this, container, host: this.host, cleared: Promise.resolve(true), events: this.events, disposed: () => this.disposed,
       theme: () => this.theme, colors: () => resolvedColors(this.theme, this.settings), sidebar: () => this.toolbar,
-      drawings: () => this.drawings, relayout: () => this.setSize(), surface, crosshair, indicators, controls: this.controls,
+      drawings: () => this.drawings, relayout: () => this.setSize(), surface, crosshair, indicators, controls: this.controls, runtime: () => this.loadIndicatorRuntime(),
     }, options, this.drawingOptions.toolbar === true)
+    this.cleanups.push(bindScripts(this, options.indicatorMenu))
     this.applyPriceAxisButtons(options.controls?.priceAxis)
     // The drawing tools are their own download: fetched now when the chart is given them, else when first used.
     if (options.drawings) void this.loadDrawings()
@@ -397,8 +383,8 @@ export class Chart {
     this.instances = [...this.instances, instance]
     this.names.set(instance.uid, typeof name === 'string' ? name.trim() : String(name))
     this.indicators.setInstances(this.instances)
-    // A built-in's script runs in the script engine, its own download: fetched the first time one is added.
-    if (isBuiltinIndicator(definition.id)) void this.loadIndicatorRuntime()
+    // A built-in's script (or a saved script) runs in the script engine, its own download: fetched the first time one is added.
+    if (isBuiltinIndicator(definition.id) || definition.id.startsWith('script:')) void this.loadIndicatorRuntime()
     this.changed('add', instance.uid)
     return instance.uid
   }
@@ -415,6 +401,19 @@ export class Chart {
     // Just defined, so it is there to add.
     return this.createIndicator(name) as string
   }
+
+  /** Add an indicator written in the script language, saved to the scripts' list; rejects with the mistake (and its line) when it doesn't compile. */
+  createScriptIndicator(source: string, options: ScriptIndicatorOptions = {}): Promise<string> {
+    this.assertAlive()
+    return this.chrome.part('scripts', () => import('./script-api')).then((api) => api!.createScriptIndicator(this.chrome, source, options))
+  }
+
+  /** The saved scripts (the indicator editor's list), the last saved first. */
+  getCustomScripts(): CustomScript[] { return getScripts() }
+  /** Save a script to the list (a new one without an id); its indicators on every chart run the new code. */
+  saveCustomScript(script: Partial<CustomScript> & { source: string }): CustomScript { return saveScript(script) }
+  /** Take a script out of the list; its indicators leave every chart. */
+  removeCustomScript(id: string): boolean { return removeScript(id) }
 
   /**
    * Change an indicator already on the chart (by the id createIndicator
@@ -961,6 +960,7 @@ export class Chart {
   private loadIndicatorRuntime(): Promise<boolean> {
     this.indicatorsLoad ??= import('../indicators/script-runtime').then(
       (runtime) => {
+        useScriptRuntime(runtime)
         if (!this.disposed) this.indicators.attachRuntime(runtime)
         return true
       },

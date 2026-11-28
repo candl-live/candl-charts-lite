@@ -43,6 +43,8 @@ export function activatePendingScaleControl(surface: ChartSurface): void {
   const control = surface.pendingScaleControl ?? 'log'
   if (control === 'log') surface.setPriceMode(surface.priceMode === 'log' ? 'regular' : 'log')
   else if (control === 'percent') surface.setPriceMode(surface.priceMode === 'percent' ? 'regular' : 'percent')
+  // A is the axis menu's Auto: on, it holds the range shown now; off, it fits the bars again.
+  else if (surface.isPriceAuto()) surface.setPriceAuto(false)
   else surface.resetScale('price')
 }
 

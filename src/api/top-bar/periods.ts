@@ -38,6 +38,9 @@ export const sectionOf = (period: Period): Section => (period.type === 'week' ||
 
 const length = (period: Period): number => period.span * SECONDS[period.type]
 
+/** Whether two periods are as long: 60 minutes and 1 hour. */
+export const sameLength = (a: Period, b: Period): boolean => length(a) === length(b)
+
 /** The periods by section (seconds, minutes, hours, days, years), shortest first; `at` is where each is in `periods`. Empty sections are left out. */
 export function periodSections(periods: readonly TopBarPeriod[]): Array<{ section: Section; entries: Array<{ period: TopBarPeriod; at: number }> }> {
   const entries = periods.map((period, at) => ({ period, at })).sort((a, b) => length(a.period) - length(b.period))

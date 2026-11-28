@@ -29,6 +29,10 @@ const STYLE = `
 .candl-isettings-body { min-height: 120px; overflow-y: auto; display: grid; align-content: start; gap: 8px; scrollbar-width: thin; }
 .candl-isettings-field { min-height: 40px; padding: 4px 4px 4px 12px; display: grid; grid-template-columns: minmax(0, 1fr) 172px; align-items: center; gap: 12px; border-radius: 4px; color: var(--cb-fg); font-size: 14px; }
 .candl-isettings-field > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.candl-isettings-field.is-choice { grid-template-columns: minmax(0, 1fr) minmax(172px, max-content); }
+.candl-isettings-value { display: grid; min-width: 0; }
+.candl-isettings-value > span, .candl-isettings-value::after { grid-area: 1 / 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.candl-isettings-value::after { content: attr(data-longest); visibility: hidden; }
 .candl-isettings .candl-isettings-input { height: 32px; min-height: 32px; width: 100%; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border: 1px solid var(--cb-border); border-radius: 4px; background: var(--cb-field); color: var(--cb-fg); font: inherit; font-size: 14px; text-align: left; }
 .candl-isettings .candl-isettings-input:focus-visible { outline: none; border-color: var(--cb-ring); }
 .candl-isettings-input svg { width: 16px; height: 16px; flex: none; }
@@ -129,7 +133,9 @@ export function openIndicatorSettings(chrome: ChartChrome, id: string): void {
         const key = escapeHtml(row.key)
         if (row.options) {
           const chosen = row.options.find((option) => option.value === row.value)?.label ?? String(row.value)
-          return `<div class="candl-isettings-field"><span id="${ids}-${key}">${escapeHtml(row.label)}</span><button type="button" class="candl-isettings-input" data-choice="${key}" aria-haspopup="menu" aria-labelledby="${ids}-${key} ${ids}-${key}-value"><span id="${ids}-${key}-value">${escapeHtml(chosen)}</span>${icon('chevron-down')}</button></div>`
+          // The box is as wide as its longest choice (an unseen copy of it, in the same place), so none is cut.
+          const longest = row.options.reduce((most, option) => (option.label.length > most.length ? option.label : most), '')
+          return `<div class="candl-isettings-field is-choice"><span id="${ids}-${key}">${escapeHtml(row.label)}</span><button type="button" class="candl-isettings-input" data-choice="${key}" aria-haspopup="menu" aria-labelledby="${ids}-${key} ${ids}-${key}-value"><span class="candl-isettings-value" data-longest="${escapeHtml(longest)}"><span id="${ids}-${key}-value">${escapeHtml(chosen)}</span></span>${icon('chevron-down')}</button></div>`
         }
         const limits = `${row.min !== undefined ? ` min="${row.min}"` : ''}${row.max !== undefined ? ` max="${row.max}"` : ''} step="${row.step ?? 'any'}"`
         return `<label class="candl-isettings-field"><span>${escapeHtml(row.label)}</span><input type="number" inputmode="decimal" class="candl-isettings-input" data-input="${key}" value="${row.value}"${limits}></label>`

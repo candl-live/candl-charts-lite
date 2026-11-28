@@ -89,7 +89,7 @@ function builtinName(name: string): string {
 }
 
 /** The badges candl.live gives long names. */
-const BADGES: Record<string, string> = { STOCHRSI: 'SRSI', SUPERTREND: 'ST', ICHIMOKU: 'ICH', AUTOFIB: 'AF', KELTNER: 'KC', DONCHIAN: 'DC', MARIBBON: 'MAR' }
+const BADGES: Record<string, string> = { STOCHRSI: 'SRSI', SUPERTREND: 'ST', ICHIMOKU: 'ICH', AUTOFIB: 'AF', KELTNER: 'KC', DONCHIAN: 'DC', MARIBBON: 'MAR', MOMENTUM: 'MOM', MOONPHASES: 'MOON', UPDOWNVOLUME: 'UDV' }
 
 /** A badge that fits its 46 px: a short name as it is, a known long one by its code, any other cut to five letters. */
 const badgeText = (name: string): string => (name.length <= 5 ? name : BADGES[name] ?? name.slice(0, 5))

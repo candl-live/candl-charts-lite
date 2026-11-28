@@ -109,6 +109,8 @@ export class ChartChrome {
 
   // A drawing or an indicator was picked or let go: the bar over it shows or goes.
   selected(): void {
+    // The Layers panel marks what is picked.
+    this.rightBar?.refresh()
     if (this.selection) this.selection.update()
     else if (this.options.selectionBar !== false && (this.host.indicators.getSelected() || this.host.drawings()?.getSelectedIds().length)) {
       void this.part('selectionBar', () => import('./ui/selection-bar-feature')).then((feature) => {

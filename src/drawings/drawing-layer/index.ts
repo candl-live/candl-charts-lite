@@ -336,7 +336,8 @@ export class DrawingLayer implements Layer {
     if (intervalMs === this.currentIntervalMs) return
     this.currentIntervalMs = intervalMs
     this.repaint?.()
-    this.onSelectionChange(this.getSelected())
+    // The selection's listeners hear of it too: the bar over it goes when the interval hides it.
+    this.notifySelection()
   }
 
   isSelectedVisibleNow(): boolean { return selection.isSelectedVisibleNow(this) }

@@ -64,6 +64,10 @@ export function chartMenuEntries(chrome: ChartChrome, price: string | null, x: n
 }
 
 /** The price axis's menu: Auto, the ratio lock, Invert; the scale's mode; its labels and lines; More settings…. */
+/** The price-to-bar ratio as the axis menu shows it beside Lock price to bar ratio. */
+const ratioText = (ratio: number | null): string | undefined =>
+  ratio === null ? undefined : ratio >= 100 ? ratio.toFixed(2) : ratio.toPrecision(6).replace(/\.?0+$/, '')
+
 export function priceAxisEntries(chrome: ChartChrome, openSettings: (tab: 'scales') => void): MenuEntry[] {
   const { chart, surface } = chrome.host
   const w = ui()
@@ -76,7 +80,7 @@ export function priceAxisEntries(chrome: ChartChrome, openSettings: (tab: 'scale
   })
   return [
     { id: 'auto', label: w.menuAuto, checked: surface.isPriceAuto(), run: () => surface.setPriceAuto(!surface.isPriceAuto()) },
-    { id: 'lockRatio', label: w.menuLockRatio, checked: surface.lockRatio !== null, disabled: surface.priceMode === 'log', run: () => surface.setLockRatio(surface.lockRatio === null) },
+    { id: 'lockRatio', label: w.menuLockRatio, checked: surface.lockRatio !== null, hint: ratioText(surface.currentPriceToBarRatio()), disabled: surface.priceMode === 'log', run: () => surface.setLockRatio(surface.lockRatio === null) },
     { id: 'mainOnly', label: w.menuMainOnly, checked: surface.mainSeriesOnly, run: () => surface.setMainSeriesOnly(!surface.mainSeriesOnly) },
     { id: 'invert', label: w.menuInvert, checked: surface.priceInverted, run: () => surface.setPriceInverted(!surface.priceInverted) },
     { separator: true },

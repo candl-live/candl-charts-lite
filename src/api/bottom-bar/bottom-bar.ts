@@ -24,7 +24,7 @@ const STYLE = `
 .candl-bottombar svg { width: 24px; height: 24px; }
 .candl-goto { position: absolute; z-index: 21; width: 248px; padding: 12px; display: grid; gap: 10px; background: var(--cb-bg); color: var(--cb-fg); border: 1px solid var(--cb-border); border-radius: 4px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4); font-size: 13px; line-height: normal; }
 .candl-goto[hidden] { display: none; }
-.candl-goto h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.candl-goto h3 { margin: 0; font-size: 16px; font-weight: 500; }
 .candl-goto-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .candl-goto input { min-width: 0; height: 32px; padding: 0 8px; border: 0; outline: 0; border-radius: 4px; background: var(--cb-field); color: var(--cb-fg); font: inherit; color-scheme: inherit; }
 .candl-goto input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px #ff4d5e; }

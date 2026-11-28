@@ -471,6 +471,13 @@ export class ScriptEditor {
     if (!typed) source.value = edit.text
     source.setSelectionRange(edit.start, edit.end)
     if (!typed) source.dispatchEvent(new Event('input'))
+    // Setting the selection doesn't scroll: keep the caret's line in view, as typing does.
+    const style = getComputedStyle(source)
+    const height = parseFloat(style.lineHeight) || 18
+    const top = lineTop(source.value.slice(0, edit.end).split('\n').length, height, parseFloat(style.paddingTop) || 0)
+    if (top < source.scrollTop) source.scrollTop = top
+    else if (top + height > source.scrollTop + source.clientHeight) source.scrollTop = top + height - source.clientHeight + (parseFloat(style.paddingBottom) || 0)
+    this.syncScroll()
   }
 
   private onClick(event: MouseEvent): void {

@@ -185,7 +185,11 @@ export const PITCHFORK_SETTINGS: ToolSettings<PitchforkDrawing> = {
         get: (drawing) => drawing.kind,
         set: (drawing, value) => {
           const variant = PITCHFORK_VARIANT_OPTIONS.find((option) => option.value === value)
-          if (variant) drawing.kind = variant.value
+          if (!variant) return
+          // A drawing named by its tool ("Pitchfork 1") is named by the new one ("Schiff Pitchfork 1").
+          const number = drawing.name?.match(new RegExp(`^${FORK_LABELS.get(drawing.kind)} ([1-9]\\d*)$`))?.[1]
+          drawing.kind = variant.value
+          if (number) drawing.name = `${FORK_LABELS.get(drawing.kind)} ${number}`
         },
       },
     },
@@ -201,7 +205,11 @@ const PITCHFORK_CHECKS = {
 }
 
 /** One pitchfork variant's module: they differ only in `forkFor`. */
+/** Each variant's tool name, as its tool gives it. */
+const FORK_LABELS = new Map<PitchforkKind, string>()
+
 export function pitchforkTool(kind: PitchforkKind, label: string, icon: string): DrawingToolModule<PitchforkDrawing> {
+  FORK_LABELS.set(kind, label)
   return {
     kind,
     label,

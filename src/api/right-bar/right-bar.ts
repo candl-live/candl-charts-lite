@@ -155,11 +155,11 @@ export class RightBar {
     if (!body) return
     const { chart } = this.chrome.host
     const w = words()
-    const selected = this.chrome.host.drawings()?.selectedId ?? null
+    const selected = new Set(this.chrome.host.drawings()?.getSelectedIds() ?? [])
     const action = (name: string, label: string, glyph: string, on: boolean): string =>
       `<button type="button" data-action="${name}" class="${on ? 'is-on' : ''}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${glyph}</button>`
     const row = (kind: 'drawing' | 'indicator', id: string, name: string, glyph: string, visible: boolean, locked: boolean | null): string =>
-      `<div class="candl-layers-row${visible ? '' : ' is-hidden'}" role="treeitem" tabindex="0" aria-selected="${kind === 'drawing' && id === selected}" data-kind="${kind}" data-id="${escapeHtml(id)}">`
+      `<div class="candl-layers-row${visible ? '' : ' is-hidden'}" role="treeitem" tabindex="0" aria-selected="${kind === 'drawing' && selected.has(id)}" data-kind="${kind}" data-id="${escapeHtml(id)}">`
       + `<span class="candl-layers-icon">${glyph}</span><span class="candl-layers-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span><span class="candl-layers-actions">`
       + (locked === null ? '' : action('lock', locked ? w.layersUnlock : w.layersLock, locked ? ICONS.lock : ICONS.unlock, locked))
       + (kind === 'indicator' ? action('settings', indicatorWords().inputsOpen, icon('settings'), false) : '')

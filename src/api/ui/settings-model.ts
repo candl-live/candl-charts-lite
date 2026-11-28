@@ -389,17 +389,21 @@ export function allRows(state: SettingsState, w: Words): Array<{ tab: SettingsTa
   return SETTINGS_TABS.flatMap((tab) => tab.sections(state, w).flatMap((section) => section.rows.map((row) => ({ tab, section, row }))))
 }
 
+/** Search by every word, in British or American spelling. */
+const spelling = (text: string): string => text.toLowerCase().replace(/colour/g, 'color').replace(/behaviour/g, 'behavior')
+
 /** The rows a search finds, by tab and section (each word must appear in the row's, its section's or its tab's words). */
 export function searchSettings(query: string, state: SettingsState, w: Words): Array<{ tab: SettingsTab; section: SettingsSection; rows: SettingsRow[] }> {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = spelling(query).split(/\s+/).filter(Boolean)
   const found: Array<{ tab: SettingsTab; section: SettingsSection; rows: SettingsRow[] }> = []
   for (const tab of SETTINGS_TABS) {
     for (const section of tab.sections(state, w)) {
       const rows = section.rows.filter((row) => {
         if (row.when && !row.when(state)) return false
         const parts = row.kind === 'parts' ? row.parts.map((part) => part.label).join(' ') : ''
-        const colours = 'colours' in row && row.colours ? row.colours.map((control) => control.label).join(' ') : ''
-        const text = `${row.label} ${parts} ${colours} ${section.title} ${w[tab.label as keyof Words]}`.toLowerCase()
+        // A row with swatches is found by "colour" too ("grid colour", "crosshair color").
+        const colours = 'colours' in row && row.colours?.length ? `colour ${row.colours.map((control) => control.label).join(' ')}` : ''
+        const text = spelling(`${row.label} ${parts} ${colours} ${section.title} ${w[tab.label as keyof Words]}`)
         return words.every((word) => text.includes(word))
       })
       if (rows.length > 0) found.push({ tab, section, rows })

@@ -316,7 +316,9 @@ export class CrosshairLayer implements Layer {
       const labelWidth = view.label ? textWidth(ctx, view.label, ROW_FONT) : 0
       const valuesX = view.label ? labelX + labelWidth + ROW.gap : labelX
       const valuesWidth = view.values ? textWidth(ctx, view.values, ROW_FONT) : 0
-      const right = view.values ? valuesX + valuesWidth : view.label ? labelX + labelWidth : left + ROW.dashWidth
+      // The row and its buttons stop at the plot's edge: a long row's text is cut there.
+      const buttons = this.rowChrome.widths.get(row.id) ?? 0
+      const right = Math.min(frame.plotWidth - buttons - ROW.gap, view.values ? valuesX + valuesWidth : view.label ? labelX + labelWidth : left + ROW.dashWidth)
       const active = this.rowChrome.active === row.id
       const backing = active ? { color: dark ? '#1F1F1F' : '#FFFFFF', alpha: ROW.hoverBacking }
         : view.inPane ? { color: colors.bg, alpha: ROW.paneBacking }
@@ -324,7 +326,7 @@ export class CrosshairLayer implements Layer {
       if (backing) {
         ctx.globalAlpha = backing.alpha
         ctx.fillStyle = backing.color
-        const width = right - left + 2 * ROW.pad + (this.rowChrome.widths.get(row.id) ?? 0)
+        const width = right - left + 2 * ROW.pad + buttons
         roundedRect(ctx, left - ROW.pad, Math.round(y - ROW.height / 2), width, ROW.height, ROW.radius)
         ctx.fill()
       }
@@ -337,6 +339,10 @@ export class CrosshairLayer implements Layer {
         if (backing) ctx.fillText(value, x, y)
         else fillTextWithHalo(ctx, value, x, y, colors.bg)
       }
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, right, frame.contentHeight)
+      ctx.clip()
       if (view.label) {
         ctx.fillStyle = colors.mutedText
         text(view.label, labelX)
@@ -345,6 +351,7 @@ export class CrosshairLayer implements Layer {
         ctx.fillStyle = view.failed ? colors.down : colors.text
         text(view.values, valuesX)
       }
+      ctx.restore()
       boxes.push({ id: row.id, y: Math.round(y), right, hidden: row.hidden, source: row.source === true })
     }
     ctx.restore()

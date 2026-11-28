@@ -37,6 +37,8 @@ export function openDrawingSettings(chrome: ChartChrome, id: string): void {
   const abort = new AbortController()
   const { signal } = abort
   const before = document.activeElement as HTMLElement | null
+  // The bar over the selection is drawn again when the window closes: its button is found by its action.
+  const barAction = before?.closest('.candl-selbar') ? before.dataset.action : undefined
   // Where the bar over the selection was: the window takes its place.
   const bar = host.container.querySelector<HTMLElement>('.candl-selbar:not([hidden])')?.getBoundingClientRect() ?? null
   const element = document.createElement('div')
@@ -81,6 +83,8 @@ export function openDrawingSettings(chrome: ChartChrome, id: string): void {
     body.setAttribute('aria-labelledby', `candl-dset-tab-${tab}`)
     const precision = layer!.getPricePrecision()
     const own = kit!.settingsFor(drawing)
+    // Its Style select can make it another kind (a Schiff pitchfork): the window says which.
+    element.setAttribute('aria-label', w.settingsDrawingTitle.replace('{name}', kit!.accessibleName(drawing)))
     if (tab === 'coordinates') {
       body.innerHTML = coordinatesMarkup((now.points as Point[]) ?? [], precision, coordinatesInUtc(layer!.getCurrentIntervalMs()), layer!.getTimeClock(), w)
     } else if (tab === 'visibility') {
@@ -115,7 +119,9 @@ export function openDrawingSettings(chrome: ChartChrome, id: string): void {
       else layer.cancelSettingsSession(session)
     }
     chrome.selected()
-    if (before && document.contains(before)) before.focus({ preventScroll: true })
+    const back = before && document.contains(before) ? before
+      : barAction ? host.container.querySelector<HTMLElement>(`.candl-selbar [data-action="${CSS.escape(barAction)}"]`) : null
+    back?.focus({ preventScroll: true })
   }
   const cancel = (): void => finish(false)
   open.set(chrome, cancel)
@@ -191,7 +197,9 @@ export function openDrawingSettings(chrome: ChartChrome, id: string): void {
   const onEdit = (event: Event, typing: boolean): void => {
     const control = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
     const isTyping = control instanceof HTMLTextAreaElement || (control instanceof HTMLInputElement && control.type === 'number')
-    if (isTyping !== typing) return
+    const point = control.dataset.coordPrice !== undefined || control.dataset.coordTime !== undefined
+    // A point's price is typed, but leaving it is heard too: a refused value goes back.
+    if (isTyping !== typing && !(point && !typing)) return
     if (control.dataset.row) {
       const row = rows().find((entry) => entry.id === control.dataset.row)
       if (!row) return
@@ -201,7 +209,7 @@ export function openDrawingSettings(chrome: ChartChrome, id: string): void {
       if (next === undefined) return
       set({ [row.id]: next })
       if (!typing) render()
-    } else if (control.dataset.coordPrice !== undefined || control.dataset.coordTime !== undefined) editPoint(control as HTMLInputElement)
+    } else if (point) editPoint(control as HTMLInputElement, typing)
     else editVisibility(control as HTMLInputElement)
   }
   body.addEventListener('input', (event) => onEdit(event, true), { signal })
@@ -230,7 +238,7 @@ export function openDrawingSettings(chrome: ChartChrome, id: string): void {
     })
   }
 
-  function editPoint(input: HTMLInputElement): void {
+  function editPoint(input: HTMLInputElement, typing: boolean): void {
     const points = ((style().points as Point[]) ?? []).map((point) => ({ ...point }))
     const error = body.querySelector<HTMLElement>('[data-coord-error]')
     const isPrice = input.dataset.coordPrice !== undefined
@@ -252,6 +260,8 @@ export function openDrawingSettings(chrome: ChartChrome, id: string): void {
       error.hidden = ok
       error.textContent = ok ? '' : isPrice ? w.settingsDrawingBadPrice : w.settingsDrawingBadTime
     }
+    // Left with a value that's refused: the point's own value goes back in the field.
+    if (!ok && !typing) return render()
     if (ok) set({ points })
   }
 

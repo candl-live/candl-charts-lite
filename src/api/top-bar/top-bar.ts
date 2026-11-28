@@ -13,7 +13,7 @@ import { CHART_TYPE_GROUPS, chartTypeIcon, chartTypeName } from './chart-types'
 import { DropMenu } from './drop-menu'
 import type { IndicatorMenu } from './indicator-menu'
 import { usableItems, usablePeriods } from './items'
-import { CUSTOM_MAX, CUSTOM_UNITS, customPeriod, periodLabel, periodName, periodSections, samePeriod, unitWord, type Section } from './periods'
+import { CUSTOM_MAX, CUSTOM_UNITS, customPeriod, periodLabel, periodName, periodSections, sameLength, samePeriod, unitWord, type Section } from './periods'
 import { ensureStyle, ICONS, paint } from './style'
 
 export { periodLabel } from './periods'
@@ -334,12 +334,16 @@ export class TopBar {
     const input = root?.querySelector<HTMLInputElement>('input[data-key="count"]')
     const unit = root?.querySelector<HTMLSelectElement>('select[data-key="unit"]')
     if (!input || !unit) return false
-    const period = customPeriod(input.value, unit.value)
-    input.setAttribute('aria-invalid', String(!period))
-    if (!period) {
+    const typed = customPeriod(input.value, unit.value)
+    input.setAttribute('aria-invalid', String(!typed))
+    if (!typed) {
       input.focus()
       return false
     }
+    // A listed period as long as the one typed (60 minutes, 1 hour) is that one.
+    const periods = this.settings?.periods ?? []
+    const listed = periods.find((entry) => samePeriod(typed, entry)) ?? periods.find((entry) => sameLength(typed, entry))
+    const period = listed ? { span: listed.span, type: listed.type } : typed
     if (!this.settings?.periods.some((entry) => samePeriod(period, entry))) this.addPeriod(period)
     if (!samePeriod(this.chart.getPeriod(), period)) this.chart.setPeriod(period)
     return true

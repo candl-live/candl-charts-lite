@@ -191,10 +191,13 @@ export function openChartSettings(chrome: ChartChrome, tab?: TabId): void {
     }
     return undefined
   }
+  const LONG_LIST = 12
   /** A drop-down's list under its button; focus goes back to the button (as drawn again) when it closes, unless it opens again. */
   const menu = (entries: MenuEntry[], button: HTMLElement, label: string, selector: string, again = false): void => {
     const handle = openContextMenu(chrome.host.container, entries, button, {
       label,
+      // A long list (the time zones) gets a search box.
+      ...(entries.length > LONG_LIST ? { search: w.menuSearch } : {}),
       paint: (menuElement) => paint(menuElement, chrome.host.theme(), chrome.host.colors()),
       onClose: () => {
         if (!again) element.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })

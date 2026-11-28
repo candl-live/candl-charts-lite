@@ -240,7 +240,11 @@ export class SelectionBar {
     if (action === 'settings') {
       this.closePalette()
       this.chrome.dialog((dialogs) => dialogs.openDrawingSettings(this.chrome, drawing.id))
-    } else if (action === 'lock') for (const id of ids) chart.setDrawingLocked(id, drawing.locked !== true)
+    } else if (action === 'lock') {
+      // One answer for all of them: the first call changes the drawing this reads.
+      const locked = drawing.locked !== true
+      for (const id of ids) chart.setDrawingLocked(id, locked)
+    }
     else if (action === 'delete') for (const id of ids) chart.removeDrawing(id)
     else if (action === 'line' || action === 'fill' || action === 'text') this.openColour(action, button, kit, drawing)
     else if (action === 'width') this.edit('line', (value) => { value.width = nextWidth(Number(value.width)) })

@@ -1,3 +1,4 @@
+import { clockLabel } from '../../chart/scales'
 import type { ChartColors } from '../../chart/themes'
 import { onLocaleChange } from '../../core/locale'
 import type { Chart } from '../chart'
@@ -33,8 +34,8 @@ const STYLE = `
 
 const CALENDAR = svg('<rect x="4.5" y="5.5" width="15" height="14" rx="2"/><path d="M4.5 10h15M8.5 3.5v4M15.5 3.5v4"/>')
 
-/** The clock's time, 'HH:MM:SS UTC'. */
-export const clockText = (now: number): string => `${new Date(now).toISOString().slice(11, 19)} UTC`
+/** The clock's time, 'HH:MM:SS UTC', or 'h:MM:SS AM UTC' in 12 hours. */
+export const clockText = (now: number, hour12 = false): string => `${clockLabel(new Date(now), hour12, true)} UTC`
 
 /**
  * The bar under the chart: the range buttons (each switches to its period, then
@@ -98,7 +99,10 @@ export class BottomBar {
     const changed = JSON.stringify(settings) !== JSON.stringify(this.settings)
     this.settings = settings
     if (changed) this.render()
-    else this.mark(this.marked)
+    else {
+      this.mark(this.marked)
+      this.showClock()
+    }
   }
 
   /** Its place: under the chart from `right` px in from the container's right; its buttons start past the sidebar when there is one. */
@@ -126,15 +130,20 @@ export class BottomBar {
     this.element.innerHTML = (buttons ? `<div class="candl-bottombar-ranges" role="group">${buttons}</div>` : '')
       + (settings.goTo ? `<button type="button" data-goto aria-haspopup="dialog" aria-expanded="${!this.goto.hidden}" aria-label="${escapeHtml(w.goTo)}" title="${escapeHtml(w.goTo)}">${CALENDAR}</button>` : '')
       + '<span class="candl-bottombar-gap"></span>'
-      + (settings.clock ? `<span class="candl-bottombar-clock" role="timer" aria-label="${escapeHtml(w.goToClock)}">${clockText(Date.now())}</span>` : '')
+      + (settings.clock ? `<span class="candl-bottombar-clock" role="timer" aria-label="${escapeHtml(w.goToClock)}">${clockText(Date.now(), this.chart.getStyles().hour12)}</span>` : '')
     if (!settings.goTo) this.closeGoTo(false)
+  }
+
+  /** The time now on the clock, in the chart's 12 or 24 hours. */
+  private showClock(): void {
+    const clock = this.element.querySelector('.candl-bottombar-clock')
+    const text = clockText(Date.now(), this.chart.getStyles().hour12)
+    if (clock && clock.textContent !== text) clock.textContent = text
   }
 
   /** The clock, on each second as the computer's clock turns it. */
   private tick(): void {
-    const clock = this.element.querySelector('.candl-bottombar-clock')
-    const text = clockText(Date.now())
-    if (clock && clock.textContent !== text) clock.textContent = text
+    this.showClock()
     this.timer = window.setTimeout(() => this.tick(), 1000 - (Date.now() % 1000) + 5)
   }
 

@@ -86,4 +86,10 @@ describe('the clock', () => {
   it('says the time in UTC to the second', () => {
     expect(clockText(at('2026-11-25T15:49:54.900Z'))).toBe('15:49:54 UTC')
   })
+
+  it('follows 12 or 24 hours', () => {
+    expect(clockText(at('2026-11-25T03:04:05Z'), false)).toBe('03:04:05 UTC')
+    expect(clockText(at('2026-11-25T15:49:54Z'), true)).toBe('3:49:54 PM UTC')
+    expect(clockText(at('2026-11-25T00:00:00Z'), true)).toBe('12:00:00 AM UTC')
+  })
 })

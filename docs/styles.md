@@ -154,6 +154,8 @@ Colours can be written as hex (`#rgb`, `#rrggbb`, `#rrggbbaa`), `rgb()`, `rgba()
 | `dateFormat` | `"dd MMM 'yy"` | same |
 | `hour12` | `false` | same |
 
+`hour12` writes every time on the chart (the time axis, the crosshair's time, the legend and the bottom bar's clock) in 12 hours (`2:30 PM`) instead of 24 (`14:30`). In a workspace it is one setting: set on any chart, every chart takes it.
+
 `candle.priceMark.last.line.color` is `null` in both: the last price's line takes the last bar's colour.
 
 `sessionBreaks.color` is `null` in both until set: the breaks take the scales' line colour (`yAxis.axisLine.color`), which `getDefaultStyles` writes out.

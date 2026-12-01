@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeTimeTicks, formatFullTime, formatTimeTickLabel, TimeScale } from './scales'
+import { clockLabel, computeTimeTicks, DEFAULT_TIME_STYLE, formatFullTime, formatTimeTickLabel, TimeScale } from './scales'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -71,5 +71,30 @@ describe('the scale’s bar length', () => {
     const weekly = new TimeScale()
     weekly.setTimes([0, 1, 2].map((week) => Date.UTC(2026, 9, 5) + week * 7 * DAY))
     expect(weekly.intervalMs).toBe(7 * DAY)
+  })
+})
+
+describe('12 or 24 hours', () => {
+  const at = (h: number, m: number): number => Date.UTC(2026, 10, 25, h, m)
+  const style = (hour12: boolean) => ({ ...DEFAULT_TIME_STYLE, hour12 })
+
+  it('writes 24 hours as HH:mm, with no AM or PM', () => {
+    expect(clockLabel(new Date(at(0, 5)), false)).toBe('00:05')
+    expect(clockLabel(new Date(at(14, 30)), false)).toBe('14:30')
+    expect(formatTimeTickLabel(at(14, 30), at(14, 0), HOUR / 2, style(false))).toBe('14:30')
+    expect(formatFullTime(at(14, 30), HOUR, style(false))).toMatch(/  14:30$/)
+    expect(formatFullTime(at(23, 59), HOUR, style(false))).not.toMatch(/AM|PM/)
+  })
+
+  it('writes 12 hours as h:mm AM/PM, midnight and noon as 12', () => {
+    expect(clockLabel(new Date(at(0, 5)), true)).toBe('12:05 AM')
+    expect(clockLabel(new Date(at(12, 0)), true)).toBe('12:00 PM')
+    expect(formatTimeTickLabel(at(14, 30), at(14, 0), HOUR / 2, style(true))).toBe('2:30 PM')
+    expect(formatFullTime(at(9, 15), HOUR, style(true))).toMatch(/  9:15 AM$/)
+  })
+
+  it('is 24 hours when nothing is chosen', () => {
+    expect(DEFAULT_TIME_STYLE.hour12).toBe(false)
+    expect(formatTimeTickLabel(at(14, 30), at(14, 0), HOUR / 2)).toBe('14:30')
   })
 })

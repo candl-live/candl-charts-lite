@@ -92,6 +92,8 @@ interface Slot {
   logo: boolean
   shown: Shown | null
   offs: Array<() => void>
+  /** 12 hours or not, as the workspace last set it (undefined while the slot is made). */
+  hours?: boolean
 }
 
 type Menus = InstanceType<typeof import('./workspace-menus')['WorkspaceMenus']>
@@ -134,6 +136,8 @@ export class Workspace {
   /** The container's style attribute as it was given (put back when the workspace goes). */
   private readonly givenStyle: string | null
   private theme: ChartTheme
+  // 12 or 24 hours, for every chart.
+  private hour12: boolean | null = null
 
   /** @internal Use initWorkspace(). */
   constructor(root: HTMLElement, private readonly options: WorkspaceOptions, saved: WorkspaceState | null) {
@@ -341,6 +345,8 @@ export class Workspace {
   setState(state: WorkspaceState): void {
     this.alive()
     this.state = readWorkspaceState(structuredClone(state))
+    // The state's own hours.
+    this.hour12 = null
     this.applyDesktop(this.current())
     this.changedDesktops('switch', this.state.active)
   }
@@ -484,6 +490,7 @@ export class Workspace {
     } finally {
       this.restoring = false
     }
+    this.sameHours()
     this.relayout()
     this.emit('layoutChange', { layout: this.layout, maximized: this.maximized })
   }
@@ -525,9 +532,19 @@ export class Workspace {
       // Restoring, the desktop's own state goes on after; else a slot's kept chart comes back, or one like the active chart.
       if (kept && !restoring) this.restore(slot, kept, false)
       else if (!kept) this.startLike(slot.chart, template)
+      if (!restoring) this.sameHours()
       slot.shown = shownOf(slot.chart)
     }
     if (this.active >= count) this.active = 0
+  }
+
+  // Every chart on `hour12`, else the workspace's, else the active chart's.
+  private sameHours(hour12 = this.hour12): void {
+    const hours = this.hour12 = hour12 ?? this.slots[this.active]?.chart.getStyles().hour12 ?? null
+    this.together(() => this.slots.forEach((slot) => {
+      if (hours !== null && slot.chart.getStyles().hour12 !== hours) slot.chart.setStyles({ hour12: hours })
+      slot.hours = slot.chart.getStyles().hour12
+    }))
   }
 
   // Whether a kept or default market can load: not when it names a provider none of the adapters given has (the
@@ -654,6 +671,12 @@ export class Workspace {
       this.theme = theme
       this.together(() => this.slots.forEach((other) => other !== slot && other.chart.setTheme(theme)))
       this.paint()
+      this.scheduleSave()
+    }
+    // Hours set on one chart: the others follow.
+    const hour12 = slot.chart.getStyles().hour12
+    if (slot.hours !== undefined && hour12 !== slot.hours) {
+      this.sameHours(hour12)
       this.scheduleSave()
     }
     if (!before || (now.market === before.market && now.period === before.period)) return

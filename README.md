@@ -23,7 +23,7 @@ chart.setPeriod({ span: 1, type: 'hour' })
 // The top bar's market opens the symbol search (each provider searched as you type); a pick loads its bars.
 ```
 
-The adapter packages' READMEs list their providers and options; [docs/adapters.md](docs/adapters.md) has the interface, for writing one. The demo (`npm run demo`) has both, in a workspace of several charts and desktops.
+The adapter packages' READMEs list their providers and options; [docs/adapters.md](docs/adapters.md) has the interface, for writing one. The demo (`npm run demo`) has both, in a workspace of several charts and desktops. To set it all up step by step, see [Running with market data](docs/running-with-market-data.md).
 
 ## Data of your own
 
@@ -241,6 +241,7 @@ Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; styl
 | [Indicator settings](docs/indicator-settings.md) | An indicator's inputs, line colours and visibility |
 | [Selection bar](docs/selection-bar.md) | The bar over a selected drawing or indicator |
 | [Drawing settings](docs/drawing-settings.md) | A drawing's style, text, coordinates and visibility; `getDrawingStyle` and `setDrawingStyle` |
+| [Running with market data](docs/running-with-market-data.md) | Step by step: run the demo with the crypto and Indian markets packages, add them to your own app, start the Indian markets server, and fix common problems |
 | [Adapters](docs/adapters.md) | Where the providers, their markets and the bars come from: the adapter packages, the symbol search, sessions |
 | [API_PROVIDER_KEY picker](docs/api-provider-key.md) | The adapters' providers' keys and logins, saved in the browser |
 | [Several charts and desktops](docs/workspace.md) | `initWorkspace`: candl.live's 42 layouts, Sync in layout, dividers, maximize, desktops kept in the browser or by your server |

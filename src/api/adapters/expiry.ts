@@ -5,7 +5,7 @@
 // while a laptop sleeps), after every change to a key, and when another tab changes one.
 import { API_PROVIDER_KEY_STORAGE, readApiProviderKey } from '../api-provider-key'
 import type { ChartChrome } from '../chrome'
-import { endSession, loginState, providersOf, SESSION_EVENT } from './registry'
+import { endSession, KEY_EVENT, loginState, providersOf, SESSION_EVENT } from './registry'
 
 /** How long to wait before looking again: up to the expiry, but no longer than setTimeout can count (about 24 days). */
 export const nextCheck = (expiresAt: number, now: number): number => Math.min(Math.max(0, expiresAt - now), 2 ** 31 - 1)
@@ -18,9 +18,10 @@ export class ProviderExpiry {
 
   constructor(chrome: ChartChrome) {
     const ids = (): string[] => providersOf(chrome.options).filter((entry) => typeof entry.login === 'function').map((entry) => entry.id)
+    const all = (): string[] => providersOf(chrome.options).map((entry) => entry.id)
     const said = (event: Event): void => {
       const detail = (event as CustomEvent<{ provider?: unknown; reason?: unknown }>).detail
-      if (!detail || typeof detail.provider !== 'string' || !ids().includes(detail.provider) || chrome.host.disposed()) return
+      if (!detail || typeof detail.provider !== 'string' || !all().includes(detail.provider) || chrome.host.disposed()) return
       chrome.host.events.emit('apiProviderKeyExpired', { provider: detail.provider, reason: detail.reason === 'time' ? 'time' : 'refused' })
       chrome.host.events.emit('apiProviderKeyChange', readApiProviderKey(detail.provider))
       this.check()
@@ -32,11 +33,19 @@ export class ProviderExpiry {
     const stored = (event: StorageEvent): void => {
       if (event.key === API_PROVIDER_KEY_STORAGE || event.key === null) this.check()
     }
+    // A key saved, logged in or out on another chart of this page: this chart hears it too.
+    const changed = (event: Event): void => {
+      const detail = (event as CustomEvent<{ provider?: unknown; source?: unknown }>).detail
+      if (!detail || detail.source === chrome || typeof detail.provider !== 'string' || !all().includes(detail.provider) || chrome.host.disposed()) return
+      chrome.host.events.emit('apiProviderKeyChange', readApiProviderKey(detail.provider))
+    }
+    window.addEventListener(KEY_EVENT, changed)
     window.addEventListener(SESSION_EVENT, said)
     window.addEventListener('storage', stored)
     document.addEventListener('visibilitychange', shown)
     this.cleanups.push(
       () => window.removeEventListener(SESSION_EVENT, said),
+      () => window.removeEventListener(KEY_EVENT, changed),
       () => window.removeEventListener('storage', stored),
       () => document.removeEventListener('visibilitychange', shown),
       chrome.host.events.on('apiProviderKeyChange', look),

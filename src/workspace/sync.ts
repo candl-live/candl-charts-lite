@@ -39,6 +39,8 @@ export function turnedOn(before: LayoutSync, after: LayoutSync): Array<keyof Lay
 /** A chart's market and interval, as the sync compares them. */
 export interface Shown {
   ticker: string | null
+  /** The market: its provider and ticker (two providers can list one ticker). */
+  market?: string | null
   period: string | null
 }
 
@@ -58,5 +60,5 @@ export function viewRule(sync: LayoutSync): 'range' | 'time' | null {
 /** Another chart's crosshair as this chart shows it: the time always, the price only on the same market. */
 export function ghostOf(point: { time: number; price: number | null } | null, from: Shown, to: Shown): { time: number; price: number | null } | null {
   if (!point || !Number.isFinite(point.time)) return null
-  return { time: point.time, price: from.ticker !== null && from.ticker === to.ticker ? point.price : null }
+  return { time: point.time, price: from.ticker !== null && from.ticker === to.ticker && (from.market ?? null) === (to.market ?? null) ? point.price : null }
 }

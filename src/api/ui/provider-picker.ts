@@ -10,7 +10,7 @@ import { ensureStyleElement, escapeHtml } from '../html'
 import { paint } from '../ui-tokens'
 import type { ApiProviderKey, ApiProviderKeyOptions } from '../ui-options'
 import { API_PROVIDER_KEY_STORAGE } from '../api-provider-key'
-import { contextFor, loginState, providersOf } from '../adapters/registry'
+import { contextFor, KEY_EVENT, loginState, providersOf } from '../adapters/registry'
 import type { ProviderAdapter, ProviderLoginResult } from '../adapters/types'
 import { clearApiProviderKey, getApiProviderKey, saveApiProviderKey, whereApiProviderKey, type ApiProviderKeyStorage } from './provider-store'
 import { ENGLISH } from './words-provider'
@@ -134,7 +134,7 @@ export class ProviderPicker {
     // Another tab saved or removed the key: the chart says so, and the panel shows it.
     const other = (event: StorageEvent): void => {
       if (event.key !== API_PROVIDER_KEY_STORAGE && event.key !== null) return
-      this.emit(getApiProviderKey())
+      if (!chrome.host.disposed()) chrome.host.events.emit('apiProviderKeyChange', getApiProviderKey())
       if (this.isOpen()) this.load()
     }
     window.addEventListener('storage', other)
@@ -422,7 +422,14 @@ export class ProviderPicker {
   }
 
   private emit(value: ApiProviderKey | null): void {
-    if (!this.chrome.host.disposed()) this.chrome.host.events.emit('apiProviderKeyChange', value)
+    if (this.chrome.host.disposed()) return
+    this.chrome.host.events.emit('apiProviderKeyChange', value)
+    // The page's other charts hear it too (a storage event reaches only other tabs).
+    try {
+      window.dispatchEvent(new CustomEvent(KEY_EVENT, { detail: { provider: this.provider, source: this.chrome } }))
+    } catch {
+      // No window.
+    }
   }
 
   /** 8 px under its button, ending at its right edge when there's no room, kept inside the chart; across the bottom on a narrow chart. */

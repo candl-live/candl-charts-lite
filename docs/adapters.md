@@ -19,11 +19,12 @@ Each adapter package lists its own options in its README.
 
 ```shell
 npm install github:candl-live/candl-charts-lite
-npm install github:candl-live/candl-charts github:candl-live/candl-charts-crypto-markets
+npm install github:candl-live/candl-charts-crypto-markets github:candl-live/candl-charts-indian-markets
 ```
 
-The adapter packages ask for a CANDL_KEY and check it with candl-charts' own `checkCandlKey`, so
-a page that uses one installs `candl-charts` too. The chart itself needs no key.
+The adapter packages ask for a CANDL_KEY and check it themselves, offline (no other package is
+needed for it). The chart itself needs no key. When an adapter refuses a load (a key it doesn't
+accept, a market it can't find), the chart says so in the adapter's words.
 
 ## What the chart does with them
 

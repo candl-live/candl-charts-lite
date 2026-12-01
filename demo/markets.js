@@ -1,6 +1,6 @@
 // The demo with adapters: candl-charts-lite as the shell, its providers, markets and bars from the
 // two adapter packages installed as devDependencies. Open it with ?candlKey=<your CANDL_KEY> (the
-// adapters check it with candl-charts' checkCandlKey). ?workspace shows several charts and desktops.
+// adapters check it themselves, offline). ?workspace shows several charts and desktops.
 // ?kiteServer=<url> is where the indian-markets package server runs (default
 // http://127.0.0.1:8765/kite: start it with `npm run demo:kite`). ?theme=dark or ?theme=light.
 import { init, initWorkspace } from 'candl-charts-lite'

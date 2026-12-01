@@ -161,6 +161,13 @@ test.describe('adapters', () => {
     await expect(page.getByRole('dialog', { name: 'Data provider key' })).toBeVisible()
   })
 
+  test('a load the adapter refuses: the chart says so in the adapter\'s words', async ({ page }) => {
+    await chart(page, { loading: { retry: false } })
+    await page.evaluate(() => window.chart.setSymbol({ ticker: 'BAD', provider: 'test-public', nativeId: 'TA-FAIL' }))
+    await expect(page.locator('.candl-empty')).toContainText('Test Public couldn’t load BAD')
+    await expect(page.locator('.candl-empty')).toContainText('the test provider refused this market')
+  })
+
   test('a symbol set by hand with only its provider is looked up with resolve', async ({ page }) => {
     await chart(page)
     await page.evaluate(() => window.chart.setSymbol({ ticker: 'ZZZ', provider: 'test-public' }))
@@ -181,5 +188,55 @@ test.describe('adapters', () => {
       return space.getState().desktops[0]!.charts.map((entry) => [entry.symbol.provider, entry.symbol.nativeId])
     })
     expect(charts).toEqual([['test-public', 'TA-1'], ['test-token', 'TA-3']])
+  })
+
+  test('the same ticker from another provider is another market: it loads again, and sync carries it', async ({ page }) => {
+    await page.evaluate(async () => {
+      const w = window as unknown as { testAdapter(): unknown; workspace: unknown }
+      const space = await window.lib.initWorkspace('chart', { topBar: true, adapters: [w.testAdapter()], layout: '2h', period: { span: 1, type: 'minute' }, sync: { symbol: true }, desktops: { storage: false } })
+      w.workspace = space
+      space!.charts()[0]!.setSymbol({ ticker: 'AAA1', provider: 'test-public', nativeId: 'TA-1' })
+    })
+    await expect.poll(async () => (await log(page)).filter((entry) => entry[0] === 'getBars').length).toBe(2)
+    await page.evaluate(() => {
+      const space = (window as unknown as { workspace: { charts(): Array<{ setSymbol(s: unknown): void }> } }).workspace
+      space.charts()[0]!.setSymbol({ ticker: 'AAA1', provider: 'test-token', nativeId: 'TA-1' })
+    })
+    await expect.poll(async () => (await log(page)).filter((entry) => entry[0] === 'getBars' && entry[1] === 'test-token').length).toBe(2)
+    const providers = await page.evaluate(() => (window as unknown as { workspace: { charts(): Array<{ getSymbol(): { provider: string } }> } }).workspace.charts().map((chart) => chart.getSymbol().provider))
+    expect(providers).toEqual(['test-token', 'test-token'])
+  })
+
+  test('a login on one chart reaches every chart on the page', async ({ page }) => {
+    await page.evaluate(async () => {
+      const w = window as unknown as { testAdapter(): unknown; workspace: unknown; heard: number }
+      const space = await window.lib.initWorkspace('chart', { topBar: true, adapters: [w.testAdapter()], layout: '2h', period: { span: 1, type: 'minute' }, desktops: { storage: false } })
+      w.workspace = space
+      w.heard = 0
+      space!.charts()[1]!.on('apiProviderKeyChange', () => w.heard++)
+      for (const chart of space!.charts()) chart.setSymbol({ ticker: 'AAA1', provider: 'test-keyed', nativeId: 'TA-1' })
+    })
+    await expect(page.locator('.candl-empty').first()).toContainText('Log in to Test Keyed')
+    await page.locator('.candl-empty').first().getByRole('button', { name: 'Log in' }).click()
+    const panel = page.getByRole('dialog', { name: 'Data provider key' })
+    await panel.getByLabel('API key', { exact: true }).fill('k1')
+    await panel.getByLabel('API secret', { exact: true }).fill('s')
+    await panel.getByRole('button', { name: 'Log in with Test Keyed' }).click()
+    await expect(panel).toContainText('Logged in as Tester')
+    await expect.poll(() => page.evaluate(() => (window as unknown as { heard: number }).heard)).toBeGreaterThan(0)
+    await expect(page.locator('.candl-empty')).toHaveCount(0)
+  })
+
+  test('the chart\'s words for adapters go through setLocale without a warning', async ({ page }) => {
+    const warnings: string[] = []
+    page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()))
+    await page.evaluate(() => window.lib.setLocale({ words: { adapterPick: 'Markt wählen', providerSearchTitle: 'Symbolsuche', noData: 'Keine Marktdaten', symbolSearch: 'Märkte suchen' } }))
+    await chart(page)
+    await expect(page.locator('.candl-empty')).toContainText('Markt wählen')
+    await expect(page.locator('button[data-item="symbol"]')).toContainText('Märkte suchen')
+    await page.locator('button[data-item="symbol"]').click()
+    await expect(page.getByRole('dialog', { name: 'Symbolsuche' })).toBeVisible()
+    expect(warnings.filter((text) => /setLocale/.test(text))).toEqual([])
+    await page.evaluate(() => window.lib.setLocale({}))
   })
 })

@@ -35,6 +35,7 @@ export async function installTestAdapter(page: Page): Promise<void> {
         getBars: ({ symbol, type, callback }: { symbol: { nativeId?: string }; type: string; callback(bars: unknown[], more: boolean): void }) => {
           log.push(['getBars', who, symbol.nativeId, type])
           if (who === 'test-keyed' && !ctx.key()?.session) throw needsLogin()
+          if (symbol.nativeId === 'TA-FAIL') throw new Error('[test-adapter] the test provider refused this market')
           callback(type === 'init' ? w.makeBars(120) : [], false)
         },
         subscribeBar: ({ symbol }: { symbol: { nativeId?: string } }) => log.push(['subscribe', who, symbol.nativeId]),

@@ -71,7 +71,8 @@ export function stateOf(chart: Chart): ChartState {
   }
 }
 
-const sameSymbol = (a: SymbolInfo | null, b: SymbolInfo | null): boolean => a?.ticker === b?.ticker
+// The same market: the same ticker from the same provider (two providers can list one ticker).
+const sameSymbol = (a: SymbolInfo | null, b: SymbolInfo | null): boolean => a?.ticker === b?.ticker && a?.provider === b?.provider && a?.nativeId === b?.nativeId
 const samePeriod = (a: Period | null, b: Period | null): boolean => a?.span === b?.span && a?.type === b?.type
 
 /**

@@ -15,5 +15,5 @@
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "vite.demo.config.ts"]
+  "include": ["src", "vite.demo.config.ts", "test/adapter-packages.check.ts"]
 }

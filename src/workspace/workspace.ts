@@ -99,9 +99,12 @@ type Menus = InstanceType<typeof import('./workspace-menus')['WorkspaceMenus']>
 /** A chart's state with nothing on it: its market, period and look only. */
 const blankChart = (state: ChartState): ChartState => ({ ...state, indicators: [], drawings: [], visibleRange: null })
 
+/** A market's identity: its provider, its provider's id and its ticker. */
+const marketOf = (symbol: SymbolInfo | null): string | null => symbol ? `${String(symbol.provider ?? '')} ${String(symbol.nativeId ?? '')} ${symbol.ticker}` : null
+
 const shownOf = (chart: Chart): Shown => {
   const period = chart.getPeriod()
-  return { ticker: chart.getSymbol()?.ticker ?? null, period: period ? `${period.span}${period.type}` : null }
+  return { ticker: chart.getSymbol()?.ticker ?? null, market: marketOf(chart.getSymbol()), period: period ? `${period.span}${period.type}` : null }
 }
 
 /** Several charts in a grid, and desktops of them. Made by initWorkspace(); end it with dispose(). */
@@ -636,8 +639,8 @@ export class Workspace {
       this.paint()
       this.scheduleSave()
     }
-    if (!before || (now.ticker === before.ticker && now.period === before.period)) return
-    const carry = carried(this.sync, { symbol: now.ticker !== before.ticker, period: now.period !== before.period })
+    if (!before || (now.market === before.market && now.period === before.period)) return
+    const carry = carried(this.sync, { symbol: now.market !== before.market, period: now.period !== before.period })
     if (carry.symbol || carry.period) this.carry(slot, carry)
     this.scheduleSave()
   }
@@ -659,7 +662,7 @@ export class Workspace {
     this.together(() => {
       for (const slot of this.slots) {
         if (slot === from) continue
-        if (what.symbol && symbol && slot.chart.getSymbol()?.ticker !== symbol.ticker) slot.chart.setSymbol(symbol)
+        if (what.symbol && symbol && marketOf(slot.chart.getSymbol()) !== marketOf(symbol)) slot.chart.setSymbol(symbol)
         if (what.period && period) slot.chart.setPeriod(period)
         slot.shown = shownOf(slot.chart)
       }

@@ -97,7 +97,7 @@ const warned = new Set<string>()
 /** setLocale takes any word whose name starts as the bars' do (their names live here, not in every page's download): warn once about one no bar has a use for. */
 export function checkWords(): void {
   for (const key of Object.keys(words())) {
-    if (UI_PREFIXES.test(key) && !/^(menu|settings|float|popup|inputs|layout|desktop)[A-Z]/.test(key) && !(key in ENGLISH) && !(key in KEY_WORDS) && !warned.has(key)) {
+    if (UI_PREFIXES.test(key) && !/^(menu|settings|float|popup|inputs|layout|desktop|adapter|providerSearch)[A-Z]/.test(key) && !(key in ENGLISH) && !(key in KEY_WORDS) && !warned.has(key)) {
       warned.add(key)
       console.warn(`[candl-charts] setLocale: no word is called "${key}"`)
     }

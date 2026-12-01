@@ -17,6 +17,7 @@ export const ENGLISH = {
   adapterLogin: 'Log in to {provider}',
   adapterLoginHint: '{provider} needs a login before it gives the bars of {ticker}.',
   adapterLoginButton: 'Log in',
+  adapterFailed: '{provider} couldn’t load {ticker}',
   adapterUnknown: 'No provider for {ticker}',
   adapterUnknownHint: 'The provider {provider} is not among the adapters given to this chart.',
 }
@@ -88,8 +89,8 @@ export function runtimeOf(chrome: ChartChrome): AdapterRuntime {
           params.callback([], false)
           return
         }
-        const symbol = await symbolFor(provider, params.symbol)
         try {
+          const symbol = await symbolFor(provider, params.symbol)
           await loaderOf(provider).getBars({
             ...params, symbol,
             callback: (bars, more) => {
@@ -98,7 +99,14 @@ export function runtimeOf(chrome: ChartChrome): AdapterRuntime {
             },
           })
         } catch (error) {
-          if (!needsLogin(error)) throw error
+          if (!needsLogin(error)) {
+            // What the adapter said, as it said it (its words): the chart tries again as its loading options say.
+            if (params.type === 'init') {
+              const text = error instanceof Error ? error.message.replace(/^\[[^\]]+\]\s*/, '') : String(error)
+              show(() => ({ title: fill(said().adapterFailed, { provider: provider.name, ticker: params.symbol.ticker }), text }))
+            }
+            throw error
+          }
           // No session: the chart asks for a login instead of trying again.
           if (params.type === 'init') {
             show(() => ({

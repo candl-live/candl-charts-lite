@@ -6,8 +6,8 @@ Financial charts on canvas: candles, 112 built-in indicators (and your own, from
 
 ```shell
 npm install github:candl-live/candl-charts-lite
-# an adapter package (it checks a CANDL_KEY with candl-charts, so that comes too)
-npm install github:candl-live/candl-charts github:candl-live/candl-charts-crypto-markets github:candl-live/candl-charts-indian-markets
+# adapter packages (each asks for a CANDL_KEY, which it checks itself)
+npm install github:candl-live/candl-charts-crypto-markets github:candl-live/candl-charts-indian-markets
 ```
 
 ```ts

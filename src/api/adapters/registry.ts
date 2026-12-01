@@ -10,6 +10,8 @@ import { saveApiProviderKey, whereApiProviderKey } from '../ui/provider-store'
 
 /** The same-page event that a provider's session ended: every chart on the page hears it (`detail: { provider, reason }`). */
 export const SESSION_EVENT = 'candl-charts.provider-session'
+/** The same-page event that a chart's picker changed a provider's key (`detail: { provider, source }`, source the chart's chrome). */
+export const KEY_EVENT = 'candl-charts.provider-key'
 
 const ID = /^[a-z][a-z0-9_-]{0,39}$/
 const FIELD_KEY = /^[a-z][a-z0-9_]{0,39}$/

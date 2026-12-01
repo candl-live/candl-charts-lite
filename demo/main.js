@@ -222,7 +222,8 @@ if (workspace) {
   // menu at its right; one top bar, sidebar, bottom bar and right bar act on the active chart (a press on a chart makes
   // it active). Every chart asks the one data loader for its own symbol and period. The desktops are kept in this
   // browser under their own key; a first visit starts with two charts side by side, the first with the indicators.
-  const key = 'candl-charts-demo.workspace.v1'
+  // Each data source its own desktops: the sample's daily bars and ?live's minutes answer different periods.
+  const key = live ? 'candl-charts-demo.workspace.live.v1' : 'candl-charts-demo.workspace.v1'
   let firstVisit = true
   try {
     firstVisit = !localStorage.getItem(key)

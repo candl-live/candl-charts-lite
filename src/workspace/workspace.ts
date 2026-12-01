@@ -476,11 +476,15 @@ export class Workspace {
     this.emit('layoutChange', { layout: this.layout, maximized: this.maximized })
   }
 
-  /** A chart as a desktop kept it. Its drawings are put back only when there are some to put back or to clear. */
-  private restore(slot: Slot, saved: ChartState): void {
+  /**
+   * A chart as a desktop kept it. Its drawings are put back only when there are some to put back or to clear, and
+   * only for another desktop (`drawings`): a market's drawings are kept per market and shared by its charts, so a
+   * chart coming back to a bigger layout shows them as they are now.
+   */
+  private restore(slot: Slot, saved: ChartState, drawings = true): void {
     try {
       slot.chart.setState(saved, { drawings: false })
-      if (saved.drawings.length > 0 || slot.chart.exportDrawings() !== '[]') slot.chart.importDrawings(JSON.stringify(saved.drawings))
+      if (drawings && (saved.drawings.length > 0 || slot.chart.exportDrawings() !== '[]')) slot.chart.importDrawings(JSON.stringify(saved.drawings))
     } catch (error) {
       console.warn('[candl-charts] a chart of this desktop could not be put back', error)
     }
@@ -507,7 +511,7 @@ export class Workspace {
       const slot = this.makeSlot(index)
       const kept = this.parked[index]
       // Restoring, the desktop's own state goes on after; else a slot's kept chart comes back, or one like the active chart.
-      if (kept && !restoring) this.restore(slot, kept)
+      if (kept && !restoring) this.restore(slot, kept, false)
       else if (!kept) this.startLike(slot.chart, template)
       slot.shown = shownOf(slot.chart)
     }

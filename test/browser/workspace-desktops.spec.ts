@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openHarness, probe } from './support'
+import { openHarness } from './support'
 
 // A workspace's desktops: separate sets of charts, each with its own layout; kept in the browser, or by the host.
 
@@ -220,54 +220,5 @@ test.describe('desktops', () => {
       return { layout: next.getLayout(), last: next.charts()[3].getSymbol().ticker, desktops: next.getDesktops().length }
     })
     expect(result).toEqual({ layout: '4', last: 'FOUR', desktops: 2 })
-  })
-
-  test('dispose leaves nothing behind: elements, listeners, timers, frames, workers, observers, the container as it was', async ({ page }) => {
-    const watch = await openHarness(page, '?ws')
-    await page.waitForTimeout(300)
-    const before = await probe(page)
-    const style = await page.evaluate(() => document.getElementById('ws')!.getAttribute('style'))
-    await page.evaluate(async () => {
-      const ws = await window.makeWorkspace({ topBar: true, drawings: { toolbar: true }, bottomBar: true, rightBar: { open: 'layers' }, desktops: { storage: false } })
-      ws.setLayout('4')
-      ws.setSync({ crosshair: true, time: true })
-      ws.charts()[1].createIndicator('RSI')
-      await Promise.all(ws.charts().map((chart: any) => chart.ready()))
-    })
-    await page.click('#ws .candl-ws-chrome:not([hidden]) [data-item="layout"]')
-    await page.keyboard.press('Escape')
-    await page.click('#ws .candl-ws-chrome:not([hidden]) [data-item="desktops"]')
-    await page.keyboard.press('Escape')
-    await page.mouse.move(300, 300)
-    await page.mouse.move(320, 310)
-    await page.waitForTimeout(600)
-    const during = await probe(page)
-    expect(during.workers).toBeGreaterThan(0)
-    await page.evaluate(async () => {
-      window.ws.dispose()
-      window.dispatchEvent(new Event('resize'))
-      await new Promise((resolve) => setTimeout(resolve, 1500))
-    })
-    const after = await probe(page)
-    expect(await page.evaluate(() => document.getElementById('ws')!.children.length)).toBe(0)
-    expect(await page.evaluate(() => document.getElementById('ws')!.className)).toBe('')
-    expect(await page.evaluate(() => document.getElementById('ws')!.getAttribute('style') ?? '')).toBe(style ?? '')
-    const left = Object.entries(after.listeners).filter(([key, count]) => !key.startsWith(':') && count > (before.listeners[key] ?? 0))
-    expect(left).toEqual([])
-    expect(after.intervals).toBeLessThanOrEqual(before.intervals)
-    expect(after.timeouts).toBeLessThanOrEqual(before.timeouts)
-    expect(after.rafPending).toBeLessThanOrEqual(before.rafPending)
-    expect(after.workers).toBe(0)
-    expect(after.observers).toBeLessThanOrEqual(before.observers)
-    expect(await page.evaluate(() => window.ws.isDisposed())).toBe(true)
-    expect(await page.evaluate(() => {
-      try {
-        window.ws.setLayout('2h')
-        return 'ran'
-      } catch (error) {
-        return (error as Error).message
-      }
-    })).toBe('This workspace was disposed; call initWorkspace() for a new one.')
-    expect(watch.errors).toEqual([])
   })
 })

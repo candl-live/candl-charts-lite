@@ -38,8 +38,9 @@ ws.dispose()
 
 Each chart is a normal [Chart](api.md), made with the options given to `initWorkspace` (every [chart option](configuration.md) is one of them). `chartOptions(index)` gives a chart options of its own over the shared ones. The data loader is given once and every chart uses it; each chart's `getBars` call carries that chart's `symbol` and `period`, as with a chart of its own.
 
-- **One set of bars, on the active chart.** The top bar, the drawing sidebar, the bottom bar and the right bar (Layers) are drawn once, round the grid, and act on the active chart, as on candl.live. A press on a chart (or a right-click) makes it the active one first; `setActiveChart(index)` does too.
+- **One set of bars, on the active chart.** The top bar, the drawing sidebar, the bottom bar and the right bar (Layers) are drawn once and act on the active chart, as on candl.live: the top, bottom and right bars round the grid, the sidebar floating over the left column of charts (whose legends start past it). A press on a chart (or a right-click) makes it the active one first; `setActiveChart(index)` does too.
 - **The active chart** has a frame in the chart's accent; the others have a thin one. With one chart there is no frame.
+- **One CandL logo**, on the bottom chart of the left column, as on candl.live (a chart's own `logo` option still turns it off).
 - **A drawing tool** picked with one chart active draws on whichever chart is pressed next (the tool moves to it).
 - **The theme** is the workspace's: switching it on the active chart (the sidebar's switch, `setTheme`) switches every chart.
 - **Keys:** Tab and Shift+Tab move to the next and previous chart, as on candl.live. Alt+Enter maximizes the active chart and puts the layout back (the package's own key).
@@ -64,7 +65,7 @@ candl.live's 42 layouts for one to eight charts. The layout button in the top ba
 - **A smaller layout** keeps the charts it no longer shows, with their indicators and drawings, for when the layout grows again; the active chart stays on screen (it trades places with the last chart kept).
 - **A bigger layout's new charts** start on the active chart's market, period and chart type.
 - **Seven and eight charts** need room: 1,000 × 600 px for the grid, more for a layout with more charts in a line (250 px across and 150 px down for each). The menu greys out those that don't fit and says what they need, as candl.live does.
-- **Dividers:** the lines between charts can be dragged to resize the charts either side (never below 80 px). With the keyboard, Tab to a divider and use the arrow keys (10 px, with Shift 50 px); a double-click puts the layout's own sizes back. The sizes are kept with the desktop until the layout changes. candl.live's layouts are fixed; the dividers are the package's own.
+- **Dividers:** the lines between charts can be dragged to resize the charts either side (never below 80 px). With the keyboard, a divider takes focus (Shift+Tab back to it from the top bar) and the arrow keys move it (10 px, with Shift 50 px); a double-click puts the layout's own sizes back. The sizes are kept with the desktop until the layout changes. candl.live's layouts are fixed; the dividers are the package's own.
 - **Maximize:** `setMaximized(true)`, Alt+Enter or the layout menu's switch makes the active chart fill the grid; the others keep running, hidden. candl.live has no such switch; it is the package's own.
 - **On a phone** (a container narrower than 720 px, candl.live's breakpoint), the workspace shows at most three charts, stacked (side by side when the container is wider than tall), as candl.live's phone page does, and the layout menu offers one, two or three charts. The menus are sheets across the bottom.
 

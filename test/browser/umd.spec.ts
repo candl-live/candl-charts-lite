@@ -33,6 +33,24 @@ test('the UMD build draws a chart with an indicator and the drawing tools, from 
   expect(errors).toEqual([])
 })
 
+test('the UMD build makes a workspace too, with nothing fetched', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', (request) => requests.push(request.url()))
+  await page.goto('/test/browser/pages/umd.html')
+  await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready === true)
+  const result = await page.evaluate(async () => {
+    const w = window as unknown as { CandlCharts: { initWorkspace(id: string, options: unknown): Promise<any>; dispose(id: string): void } }
+    w.CandlCharts.dispose('chart')
+    const ws = await w.CandlCharts.initWorkspace('chart', { desktops: { storage: false }, symbol: { ticker: 'U' }, period: { span: 1, type: 'day' } })
+    ws.setLayout('2h')
+    const charts = ws.charts().length
+    ws.dispose()
+    return { charts, left: document.getElementById('chart')!.children.length }
+  })
+  expect(result).toEqual({ charts: 2, left: 0 })
+  expect(requests.filter((url) => url.includes('/chunks/'))).toEqual([])
+})
+
 test('the minified ES build (dist/browser) draws the same chart, fetching its chunks from beside it', async ({ page }) => {
   const errors: string[] = []
   const requests: string[] = []

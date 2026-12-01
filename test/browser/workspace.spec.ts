@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { chartCount, layoutBoxes, LAYOUT_IDS } from '../../src/workspace/layouts'
-import { openHarness } from './support'
+import { frames, openHarness, trendLineJson } from './support'
+
+const window_frames = (page: Page): Promise<void> => frames(page, 3)
 
 // A workspace: several charts in a layout, one top bar, sidebar, bottom and right bar acting on the active chart.
 
@@ -64,6 +66,25 @@ test.describe('a workspace', () => {
     expect(result.small).toEqual(['AAA', 'DDD'])
     expect(result.active).toBe('DDD')
     expect(result.back.slice(0, 3)).toContain('CCC')
+  })
+
+  test('a chart coming back to a bigger layout keeps its market\'s drawings as they are now', async ({ page }) => {
+    await openHarness(page, '?ws')
+    const result = await page.evaluate(async (json) => {
+      const ws = await window.makeWorkspace({ drawings: {}, desktops: { storage: false }, logo: false })
+      ws.setLayout('4')
+      await Promise.all(ws.charts().map((chart: any) => chart.ready()))
+      await window.drawn(3)
+      ws.setLayout('1')
+      ws.activeChart().importDrawings(json)
+      const before = ws.activeChart().getDrawings().length
+      ws.setLayout('4')
+      await window.drawn(3)
+      return { before, after: ws.charts().map((chart: any) => chart.getDrawings().length) }
+    }, trendLineJson('kept-line'))
+    expect(result.before).toBe(1)
+    expect(result.after[0]).toBe(1)
+    expect(result.after.slice(1).every((count: number) => count === 1)).toBe(true)
   })
 
   test('dividers resize the charts beside them: by dragging, by the arrow keys; a double-click puts them back', async ({ page }) => {
@@ -249,6 +270,16 @@ test.describe('a workspace', () => {
     expect(typeof same!.price).toBe('number')
     expect(other!.price).toBeNull()
     expect(other!.time).toBe(same!.time)
+    // The ghost is drawn: chart 1's and chart 2's canvases change when it comes and goes.
+    const shot = (index: number): Promise<Buffer> => page.screenshot({ clip: { x: cells[index]!.x + 10, y: cells[index]!.y + 30, width: cells[index]!.width - 90, height: cells[index]!.height - 60 } })
+    const withGhost = [await shot(1), await shot(2)]
+    await page.evaluate(() => window.ws.setSync({ crosshair: false }))
+    await window_frames(page)
+    expect((await shot(1)).equals(withGhost[0]!)).toBe(false)
+    expect((await shot(2)).equals(withGhost[1]!)).toBe(false)
+    await page.evaluate(() => window.ws.setSync({ crosshair: true }))
+    await page.mouse.move(cells[0]!.x + cells[0]!.width / 2 + 12, cells[0]!.y + cells[0]!.height / 2)
+    await expect.poll(async () => (await ghosts())[1]?.time ?? null).not.toBeNull()
     // Leaving the chart (into the gap beside it) takes them away; turning the sync off too.
     await page.mouse.move(cells[0]!.x + cells[0]!.width + 2, cells[0]!.y + cells[0]!.height / 2)
     await expect.poll(async () => (await ghosts()).every((ghost) => ghost === null)).toBe(true)

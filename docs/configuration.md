@@ -137,7 +137,7 @@ Full details are in [Top bar, indicator menu, right bar and logo](top-bar.md) an
 | Option | What it sets | Default |
 |---|---|---|
 | `topBar` | `true`, `false`, or `{ show, items, periods, customPeriod, onSymbolClick }` | off |
-| `topBar.items` | In order: `'symbol'`, `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'`, and buttons of your own `{ icon, title, onClick }`; in a [workspace](workspace.md), or with `layouts`, `'layout'` and `'desktops'` too (added before the picture and full screen unless placed) | `['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
+| `topBar.items` | In order: `'symbol'`, `'apiProviderKey'` (with the `apiProviderKey` option; right after `'symbol'` unless placed), `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'`, and buttons of your own `{ icon, title, onClick }`; in a [workspace](workspace.md), or with `layouts`, `'layout'` and `'desktops'` too (added before the picture and full screen unless placed) | `['symbol', 'apiProviderKey', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
 | `topBar.periods` | The periods the time frame menu lists, each `{ span, type, label? }` | 1m, 3m, 5m, 15m, 30m, 1h, 4h, 1D, 1W, 1M |
 | `topBar.customPeriod` | The menu's row for a period of your own | `true` |
 | `topBar.customPeriodUnits` | The units that row offers (of minute, hour, day, week, month); read at `init` | all five |
@@ -169,7 +169,7 @@ Full details are in [Right-click menus](context-menus.md), [Selection bar](selec
 | `contextMenu.chart` / `priceAxis` / `drawing` / `indicator` | Each menu on or off | `true` |
 | `contextMenu.exclude` | Items left out of every menu, by id (`'copyPrice'`, `'objectTree'`, `'delete'`…) | `[]` |
 | `selectionBar` | The bar over a selected drawing or indicator: colour, width, style, settings, lock, delete | `true` |
-| `apiProviderKey` | `true`, `false`, or `{ show, storage }`: a key button in the top bar's right side for the API_PROVIDER_KEY picker, listing the adapters' providers. Needs `topBar` | on when an adapter's provider has fields or a login |
+| `apiProviderKey` | `true`, `false`, or `{ show, storage }`: a button in the top bar, right after the market, for the API_PROVIDER_KEY picker (the icon of the chart's provider while it is in use), listing the adapters' providers. Needs `topBar` | on when an adapter's provider has fields or a login |
 | `apiProviderKey.storage` | Where a new key is saved: `'local'` (this device) or `'session'` (this tab, until it closes) | `'local'` |
 
 The API_PROVIDER_KEY is a data provider's credentials, which the picker keeps in this browser only, one per provider. The chart itself sends it nowhere: each provider's adapter reads its own key (`ctx.key()`) to talk to the provider. `getApiProviderKey(provider?)` and the `apiProviderKeyChange` and `apiProviderKeyExpired` events hand it to your page.

@@ -2,7 +2,7 @@ import type { ChartColors } from '../../chart/themes'
 import { onLocaleChange, words as pageWords } from '../../core/locale'
 import { checkWords, uiWords as words } from './words'
 import { ENGLISH as KEY_WORDS } from '../ui/words-provider'
-import { keyOn, nameOf, searchOn } from '../adapters/registry'
+import { activeProvider, keyOn, nameOf, providerIcon, searchOn } from '../adapters/registry'
 import type { Chart } from '../chart'
 import type { ChartChrome } from '../chrome'
 import type { CustomButton, MainButtonContext } from '../controls'
@@ -13,7 +13,7 @@ import type { Period } from '../types'
 import { CHART_TYPE_GROUPS, chartTypeIcon, chartTypeName } from './chart-types'
 import { DropMenu } from './drop-menu'
 import type { IndicatorMenu } from './indicator-menu'
-import { usableItems, usablePeriods, withWorkspaceItems } from './items'
+import { usableItems, usablePeriods, withKeyItem, withWorkspaceItems } from './items'
 import { watchTyping } from './type-to-search'
 import { CUSTOM_MAX, customPeriod, customUnits, periodLabel, periodName, periodSections, sameLength, samePeriod, unitWord, type Section } from './periods'
 import { ensureStyle, ICONS, paint } from './style'
@@ -25,7 +25,7 @@ const keyWords = (): typeof KEY_WORDS => ({ ...KEY_WORDS, ...(pageWords() as Par
 const fill = (text: string, values: Record<string, string>): string => text.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole)
 
 /** Items with a thin line between two of them when they stand side by side (but none between the time frame and the chart type, which go together). */
-const BLOCKS: ReadonlySet<TopBarItem> = new Set(['symbol', 'periods', 'chartType', 'indicators'])
+const BLOCKS: ReadonlySet<TopBarItem> = new Set(['symbol', 'apiProviderKey', 'periods', 'chartType', 'indicators'])
 const SEPARATOR = '<span class="candl-topbar-sep" role="separator" aria-orientation="vertical"></span>'
 const CHEVRON = ICONS.chevron
 type Drop = 'periods' | 'chartType' | 'screenshot'
@@ -53,6 +53,7 @@ export class TopBar {
   private gone = false
   /** Typing on the chart opens the symbol search: watched once. */
   private typing = false
+  private keyWatch = false
 
   constructor(private readonly container: HTMLElement, private readonly chart: Chart, private readonly menu: () => IndicatorMenu | null,
     private readonly toggleMenu: () => void, theme: 'light' | 'dark', colors: ChartColors, private readonly addPeriod: (period: Period) => void,
@@ -112,12 +113,9 @@ export class TopBar {
     return !this.chrome?.options.layouts || this.chrome.host.frame ? items : withWorkspaceItems(items)
   }
 
-  /** The items with the API_PROVIDER_KEY picker where the apiProviderKey option puts it: right after the spacer unless placed, none when it's off. */
+  /** The items with the API_PROVIDER_KEY picker where the apiProviderKey option puts it (withKeyItem). */
   private withKey(items: TopBarSettings['items']): TopBarSettings['items'] {
-    if (!this.chrome || !keyOn(this.chrome.options)) return items.filter((item) => item !== 'apiProviderKey')
-    if (items.includes('apiProviderKey')) return items
-    const spacer = items.indexOf('spacer')
-    return spacer < 0 ? [...items, 'apiProviderKey'] : [...items.slice(0, spacer + 1), 'apiProviderKey', ...items.slice(spacer + 1)]
+    return withKeyItem(items, !!this.chrome && keyOn(this.chrome.options))
   }
 
   /** The period, the chart type, the market or the theme changed: the buttons say so, in the chart's colours. */
@@ -139,6 +137,8 @@ export class TopBar {
     if (market) this.symbolItem(market)
     // Another market: the session prompt is for the chart's provider.
     if (this.button('apiProviderKey') && !!this.element.querySelector('[data-ended]') !== (this.endedProvider() !== null)) return this.render()
+    const key = this.button('apiProviderKey')
+    if (key) this.keyButton(key)
     this.fullscreenButton()
     const frame = this.chrome?.host.frame
     for (const name of ['layout', 'desktops'] as const) {
@@ -214,10 +214,10 @@ export class TopBar {
           return `<button type="button" class="has-more" data-item="${item}" aria-haspopup="menu" aria-expanded="false" aria-label="${label}" title="${label}">${inner}</button>`
         }
         case 'apiProviderKey': {
-          const title = escapeHtml(keyWords().providerButton)
+          // Its icon and name follow the chart's provider (keyButton).
           const gone = this.endedProvider()
           const ended = gone === null || !this.chrome ? '' : escapeHtml(fill(keyWords().providerExpired, { provider: nameOf(this.chrome, gone) }))
-          return `<button type="button" class="candl-apikey${ended ? ' has-ended' : ''}" data-item="apiProviderKey" aria-haspopup="dialog" aria-expanded="${!!this.picker?.isOpen()}" aria-label="${title}" title="${title}">${ICONS.key}</button>`
+          return `${before}<button type="button" class="candl-apikey${ended ? ' has-ended' : ''}" data-item="apiProviderKey" aria-haspopup="dialog" aria-expanded="${!!this.picker?.isOpen()}"></button>`
             + (ended ? `<button type="button" class="candl-apikey-ended" data-ended aria-haspopup="dialog" title="${ended}">${ended}</button>` : '')
         }
         default:
@@ -226,6 +226,21 @@ export class TopBar {
     })
     this.element.innerHTML = parts.join('')
     this.sync(this.chart.getTheme(), this.colors)
+  }
+
+  /** The key button: the icon of the provider the chart uses while it is in use (see activeProvider), else the key; its name says which. */
+  private keyButton(button: HTMLElement): void {
+    const chrome = this.chrome
+    const on = chrome && this.endedProvider() === null ? activeProvider(chrome.options, this.chart.getSymbol()?.provider, Date.now()) : null
+    const w = keyWords()
+    const label = !on ? w.providerConnect : on.user ? fill(w.providerAs, { provider: on.provider.name, user: on.user }) : on.provider.name
+    const shows = on ? on.provider.id : ''
+    if (button.dataset.shows !== shows) {
+      button.innerHTML = on ? providerIcon(on.provider) : ICONS.key
+      button.dataset.shows = shows
+    }
+    button.setAttribute('aria-label', label)
+    button.title = label
   }
 
   /** The time frame button: the period written short, its full name for screen readers. */
@@ -505,6 +520,14 @@ export class TopBar {
     if (!this.typing && searchOn(chrome.options) && (typeof search !== 'object' || search.typeToOpen !== false)) {
       this.typing = true
       this.cleanups.push(watchTyping(chrome, (take) => this.openSearch(take)))
+    }
+    // A login, logout or saved key (here, on another chart or in another tab): the key button shows it.
+    if (!this.keyWatch) {
+      this.keyWatch = true
+      this.cleanups.push(chrome.host.events.on('apiProviderKeyChange', () => {
+        const key = this.button('apiProviderKey')
+        if (key && !this.gone) this.keyButton(key)
+      }))
     }
     void chrome.part('adapters', () => import('../adapters/runtime')).then((feature) => {
       if (!feature || this.gone || chrome.host.disposed() || this.adapters) return

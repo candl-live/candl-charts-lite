@@ -10,7 +10,7 @@ import { ensureStyleElement, escapeHtml } from '../html'
 import { paint } from '../ui-tokens'
 import type { ApiProviderKey, ApiProviderKeyOptions } from '../ui-options'
 import { API_PROVIDER_KEY_STORAGE } from '../api-provider-key'
-import { contextFor, KEY_EVENT, loginState, providersOf } from '../adapters/registry'
+import { contextFor, KEY_EVENT, loginState, providerIcon, providersOf } from '../adapters/registry'
 import type { ProviderAdapter, ProviderLoginResult } from '../adapters/types'
 import { clearApiProviderKey, getApiProviderKey, saveApiProviderKey, whereApiProviderKey, type ApiProviderKeyStorage } from './provider-store'
 import { ENGLISH } from './words-provider'
@@ -24,6 +24,7 @@ const STYLE = `
 .candl-apikey-panel[hidden] { display: none; }
 .candl-apikey-panel h2 { margin: 0; font-size: 14px; font-weight: 500; }
 .candl-apikey-row { display: grid; gap: 4px; }
+.candl-apikey-pick { display: flex; align-items: center; gap: 8px; }
 .candl-apikey-panel label, .candl-apikey-panel legend { color: var(--cb-muted); font-size: 13px; }
 .candl-apikey-panel :is(select, input[type="text"], input[type="password"]) { width: 100%; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--cb-border); outline: 0; border-radius: 4px; background: var(--cb-field); color: var(--cb-fg); font: inherit; font-size: 14px; }
 .candl-apikey-panel select { appearance: none; -webkit-appearance: none; padding-right: 30px; background: var(--cb-field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 6px center / 20px 20px; }
@@ -247,7 +248,7 @@ export class ProviderPicker {
     if (state?.state === 'ended' && !this.status.text) this.status = { text: fill(w.providerExpired, { provider: info.name }), tone: 'error' }
     const keep = (['local', 'session'] as const).map((kind) => `<label class="candl-apikey-choice"><input type="radio" name="storage" value="${kind}"${this.storage === kind ? ' checked' : ''}>${escapeHtml(kind === 'local' ? w.providerLocal : w.providerSession)}</label>`).join('')
     this.element.innerHTML = head
-      + `<div class="candl-apikey-row"><label for="${id}-provider">${escapeHtml(w.providerSelect)}</label><select id="${id}-provider" name="provider">${options}</select></div>`
+      + `<div class="candl-apikey-row"><label for="${id}-provider">${escapeHtml(w.providerSelect)}</label><div class="candl-apikey-pick">${providerIcon(info)}<select id="${id}-provider" name="provider">${options}</select></div></div>`
       + who + fields + copy + notes
       + (fieldsOf.length > 0 && state?.state !== 'in' ? `<fieldset><legend>${escapeHtml(w.providerKeep)}</legend>${keep}</fieldset>` : '')
       + `<p class="candl-apikey-private">${escapeHtml(login ? w.providerLoginPrivate : fieldsOf.length > 0 ? w.providerPrivate : fill(w.providerNoFields, { provider: info.name }))}</p>`

@@ -6,7 +6,7 @@ import type { Period } from './types'
  * frame menu, the chart type menu, the button that opens the indicator menu,
  * the light/dark switch, the picture (save or copy), full screen, a spacer
  * that pushes what follows it to the right, and the API_PROVIDER_KEY picker
- * (shown with the apiProviderKey option, right after the spacer unless placed).
+ * (shown with the apiProviderKey option, right after the market unless placed).
  */
 /** `'layout'` and `'desktops'` show only on a chart in a workspace (initWorkspace): the layout menu and the desktops menu. */
 export type TopBarItem = 'symbol' | 'periods' | 'chartType' | 'indicators' | 'theme' | 'screenshot' | 'fullscreen' | 'spacer' | 'apiProviderKey' | 'layout' | 'desktops'
@@ -43,7 +43,7 @@ export interface TopBarSettings {
   onSymbolClick: ((context: MainButtonContext) => void) | null
 }
 
-export const DEFAULT_TOP_BAR_ITEMS: readonly TopBarItem[] = ['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']
+export const DEFAULT_TOP_BAR_ITEMS: readonly TopBarItem[] = ['symbol', 'apiProviderKey', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']
 /** 1m, 3m, 5m, 15m, 30m, 1h, 4h, 1D, 1W, 1M. */
 const DEFAULT_PERIODS: ReadonlyArray<[number, Period['type']]> = [[1, 'minute'], [3, 'minute'], [5, 'minute'], [15, 'minute'], [30, 'minute'], [1, 'hour'], [4, 'hour'], [1, 'day'], [1, 'week'], [1, 'month']]
 

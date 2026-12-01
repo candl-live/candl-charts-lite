@@ -3,10 +3,10 @@ import { DEFAULT_LOGO, resolveLogo } from './logo'
 import { defaultTopBar, resolveBottomBar, resolveRightBar, resolveTopBar, type BottomBarSettings, type RightBarSettings } from './top-bar-options'
 
 describe('the topBar option', () => {
-  it('is off by default: the market, time frames, chart type and indicators, then a picture and full screen; ten periods; the custom row on', () => {
+  it('is off by default: the market, the key button, time frames, chart type and indicators, then a picture and full screen; ten periods; the custom row on', () => {
     const bar = defaultTopBar()
     expect(bar.show).toBe(false)
-    expect(bar.items).toEqual(['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen'])
+    expect(bar.items).toEqual(['symbol', 'apiProviderKey', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen'])
     expect(bar.periods.map((period) => `${period.span}${period.type}`)).toEqual(['1minute', '3minute', '5minute', '15minute', '30minute', '1hour', '4hour', '1day', '1week', '1month'])
     expect(bar.customPeriod).toBe(true)
     expect(bar.onSymbolClick).toBeNull()

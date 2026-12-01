@@ -42,13 +42,16 @@ export async function installTestAdapter(page: Page): Promise<void> {
         unsubscribeBar: ({ symbol }: { symbol: { nativeId?: string } }) => log.push(['unsubscribe', who, symbol.nativeId]),
       }
     }
-    w.testAdapter = (options: { expiresIn?: number } = {}) => ({
+    // With icons: made-up marks for two providers (one carrying a script and a handler, which the chart takes out); the third has none.
+    const icon = (mark: string, fill: string, extra = ''): string => `<svg viewBox="0 0 20 20" data-mark="${mark}"${extra}><rect width="20" height="20" rx="4" fill="${fill}"/><path d="M5 14L10 5L15 14Z" fill="#fff"/></svg>`
+    const icons = (on: boolean | undefined, mark: string, fill: string, extra = ''): { icon?: string } => (on ? { icon: icon(mark, fill, extra) } : {})
+    w.testAdapter = (options: { expiresIn?: number; icons?: boolean } = {}) => ({
       id: 'test-adapter',
       providers: [
-        { id: 'test-public', name: 'Test Public', market: 'Market A', search: search('test-public'), loader: loader('test-public'),
+        { id: 'test-public', name: 'Test Public', market: 'Market A', ...icons(options.icons, 'test-public', '#2f855a'), search: search('test-public'), loader: loader('test-public'),
           resolve: async (ticker: string) => instruments.find((entry) => entry.ticker === ticker) ?? null },
         {
-          id: 'test-keyed', name: 'Test Keyed', market: 'Market B',
+          id: 'test-keyed', name: 'Test Keyed', market: 'Market B', ...icons(options.icons, 'test-keyed', '#6b46c1', ' onload="window.iconRan = 1"><script>window.iconRan = 2</script'),
           fields: [{ key: 'api_key', label: 'API key', hint: 'The test key.' }, { key: 'api_secret', label: 'API secret', secret: true }],
           help: { redirectUrl: 'http://127.0.0.1:9/test/callback', note: 'A test note.' },
           login: async (fields: Record<string, string>) => {

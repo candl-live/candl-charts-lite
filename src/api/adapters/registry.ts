@@ -3,6 +3,7 @@
 // key picker, the session watch and the symbol search; nothing here knows any provider.
 import { readApiProviderKey } from '../api-provider-key'
 import type { ChartChrome } from '../chrome'
+import { ensureStyleElement, escapeHtml, iconMarkup, isIcon } from '../html'
 import type { ApiProviderKey } from '../ui-options'
 import type { ChartOptions } from '../types'
 import type { ChartAdapter, ProviderAdapter, ProviderContext, ProviderKey } from './types'
@@ -122,3 +123,48 @@ export const nameOf = (chrome: ChartChrome, id: string): string => providerOf(ch
 
 /** An error that says the provider needs a login first. */
 export const needsLogin = (error: unknown): boolean => typeof error === 'object' && error !== null && (error as { reason?: unknown }).reason === 'login'
+
+/** What a provider's `icon` is: SVG markup, an image's address, or neither (the chart draws its first letter). */
+export function iconKind(icon: unknown): 'svg' | 'url' | 'letter' {
+  if (!isIcon(icon)) return 'letter'
+  if (typeof icon !== 'string') return 'svg'
+  const text = icon.trim()
+  if (text.startsWith('<')) return 'svg'
+  return /^(https?:\/\/|data:image\/[\w.+-]+[;,]|\.{0,2}\/)\S*$/i.test(text) ? 'url' : 'letter'
+}
+
+/** The letter on a provider's badge when it has no icon: the first letter or digit of its name. */
+export const providerLetter = (name: string): string => (/[\p{L}\p{N}]/u.exec(name)?.[0] ?? '?').toUpperCase()
+
+const ICON_STYLE = `
+.candl-pi { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; overflow: hidden; border-radius: 4px; }
+span.candl-pi > :is(svg, img) { display: block; width: 20px; height: 20px; object-fit: contain; }
+.candl-pi.is-letter { border-radius: 50%; background: var(--cb-accent, #7c3aed); color: var(--cb-accent-fg, #fff); font-size: 11px; font-weight: 600; line-height: 1; }
+.candl-pi.is-letter::before { content: attr(data-letter); }
+`
+
+/** A provider's icon, 20 px, as markup that is safe to insert: its SVG cleaned (as a top bar button's icon is), its image, or its first letter on a badge (drawn by
+ *  CSS, so it isn't in the text of the button or tab it is on). */
+export function providerIcon(provider: ProviderAdapter): string {
+  ensureStyleElement('candl-charts-provider-icon', ICON_STYLE)
+  const kind = iconKind(provider.icon)
+  const inner = kind === 'svg' ? iconMarkup(provider.icon, provider) : kind === 'url' ? `<img src="${escapeHtml(String(provider.icon).trim())}" alt="">` : ''
+  return inner ? `<span class="candl-pi" aria-hidden="true">${inner}</span>`
+    : `<span class="candl-pi is-letter" data-letter="${escapeHtml(providerLetter(provider.name))}" aria-hidden="true"></span>`
+}
+
+/**
+ * The chart's provider when it is in use: one that takes no key, one logged in, or one whose key
+ * fields are saved; null otherwise (no provider, logged out, or its session ended).
+ */
+export function activeProvider(options: ChartOptions, id: unknown, now: number): { provider: ProviderAdapter; user: string } | null {
+  const provider = providerOf(options, id)
+  if (!provider) return null
+  if (!takesKey(provider)) return { provider, user: '' }
+  const saved = readApiProviderKey(provider.id)
+  if (typeof provider.login === 'function') {
+    const state = loginState(saved, now)
+    return state.state === 'in' ? { provider, user: state.user } : null
+  }
+  return saved && Object.keys(saved.fields).length > 0 ? { provider, user: saved.user ?? '' } : null
+}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { keyOn, loginState, providersOf, searchOn, takesKey } from './registry'
+import { activeProvider, iconKind, keyOn, loginState, providerIcon, providerLetter, providersOf, searchOn, takesKey } from './registry'
 import { decimalsOf, symbolOf, usable } from '../ui/symbol-search/symbol-search'
 import type { ProviderAdapter } from './types'
 
@@ -70,5 +70,54 @@ describe('a pick from the search', () => {
     expect(shown.slice(0, 2)).toEqual([{ id: '7', ticker: 'B', provider: 'test-a' }, { id: 'a', ticker: 'A', provider: 'test-a' }])
     expect(shown).toHaveLength(100)
     expect(usable(null, 'test-a')).toEqual([])
+  })
+})
+
+describe('a provider\'s icon', () => {
+  it('is SVG markup, an image address, or, without either, a letter on a badge', () => {
+    expect(iconKind('<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/></svg>')).toBe('svg')
+    expect(iconKind('  <svg></svg>')).toBe('svg')
+    expect(iconKind('https://example.test/mark.png')).toBe('url')
+    expect(iconKind('data:image/png;base64,AAAA')).toBe('url')
+    expect(iconKind('/icons/mark.svg')).toBe('url')
+    expect(iconKind(undefined)).toBe('letter')
+    expect(iconKind('')).toBe('letter')
+    expect(iconKind('javascript:alert(1)')).toBe('letter')
+    expect(iconKind('not an icon')).toBe('letter')
+    expect(iconKind(42)).toBe('letter')
+  })
+
+  it('falls back to the first letter or digit of the name, upper case', () => {
+    expect(providerLetter('test zeta')).toBe('T')
+    expect(providerLetter('  (9) Nine')).toBe('9')
+    expect(providerLetter('—')).toBe('?')
+    // No document here: the markup is the badge, its letter escaped.
+    expect(providerIcon(provider('test-a', { name: '<x>' }))).toBe('<span class="candl-pi is-letter" data-letter="X" aria-hidden="true"></span>')
+    expect(providerIcon(provider('test-a', { icon: 'https://example.test/a"b.png' }))).toBe('<span class="candl-pi" aria-hidden="true"><img src="https://example.test/a&#34;b.png" alt=""></span>')
+  })
+
+  it('is on the key button while the chart\'s provider is in use: public, logged in, or with its fields saved', () => {
+    const keys: Record<string, unknown> = {}
+    const store = { getItem: () => JSON.stringify({ last: 'test-b', keys }), setItem: () => undefined, removeItem: () => undefined }
+    vi.stubGlobal('localStorage', store)
+    vi.stubGlobal('sessionStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
+    const options = { adapters: [{ id: 'a', providers: [
+      provider('test-a'),
+      provider('test-b', { login: async () => ({ session: {} }) }),
+      provider('test-c', { fields: [{ key: 'token', label: 'Token' }] }),
+    ] }] }
+    const now = 1_000_000
+    expect(activeProvider(options, 'test-a', now)?.provider.id).toBe('test-a')
+    expect(activeProvider(options, 'test-b', now)).toBeNull()
+    expect(activeProvider(options, 'test-c', now)).toBeNull()
+    expect(activeProvider(options, undefined, now)).toBeNull()
+    expect(activeProvider(options, 'test-z', now)).toBeNull()
+    keys['test-b'] = { fields: {}, session: { token: 't' }, user: 'Tester', expiresAt: now + 1000 }
+    keys['test-c'] = { fields: { token: 'x' } }
+    expect(activeProvider(options, 'test-b', now)).toMatchObject({ user: 'Tester' })
+    expect(activeProvider(options, 'test-c', now)?.provider.id).toBe('test-c')
+    // Its session ended: the key again.
+    expect(activeProvider(options, 'test-b', now + 2000)).toBeNull()
+    vi.unstubAllGlobals()
   })
 })

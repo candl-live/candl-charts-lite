@@ -30,11 +30,12 @@ accept, a market it can't find), the chart says so in the adapter's words.
 
 - **No adapters:** there are no providers and no data. The chart says so ("No market data") until
   an adapter is given (or a data loader, below).
-- **The key picker** (the top bar's key button) lists the adapters' providers and nothing else,
+- **The key picker** (the top bar's key button, right after the market) lists the adapters' providers and nothing else,
   grouped by their market. It shows each provider's fields, its login button, an address to
   register with it (with Copy) and its notes. It is on by default when a provider has fields or a
-  login; `apiProviderKey: false` hides it.
-- **The symbol search** (the top bar's market) has the adapters' providers as tabs. As you type,
+  login; `apiProviderKey: false` hides it. The button shows the icon of the provider the chart uses
+  while it is in use (see [the button's icon](api-provider-key.md#the-buttons-icon)).
+- **The symbol search** (the top bar's market) has the adapters' providers as tabs, each with its icon. As you type,
   it asks the selected provider (`search`), a quarter of a second after the last key, and lists
   what comes back in the provider's order. The chart keeps no instrument lists: nothing in
   IndexedDB, nothing saved.
@@ -57,6 +58,7 @@ interface ProviderAdapter {
   id: string                    // unique on the page: 'a-z0-9-_'
   name: string
   market: string                // the picker groups by it
+  icon?: string                 // SVG markup or an image's address: its mark (else its first letter)
   fields?: ProviderField[]      // { key, label, hint?, secret? }: secret ones go to login only, never saved
   note?: string
   help?: { redirectUrl?: string; note?: string }
@@ -79,6 +81,11 @@ Rules an adapter keeps:
 
 - **Everything particular to a provider is in the adapter:** names, hosts, logins, popups, symbol
   formats, ranking, periods, paging, live streams. The chart only renders what the descriptor says.
+- **`icon`** is drawn 20 px, on the key button, beside the picker's drop-down and on the search's tab.
+  SVG markup is cleaned as a top bar button's icon is (no scripts, event handlers or links, nothing
+  loaded from elsewhere), so give the mark inline: shapes and colours in the markup, nothing fetched.
+  An image's address (`https:`, `data:image/…` or a path) is shown as an image. Without one, the
+  chart draws the name's first letter on a badge.
 - **`search(query)`** goes to the provider (or the adapter's own server where the provider blocks
   browsers). `''` asks for a default list, or none. Up to 100 rows are shown, in the order given.
   An in-memory cache for the page's lifetime is the adapter's choice; nothing is to be stored.

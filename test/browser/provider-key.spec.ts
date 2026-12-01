@@ -26,12 +26,12 @@ const stored = (page: Page) => page.evaluate((key) => ({ local: localStorage.get
 const events = (page: Page) => page.evaluate(() => (window as unknown as { keyEvents: unknown[] }).keyEvents)
 
 test.describe('the API_PROVIDER_KEY picker', () => {
-  test('a key button at the top bar\'s right, after the spacer, on with a provider that takes a key; none with false', async ({ page }) => {
+  test('a key button right after the market, on with a provider that takes a key; none with false', async ({ page }) => {
     await chartWithPicker(page)
     const order = await page.locator('.candl-topbar').evaluate((element) => [...element.children].map((child) => (child as HTMLElement).dataset.item ?? child.className))
-    expect(order.slice(-4)).toEqual(['candl-topbar-spacer', 'apiProviderKey', 'screenshot', 'fullscreen'])
+    expect(order.slice(0, 5)).toEqual(['symbol', 'candl-topbar-sep', 'apiProviderKey', 'candl-topbar-sep', 'periods'])
     const button = page.locator('[data-item="apiProviderKey"]')
-    await expect(button).toHaveAttribute('aria-label', 'Data provider key')
+    await expect(button).toHaveAttribute('aria-label', 'Connect a data provider')
     await expect(button).toHaveAttribute('aria-haspopup', 'dialog')
     expect(await button.locator('img').count()).toBe(0)
     expect(await button.locator('svg').count()).toBe(1)
@@ -112,9 +112,9 @@ test.describe('the API_PROVIDER_KEY picker', () => {
   test('the words go through setLocale; a narrow chart has it as a sheet', async ({ page }) => {
     await page.setViewportSize({ width: 420, height: 700 })
     await chartWithPicker(page)
-    await page.evaluate(() => window.lib.setLocale({ words: { providerButton: 'Datenanbieter-Schlüssel', providerRemove: 'Entfernen' } }))
+    await page.evaluate(() => window.lib.setLocale({ words: { providerConnect: 'Datenanbieter verbinden', providerRemove: 'Entfernen' } }))
     const button = page.locator('[data-item="apiProviderKey"]')
-    await expect(button).toHaveAttribute('aria-label', 'Datenanbieter-Schlüssel')
+    await expect(button).toHaveAttribute('aria-label', 'Datenanbieter verbinden')
     await button.click()
     const panel = page.locator('.candl-apikey-panel')
     await expect(panel).toHaveClass(/is-sheet/)

@@ -11,7 +11,7 @@ const chart = (ticker: string): ChartState => ({ version: 1, symbol: { ticker },
 
 describe('a chart of its own\'s top bar', () => {
   it('gets the layout button before the picture and the desktops button before full screen, as a workspace has them', () => {
-    expect(withWorkspaceItems(DEFAULT_TOP_BAR_ITEMS)).toEqual(['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'layout', 'screenshot', 'desktops', 'fullscreen'])
+    expect(withWorkspaceItems(DEFAULT_TOP_BAR_ITEMS)).toEqual(['symbol', 'apiProviderKey', 'periods', 'chartType', 'indicators', 'spacer', 'layout', 'screenshot', 'desktops', 'fullscreen'])
   })
 
   it('keeps them where the items place them, and puts them at the end without a picture or full screen', () => {

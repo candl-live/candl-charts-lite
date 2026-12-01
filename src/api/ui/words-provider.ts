@@ -1,6 +1,9 @@
 /** The API_PROVIDER_KEY picker's words in English (setLocale replaces any of them; their names start with provider…). */
 export const ENGLISH = {
+  // No longer on the key button (providerConnect, providerAs and the provider's name are): kept so a page that sets it isn't warned.
   providerButton: 'Data provider key',
+  providerConnect: 'Connect a data provider',
+  providerAs: '{provider} · logged in as {user}',
   providerHeading: 'Data provider key',
   providerSelect: 'Data provider',
   providerShow: 'Show',

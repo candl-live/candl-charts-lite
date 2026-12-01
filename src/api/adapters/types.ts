@@ -91,6 +91,13 @@ export interface ProviderAdapter {
   name: string
   /** Which market it belongs to, as the adapter names it: the picker groups providers by it. */
   market: string
+  /**
+   * Its mark, shown 20 px on the key button while the chart uses this provider, in the picker and
+   * on the symbol search's tab: SVG markup (scripts, event handlers and links are taken out of it,
+   * as from a top bar button's icon) or an image's address. Without it, its name's first letter on
+   * a badge.
+   */
+  icon?: string
   /** The key fields the picker shows; none (or empty) for a public provider. */
   fields?: readonly ProviderField[]
   /** A line under the fields. */

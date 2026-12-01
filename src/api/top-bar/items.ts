@@ -50,3 +50,12 @@ export function withWorkspaceItems<T>(items: readonly (T | TopBarItem)[]): Array
   }
   return out
 }
+
+/** The items with the API_PROVIDER_KEY picker: where they place it, else right after the market (after the spacer,
+ *  or at the end, without one); none when it's off. */
+export function withKeyItem<T>(items: readonly (T | TopBarItem)[], on: boolean): Array<T | TopBarItem> {
+  if (!on) return items.filter((item) => item !== 'apiProviderKey')
+  if (items.includes('apiProviderKey')) return [...items]
+  const at = items.indexOf('symbol') + 1 || items.indexOf('spacer') + 1 || items.length
+  return [...items.slice(0, at), 'apiProviderKey', ...items.slice(at)]
+}

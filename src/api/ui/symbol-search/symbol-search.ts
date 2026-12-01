@@ -10,7 +10,7 @@ import type { ChartChrome } from '../../chrome'
 import { ensureStyleElement, escapeHtml } from '../../html'
 import type { Period, SymbolInfo } from '../../types'
 import { readApiProviderKey } from '../../api-provider-key'
-import { contextFor, needsLogin, providersOf } from '../../adapters/registry'
+import { contextFor, needsLogin, providerIcon, providersOf } from '../../adapters/registry'
 import type { Instrument, ProviderAdapter, SymbolSearchOptions } from '../../adapters/types'
 import { openDialog, type Dialog } from '../dialog'
 import { fill, said } from './words'
@@ -31,9 +31,11 @@ const STYLE = `
 .candl-ss-input:focus { border-color: var(--cb-ring); }
 .candl-ss-tabs { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .candl-ss-tabs[hidden], .candl-ss-note[hidden] { display: none; }
-.candl-ss-tabs button { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--cb-fill); color: var(--cb-muted); font-size: 13px; cursor: pointer; }
+.candl-ss-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--cb-fill); color: var(--cb-muted); font-size: 13px; cursor: pointer; }
 .candl-ss-tabs button:hover { background: color-mix(in srgb, var(--cb-fg) 14%, var(--cb-bg)); }
 .candl-ss-tabs button[aria-selected="true"] { background: var(--cb-fill-strong); color: var(--cb-fg); font-weight: 500; }
+.candl-ss-tabs .candl-pi, .candl-ss-tabs span.candl-pi > :is(svg, img) { width: 16px; height: 16px; }
+.candl-ss-tabs .candl-pi.is-letter { font-size: 9px; }
 .candl-ss-providers button[aria-selected="true"] { background: var(--cb-accent); color: var(--cb-accent-fg); }
 .candl-ss-note { margin: 0; display: grid; justify-items: start; gap: 10px; color: var(--cb-muted); font-size: 13px; }
 .candl-ss-list { flex: 1; min-height: 0; display: grid; align-content: start; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--cb-border) transparent; }
@@ -203,9 +205,9 @@ export function openSymbolSearch(chrome: ChartChrome, openPicker: (() => void) |
     listBox.scrollTop = 0
     highlight(0)
   }
-  const tabsFor = (box: HTMLElement, entries: Array<{ value: string; label: string }>, selected: string, attribute: string): void => {
+  const tabsFor = (box: HTMLElement, entries: Array<{ value: string; label: string; icon?: string }>, selected: string, attribute: string): void => {
     box.hidden = entries.length < 2
-    box.innerHTML = entries.length < 2 ? '' : entries.map((entry) => `<button type="button" role="tab" tabindex="-1" aria-selected="${entry.value === selected}" ${attribute}="${escapeHtml(entry.value)}">${escapeHtml(entry.label)}</button>`).join('')
+    box.innerHTML = entries.length < 2 ? '' : entries.map((entry) => `<button type="button" role="tab" tabindex="-1" aria-selected="${entry.value === selected}" ${attribute}="${escapeHtml(entry.value)}">${entry.icon ?? ''}${escapeHtml(entry.label)}</button>`).join('')
   }
   const show = (given: Instrument[]): void => {
     const filter = optionsOf(chrome).filter
@@ -346,7 +348,7 @@ export function openSymbolSearch(chrome: ChartChrome, openPicker: (() => void) |
     resize.disconnect()
     offLocale()
   })
-  tabsFor(providerTabs, providers.map((entry) => ({ value: entry.id, label: entry.name })), provider?.id ?? '', 'data-provider')
+  tabsFor(providerTabs, providers.map((entry) => ({ value: entry.id, label: entry.name, icon: providerIcon(entry) })), provider?.id ?? '', 'data-provider')
   words()
   sheet()
   input.value = seed

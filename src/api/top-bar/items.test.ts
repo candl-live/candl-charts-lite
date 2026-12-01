@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { usableLink } from '../logo-feature'
-import { usableItems, usablePeriods } from './items'
+import { DEFAULT_TOP_BAR_ITEMS } from '../top-bar-options'
+import { usableItems, usablePeriods, withKeyItem } from './items'
 import { periodLabel } from './periods'
 
 describe('the top bar, as configured', () => {
@@ -14,6 +15,17 @@ describe('the top bar, as configured', () => {
     expect(usableItems(['theme', 'bogus', { icon: '<svg></svg>', title: 'x' }, null])).toEqual(['theme'])
     expect(warn).toHaveBeenCalledTimes(3)
     warn.mockRestore()
+  })
+
+  it('puts the key button right after the market by default; the items\' own order wins; none when it is off', () => {
+    expect(withKeyItem(DEFAULT_TOP_BAR_ITEMS, true)).toEqual(['symbol', 'apiProviderKey', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen'])
+    // Items of the page's own that leave it out: after the market, else after the spacer, else at the end.
+    expect(withKeyItem(['periods', 'symbol', 'spacer', 'fullscreen'], true)).toEqual(['periods', 'symbol', 'apiProviderKey', 'spacer', 'fullscreen'])
+    expect(withKeyItem(['periods', 'spacer', 'fullscreen'], true)).toEqual(['periods', 'spacer', 'apiProviderKey', 'fullscreen'])
+    expect(withKeyItem(['periods'], true)).toEqual(['periods', 'apiProviderKey'])
+    // Placed by the page: kept there.
+    expect(withKeyItem(['symbol', 'periods', 'spacer', 'apiProviderKey', 'fullscreen'], true)).toEqual(['symbol', 'periods', 'spacer', 'apiProviderKey', 'fullscreen'])
+    expect(withKeyItem(DEFAULT_TOP_BAR_ITEMS, false)).toEqual(['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen'])
   })
 
   it('keeps the periods that are periods, with their labels', () => {

@@ -58,8 +58,11 @@ export class LoadWatch {
     }, ms)
   }
 
+  given: DataLoader | null = null
+
   /** The loader as the feed should run it: the same calls, watched. */
   wrap(loader: DataLoader): DataLoader {
+    this.given = loader
     const watched: DataLoader = {
       getBars: (params) => loader.getBars(params),
     }

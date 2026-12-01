@@ -10,6 +10,7 @@ export interface EmptyView {
   action?: { label: string; run: () => void }
 }
 
+// z-index 6: under the bars (7), popups (21), dialogs (60) and menus (1100+).
 const shown = new WeakMap<HTMLElement, HTMLDivElement>()
 
 /** Shows `view` over the chart's box `host` (one at a time), or takes it away with null. */
@@ -24,7 +25,7 @@ export function setEmpty(host: HTMLElement, theme: ChartTheme, view: EmptyView |
     box = document.createElement('div')
     box.className = 'candl-empty'
     box.setAttribute('role', 'status')
-    box.style.cssText = 'position:absolute;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;text-align:center;pointer-events:none;font:14px/1.4 system-ui,sans-serif'
+    box.style.cssText = 'position:absolute;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;text-align:center;pointer-events:none;font:14px/1.4 system-ui,sans-serif'
     host.appendChild(box)
     shown.set(host, box)
   }

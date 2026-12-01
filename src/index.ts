@@ -4,7 +4,7 @@ import { supportedDrawingTools } from './api/drawings'
 import { defaultStyles } from './api/styles'
 import type { ChartStyles } from './api/styles'
 import type { ChartOptions } from './api/types'
-import type { Workspace, WorkspaceOptions } from './workspace/workspace'
+import type { LayoutId, Workspace, WorkspaceOptions } from './workspace/workspace'
 
 export { Chart }
 export type { ChartIndicator, CreateIndicatorOptions } from './api/chart'
@@ -47,6 +47,7 @@ export type {
   DataLoadMore,
   DataLoadType,
   BarData,
+  LayoutsOptions,
   Period,
   PeriodType,
   SymbolInfo,
@@ -105,6 +106,11 @@ export function init(container: string | HTMLElement, options?: ChartOptions): C
 export function initWorkspace(container: string | HTMLElement, options?: WorkspaceOptions): Promise<Workspace | null> {
   const element = containerOf(container)
   return element ? import('./workspace/workspace').then((module) => module.createWorkspace(element, options ?? {})) : Promise.resolve(null)
+}
+
+/** A chart made by init() as a workspace in its container, the chart as chart 1 (docs/workspace.md). */
+export function toWorkspace(chart: Chart, options?: { layout?: LayoutId }): Promise<Workspace | null> {
+  return import('./workspace/from-chart').then((module) => module.workspaceFromChart(chart, options))
 }
 
 /** Remove a chart, given as the chart, its container or the container's id. A chart already removed is left alone. */

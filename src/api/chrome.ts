@@ -38,6 +38,16 @@ export interface ChartFrame {
   press(name: 'layout' | 'desktops', button: HTMLElement): void
 }
 
+export const layoutsKey = (container: HTMLElement): string => `candl-charts.layouts.v1${container.id ? `.${container.id}` : ''}`
+
+const keptIn = (key: string): boolean => {
+  try {
+    return !!localStorage.getItem(key)
+  } catch {
+    return false
+  }
+}
+
 /** The frame a workspace made for a chart's container, read when the chart is made. */
 export const frames = new WeakMap<HTMLElement, ChartFrame>()
 
@@ -117,6 +127,11 @@ export class ChartChrome {
     this.off = () => host.host.removeEventListener('contextmenu', menu)
     host.indicators.onSelect(() => this.selected())
     host.frame?.attach(this)
+    // A workspace this container kept opens again.
+    const kept = !options.layouts || host.frame ? undefined : typeof options.layouts === 'object' ? options.layouts.desktops ?? {} : {}
+    if (kept && (kept.load || (kept.storage !== false && keptIn(kept.key ?? layoutsKey(host.container))))) {
+      void import('../workspace/from-chart').then((module) => module.workspaceFromChart(host.chart, { restore: true }))
+    }
     // Adapters give the providers and the bars; with none and no data loader, the chart says there is no data.
     if (options.adapters?.length) attachAdapters(this)
     else {

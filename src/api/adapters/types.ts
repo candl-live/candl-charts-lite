@@ -72,6 +72,10 @@ export interface Instrument {
   segment?: string
   base?: string
   quote?: string
+  /** Optional. The exchange's IANA time zone ('Asia/Kolkata', 'America/New_York'): the chart's session breaks fall on its days. */
+  timezone?: string
+  /** Optional. The regular session in `timezone`, 'HHMM-HHMM' ('0915-1530'): a session break falls where it opens. */
+  session?: string
   /** The provider's id: the chart fills it in. */
   provider?: string
 }
@@ -133,6 +137,8 @@ export interface SymbolSearchOptions {
   onSelect?: (instrument: Instrument, symbol: SymbolInfo) => SymbolInfo | false | void
   /** Milliseconds between the last key press and the search. Default 250. */
   debounce?: number
+  /** A letter or digit typed on the chart opens the search with it in the box. Default true. */
+  typeToOpen?: boolean
 }
 
 /** The symbolChange event: the market the symbol search switched to. */

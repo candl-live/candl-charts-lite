@@ -8,7 +8,7 @@
 import { onLocaleChange } from '../../../core/locale'
 import type { ChartChrome } from '../../chrome'
 import { ensureStyleElement, escapeHtml } from '../../html'
-import type { SymbolInfo } from '../../types'
+import type { Period, SymbolInfo } from '../../types'
 import { readApiProviderKey } from '../../api-provider-key'
 import { contextFor, needsLogin, providersOf } from '../../adapters/registry'
 import type { Instrument, ProviderAdapter, SymbolSearchOptions } from '../../adapters/types'
@@ -19,6 +19,8 @@ import { fill, said } from './words'
 const SHEET_BELOW = 600
 /** Most rows shown. */
 export const SEARCH_LIMIT = 100
+
+const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="12.5" cy="12.5" r="8"/><path d="M12.5 8V12.5L15.5 14.5"/></svg>'
 const DEBOUNCE_MS = 250
 
 const STYLE = `
@@ -41,6 +43,8 @@ const STYLE = `
 .candl-ss-choice:hover, .candl-ss-choice.is-active { color: var(--cb-fg); background: var(--cb-hover); }
 .candl-ss-logo { position: relative; width: var(--logo); height: var(--logo); flex: none; display: inline-grid; place-items: center; overflow: hidden; border-radius: 50%; line-height: 1; }
 .candl-ss-logo > span { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: calc(var(--logo) * 0.48); font-weight: 600; }
+.candl-ss-clock { color: var(--cb-muted); }
+.candl-ss-clock svg { width: 22px; height: 22px; }
 .candl-ss-logo > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: inherit; object-fit: cover; }
 .candl-ss-logo:has(> img) > span { visibility: hidden; }
 .candl-ss-t0 { background: #5b5bd6; } .candl-ss-t1 { background: #0e7490; } .candl-ss-t2 { background: #047857; } .candl-ss-t3 { background: #b45309; }
@@ -107,8 +111,21 @@ function startOn(chrome: ChartChrome, providers: readonly ProviderAdapter[]): Pr
   return providers.find((entry) => ids.includes(entry.id)) ?? providers[0]
 }
 
-/** The window for this chart; `openPicker` opens the key picker (null when the top bar has none). */
-export function openSymbolSearch(chrome: ChartChrome, openPicker: (() => void) | null): Dialog {
+/** What's typed as a time frame, '15', '15m', '4h', '1D', '2w', '1M' (M months, m or nothing minutes): the period, or null. */
+export function typedPeriod(text: string): Period | null {
+  const match = /^\s*(\d{1,3})\s*([mhdwMHDW]?)\s*$/.exec(text)
+  const span = Number(match?.[1])
+  if (!match || span < 1) return null
+  const unit = match[2] === 'M' ? 'month' : ({ '': 'minute', m: 'minute', h: 'hour', d: 'day', w: 'week' } as const)[match[2]!.toLowerCase() as '' | 'm' | 'h' | 'd' | 'w']
+  return { span, type: unit }
+}
+
+/** A period written short: 15m, 4H, 1D, 1W, 1M. */
+const shortOf = (period: Period): string => `${period.span}${{ minute: 'm', hour: 'H', day: 'D', week: 'W', month: 'M' }[period.type as 'minute'] ?? ''}`
+
+/** The window for this chart; `openPicker` opens the key picker (null when the top bar has none); `seed` is what was
+ *  typed on the chart to open it, in the box at once. */
+export function openSymbolSearch(chrome: ChartChrome, openPicker: (() => void) | null, seed = ''): Dialog {
   const w = said()
   const providers = providersOf(chrome.options)
   let provider = startOn(chrome, providers)
@@ -157,8 +174,9 @@ export function openSymbolSearch(chrome: ChartChrome, openPicker: (() => void) |
       + (extra === 'retry' ? `<button type="button" class="candl-button" data-retry>${escapeHtml(now.providerSearchRetry)}</button>` : '')
     listBox.replaceChildren()
   }
+  const rowsOf = (): HTMLElement[] => [...listBox.querySelectorAll<HTMLElement>('[role="option"]')]
   const highlight = (at: number): void => {
-    const rows = [...listBox.querySelectorAll<HTMLElement>('[role="option"]')]
+    const rows = rowsOf()
     active = Math.max(0, Math.min(rows.length - 1, at))
     rows.forEach((row, index) => {
       row.classList.toggle('is-active', index === active)
@@ -171,11 +189,17 @@ export function openSymbolSearch(chrome: ChartChrome, openPicker: (() => void) |
     const now = said()
     const query = input.value.trim()
     shown = kind === '' ? list : list.filter((entry) => entry.type === kind)
-    listBox.innerHTML = shown.length === 0
+    // A time frame typed ("15", "4h", "1D"): the first row switches the chart to it.
+    const period = typedPeriod(query)
+    const switchRow = period
+      ? `<div class="candl-ss-row"><button type="button" class="candl-ss-choice" role="option" tabindex="-1" id="${id}-switch" data-switch="${period.span} ${period.type}" aria-selected="false">`
+        + `<span class="candl-ss-logo candl-ss-clock">${CLOCK}</span><span class="candl-ss-text"><strong>${escapeHtml(fill(now.providerSearchSwitch, { period: shortOf(period) }))}</strong></span></button></div>`
+      : ''
+    listBox.innerHTML = switchRow + (shown.length === 0
       ? `<p>${escapeHtml(query ? fill(now.providerSearchNoMatch, { query }) : fill(now.providerSearchEmpty, { provider: provider?.name ?? '' }))}</p>`
       : shown.map((entry, index) => `<div class="candl-ss-row"><button type="button" class="candl-ss-choice" role="option" tabindex="-1" id="${id}-o${index}" data-at="${index}" aria-selected="false">`
         + `${logoMarkup(entry)}<span class="candl-ss-text"><strong>${escapeHtml(entry.ticker)}</strong><small>${escapeHtml(entry.name ?? '')}</small></span>`
-        + `<span class="candl-ss-where">${entry.type ? `<small class="candl-ss-type">${escapeHtml(entry.type)}</small>` : ''}${entry.exchange ? `<span class="candl-ss-tag">${escapeHtml(entry.exchange)}</span>` : ''}</span></button></div>`).join('')
+        + `<span class="candl-ss-where">${entry.type ? `<small class="candl-ss-type">${escapeHtml(entry.type)}</small>` : ''}${entry.exchange ? `<span class="candl-ss-tag">${escapeHtml(entry.exchange)}</span>` : ''}</span></button></div>`).join(''))
     listBox.scrollTop = 0
     highlight(0)
   }
@@ -239,6 +263,14 @@ export function openSymbolSearch(chrome: ChartChrome, openPicker: (() => void) |
     clearTimeout(timer)
     timer = setTimeout(search, wait)
   }
+  /** The row at `at` of the list as shown: the time frame typed, or a market. */
+  const choose = (row: HTMLElement | undefined): void => {
+    const period = row?.dataset.switch?.split(' ')
+    if (period) {
+      dialog.close()
+      if (!chrome.host.disposed()) chrome.host.chart.setPeriod({ span: Number(period[0]), type: period[1] as Period['type'] })
+    } else if (row?.dataset.at !== undefined) pick(Number(row.dataset.at))
+  }
   const pick = (at: number): void => {
     const entry = shown[at]
     if (!entry || !provider || chrome.host.disposed()) return
@@ -266,20 +298,20 @@ export function openSymbolSearch(chrome: ChartChrome, openPicker: (() => void) |
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       highlight(active + (event.key === 'ArrowDown' ? 1 : -1))
-      listBox.querySelector(`#${CSS.escape(`${id}-o${active}`)}`)?.scrollIntoView({ block: 'nearest' })
+      rowsOf()[active]?.scrollIntoView({ block: 'nearest' })
     } else if (event.key === 'Enter') {
       event.preventDefault()
       // Typed and not yet asked: ask now, then pick.
       if (timer !== undefined) search()
-      else pick(active)
+      else choose(rowsOf()[active])
     }
   }, { signal })
   body.addEventListener('click', (event) => {
     const target = event.target as Element
-    const row = target.closest<HTMLElement>('[data-at]')
+    const row = target.closest<HTMLElement>('[data-at], [data-switch]')
     const tab = target.closest<HTMLElement>('[data-kind]')
     const source = target.closest<HTMLElement>('[data-provider]')
-    if (row) pick(Number(row.dataset.at))
+    if (row) choose(row)
     else if (source && source.dataset.provider !== provider?.id) {
       provider = providers.find((entry) => entry.id === source.dataset.provider) ?? provider
       list = []
@@ -317,8 +349,10 @@ export function openSymbolSearch(chrome: ChartChrome, openPicker: (() => void) |
   tabsFor(providerTabs, providers.map((entry) => ({ value: entry.id, label: entry.name })), provider?.id ?? '', 'data-provider')
   words()
   sheet()
+  input.value = seed
   search()
-  // Typing goes in at once (the window's own focus waits a frame).
+  // Typing goes in at once (the window's own focus waits a frame), after what was typed to open it.
   input.focus({ preventScroll: true })
+  input.setSelectionRange(seed.length, seed.length)
   return dialog
 }

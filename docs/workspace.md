@@ -34,6 +34,46 @@ ws.dispose()
 
 `initWorkspace` fetches the workspace's code (a chunk of its own, about 11 kB gzipped) and resolves to the workspace, or to `null` when there's no such container. A page that never calls it never downloads it.
 
+## From one chart to a layout
+
+A page that makes one chart with `init()` can offer layouts too, without calling `initWorkspace` itself. Give it the `layouts` option (off by default):
+
+```ts
+import { init, toWorkspace } from 'candl-charts-lite'
+
+let chart = init('chart', {
+  topBar: true,
+  adapters,
+  layouts: {
+    onWorkspace: (ws) => {                  // the chart has become a workspace: work with it from here
+      window.ws = ws
+    },
+  },
+})!
+```
+
+Its top bar then has the layout button (before the picture's) and the desktops button showing "Default" (before full screen), as a workspace has them. Pressing either fetches the workspace's code and turns the container into a workspace:
+
+- **Chart 1 is this chart:** its state (symbol, period, look, indicators, drawings, time window) goes on as the workspace's first chart, and the menu that was pressed opens there, ready to pick a layout or a desktop.
+- **The options carry over:** the workspace's charts are made with the chart's own options (less `layouts`), and with its data loader when it has one of its own (with `adapters`, each chart has the adapters instead).
+- **The chart itself is disposed.** The `Chart` the page held stops working; `layouts.onWorkspace(workspace)` hands over the workspace. Listeners added with `chart.on()` don't carry over.
+- **Kept for the container:** the desktops are kept in localStorage under `candl-charts.layouts.v1.<the container's id>` (`layouts.desktops` takes the same options as `initWorkspace`'s `desktops`). On the next visit, `init()` with `layouts` on the same container finds them and opens that workspace again, as it was left, a moment after the chart is made. With desktops kept from before, a press puts the chart in as chart 1 of the desktop shown.
+
+`toWorkspace(chart, { layout })` does the same from code, with or without the option, and resolves to the workspace (null when the chart was disposed):
+
+```ts
+const ws = await toWorkspace(chart, { layout: '2h' })
+```
+
+Without `layouts`, a chart made by `init()` has no layout or desktops button and never fetches the workspace's code. `initWorkspace` stays the direct way to several charts.
+
+| `layouts` | What it sets | Default |
+|---|---|---|
+| `true` or `{ … }` | The layout and desktops buttons in the top bar (with `topBar`), and the container's kept workspace opened again | off |
+| `layouts.onWorkspace` | Called with the workspace once the chart has turned into it | none |
+| `layouts.desktops` | Where its desktops are kept (see [Keeping the desktops](#keeping-the-desktops)) | localStorage, one key per container |
+| `layouts.sync` | What its charts share at first | all off |
+
 ## The charts
 
 Each chart is a normal [Chart](api.md), made with the options given to `initWorkspace` (every [chart option](configuration.md) is one of them). `chartOptions(index)` gives a chart options of its own over the shared ones. The data loader is given once and every chart uses it; each chart's `getBars` call carries that chart's `symbol` and `period`, as with a chart of its own.
@@ -43,7 +83,9 @@ Each chart is a normal [Chart](api.md), made with the options given to `initWork
 - **One CandL logo**, on the bottom chart of the left column, as on candl.live (a chart's own `logo` option still turns it off).
 - **A drawing tool** picked with one chart active draws on whichever chart is pressed next (the tool moves to it).
 - **The theme** is the workspace's: switching it on the active chart (the sidebar's switch, `setTheme`) switches every chart.
-- **Keys:** Tab and Shift+Tab move to the next and previous chart, as on candl.live. Alt+Enter maximizes the active chart and puts the layout back (the package's own key).
+- **Keys:** Tab and Shift+Tab move to the next and previous chart, as on candl.live. Alt+Enter maximizes the active chart and puts the layout back (the package's own key). A letter or digit typed opens the active chart's symbol search (see [Adapters](adapters.md#typing-to-search)).
+- **A kept market from a provider that isn't given:** with `adapters`, a desktop's chart (or the `symbol` option) whose `provider` none of the adapters has asks for a market to be picked ("Pick a market", with Search markets), rather than saying the provider is missing. A market the page sets itself with `setSymbol` still says so.
+- **Menus and dialogs come over every chart:** the charts' own notes (no data, pick a market, log in) stay under the bars, popups, dialogs and menus of the active chart.
 
 ## Layouts
 
@@ -201,4 +243,4 @@ The menus' words go through [setLocale](saving-and-language.md#the-language): th
 
 ## What is fetched
 
-The workspace's chunk (about 11 kB gzipped, minified) when `initWorkspace` is called, and the menus' (about 5 kB, with the drop-down they share with the top bar) when the layout or desktops menu first opens. The charts fetch what they use as any chart does. The UMD file has all of it in it.
+The workspace's chunk (about 11 kB gzipped, minified) when `initWorkspace` is called, and the menus' (about 5 kB, with the drop-down they share with the top bar) when the layout or desktops menu first opens. A chart with `layouts` fetches them, with a small chunk of its own (under 1 kB), when its layout or desktops button is first pressed, or when its container kept a workspace. The charts fetch what they use as any chart does. The UMD file has all of it in it.

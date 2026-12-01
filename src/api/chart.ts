@@ -13,7 +13,7 @@ import { ChartControls, priceAxisGroup, type ControlsOptions } from './controls'
 import { Feed } from './feed'
 import { toBarData } from './bars'
 import { listenForKeys, type DrawingKeys } from './chart-keys'
-import { drawingsIn, legendPartsOf, storedDrawingsOf, titlesOf, tooltipOf, wireLayers } from './chart-wiring'
+import { drawingsIn, legendPartsOf, sessionOf, storedDrawingsOf, titlesOf, tooltipOf, wireLayers } from './chart-wiring'
 import { ChartEvents, type ChartEventHandler, type ChartEventName, type VisibleRange } from './events'
 import { LoadingIndicator, loadingSettings, type LoadingSettings } from './loading'
 import { onLocaleChange } from '../core/locale'
@@ -295,6 +295,7 @@ export class Chart {
     this.indicators.setPrecision(precision)
     this.crosshair.setPrecision(precision)
     this.drawings?.setPrecision(precision)
+    this.surface.setExchangeZone(...sessionOf(symbol))
     // Each symbol keeps its own drawings: a symbol with saved ones brings the drawing tools in to show them.
     if (this.drawings) this.drawings.setStorageScope(symbol.ticker)
     else if (drawingsIn(this.storedDrawings()).length > 0) void this.loadDrawings()
@@ -335,6 +336,9 @@ export class Chart {
     this.loads.reset()
     setEmpty(this.host, this.theme, null)
   }
+
+  /** @internal */
+  origin(): { options: ChartOptions; loader: DataLoader | null } { return { options: this.chrome.options, loader: this.loads.given } }
 
   /**
    * Everything a page would want back next time, as plain JSON: the symbol and

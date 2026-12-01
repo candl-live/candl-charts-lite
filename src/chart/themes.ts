@@ -273,6 +273,8 @@ export interface ChartSettings {
   /** Where each session (day) begins. */
   showSessionLines: boolean
   sessionLineColor: string | null
+  /** 1 to 4 px. */
+  sessionLineWidth: number
   sessionLineStyle: LineDash
 }
 
@@ -378,6 +380,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = Object.freeze({
   alertVolume: 1,
   showSessionLines: true,
   sessionLineColor: null,
+  sessionLineWidth: 1,
   sessionLineStyle: 'dotted',
 })
 
@@ -492,6 +495,7 @@ export function sanitizeChartSettings(raw: unknown): ChartSettings {
     alertVolume: share(raw.alertVolume, d.alertVolume),
     showSessionLines: flag('showSessionLines'),
     sessionLineColor: fill(raw.sessionLineColor),
+    sessionLineWidth: whole(raw.sessionLineWidth, 1, 4, d.sessionLineWidth),
     sessionLineStyle: oneOf(raw.sessionLineStyle, LINE_DASHES, d.sessionLineStyle),
   }
 }

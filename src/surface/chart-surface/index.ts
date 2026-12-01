@@ -18,7 +18,7 @@
  */
 import type { WatermarkInfo } from '../../chart/watermark'
 import { DEFAULT_CHART_SETTINGS, timeAxisHeight, type ChartColors, type ChartSettings } from '../../chart/themes'
-import { UTC_ZONE, settingClock } from '../../chart/timezones'
+import { UTC_ZONE, settingClock, type ZoneClock } from '../../chart/timezones'
 import type { SavedPriceScale } from '../../chart/price-scale-state'
 import type { Theme } from '../../core/types'
 import { TimeScale, PriceScale, computeTimeTicks, type PriceMode, type TimeStyle } from '../../chart/scales'
@@ -117,6 +117,8 @@ export class ChartSurface {
   /** @internal */ chartSettings: ChartSettings = DEFAULT_CHART_SETTINGS
   /** The zone of the exchange the chart's market trades on (Chart settings' Exchange). */
   private exchangeZone = UTC_ZONE
+  private exchangeKnown = false
+  private sessionStart = 0
   private timeStyleCache: { settings: ChartSettings; zone: string; style: TimeStyle } | null = null
   /** The pointer is over the price scale: its mode buttons show when they show on hover. */
   /** @internal */ priceAxisHover = false
@@ -341,11 +343,18 @@ export class ChartSurface {
     this.invalidateGeometry()
   }
 
-  /** The zone of the exchange the chart's market trades on. */
-  setExchangeZone(zone: string): void {
-    if (this.exchangeZone === zone) return
-    this.exchangeZone = zone
+  // null: unknown (breaks on the chart's zone)
+  setExchangeZone(zone: string | null, sessionStart = 0): void {
+    if (this.exchangeZone === (zone ?? UTC_ZONE) && this.exchangeKnown === (zone !== null) && this.sessionStart === sessionStart) return
+    this.exchangeZone = zone ?? UTC_ZONE
+    this.exchangeKnown = zone !== null
+    this.sessionStart = sessionStart
     this.invalidate()
+  }
+
+  /** @internal */
+  sessionClock(): { clock: ZoneClock; start: number } {
+    return { clock: this.exchangeKnown ? this.exchangeClock() : this.timeStyle().clock, start: this.sessionStart }
   }
 
   /** How this chart writes times: its settings' zone, clock and date format. */

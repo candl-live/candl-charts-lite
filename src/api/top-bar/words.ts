@@ -87,6 +87,11 @@ export const ENGLISH = {
   layersLock: 'Lock',
   layersUnlock: 'Unlock',
   layersRemove: 'Remove',
+  // A chart of its own's layout and desktops buttons (a workspace's own words are the same).
+  layoutMenu: 'Chart layout',
+  layoutName1: 'Single chart',
+  desktopButton: 'Workspace',
+  desktopDefault: 'Default',
 } satisfies Partial<ChartWords>
 
 /** Every word the chart writes, the top bar's and the menus' with their English where none was set. */

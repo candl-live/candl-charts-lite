@@ -10,7 +10,8 @@ async function addCustomPeriod(page: Page, count: string, unit: string): Promise
   await page.locator('.candl-pop-custom').getByRole('button', { name: 'Add' }).click()
 }
 
-// The demo page, as someone opening it sees it.
+// The demo page, as someone opening it sees it: a workspace of two charts side by side on a first visit, the first
+// with the demo's indicators; window.chart is the active chart (the left one).
 
 test.describe('the demo', () => {
   test.beforeEach(async ({ page }) => {
@@ -27,10 +28,11 @@ test.describe('the demo', () => {
     page.on('pageerror', (error) => errors.push(error.message))
     expect(await page.evaluate(() => window.chart.getIndicators().map((indicator: { name: string }) => indicator.name))).toEqual(['VOL', 'MA', 'RSI', 'MID_10'])
     await page.evaluate(() => window.chart.setDrawingTool('trend-line'))
-    await page.mouse.click(400, 250)
-    await page.mouse.click(700, 180)
+    // On the left chart (the active one).
+    await page.mouse.click(200, 250)
+    await page.mouse.click(450, 180)
     await page.evaluate(() => window.chart.setDrawingTool('horizontal-line'))
-    await page.mouse.click(600, 300)
+    await page.mouse.click(400, 300)
     const types = () => page.evaluate(() => window.chart.getDrawings().map((drawing: { type: string }) => drawing.type))
     await expect.poll(types).toEqual(['trend-line', 'horizontal-line'])
     await page.evaluate(() => window.chart.undoDrawing())
@@ -45,6 +47,16 @@ test.describe('the demo', () => {
     expect(errors).toEqual([])
   })
 
+  test('opens as a workspace: two charts, the layout button and the desktops menu in the top bar', async ({ page }) => {
+    const bar = page.getByRole('toolbar', { name: 'Chart tools' }).filter({ visible: true })
+    await expect(bar.locator('button[data-item="layout"]')).toHaveAttribute('aria-label', 'Chart layout: Two side by side')
+    await expect(bar.locator('button[data-item="desktops"]')).toHaveText('Default')
+    await expect(page.locator('.candl-ws-cell')).toHaveCount(2)
+    await bar.locator('button[data-item="layout"]').click()
+    await page.getByRole('menu', { name: 'Chart layout' }).getByRole('menuitemradio', { name: 'Two by two' }).click()
+    await expect(page.locator('.candl-ws-cell')).toHaveCount(4)
+  })
+
   test('the price axis buttons A and L show at its foot all the time, A lit while the scale is automatic', async ({ page }) => {
     const shown = await page.evaluate(() => {
       const surface = (window.chart as unknown as { surface: { scaleControlRects(): Array<{ id: string }>; scaleButtonsShown(): boolean; isPriceAuto(): boolean } }).surface
@@ -54,7 +66,7 @@ test.describe('the demo', () => {
   })
 
   test('its top bar shows the market and offers 1D, 1W and 1M, each answered by the loader; the indicator menu opens from it', async ({ page }) => {
-    const bar = page.getByRole('toolbar', { name: 'Chart tools' })
+    const bar = page.getByRole('toolbar', { name: 'Chart tools' }).filter({ visible: true })
     await expect(bar.locator('[data-item="symbol"] strong')).toHaveText('TestSymbol')
     await expect(bar.locator('[data-item="symbol"] img')).toHaveAttribute('src', /^data:image\/svg\+xml,/)
     expect(await timeFrames(page)).toEqual(['1 day', '1 week', '1 month'])

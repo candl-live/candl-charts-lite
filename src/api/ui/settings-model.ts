@@ -25,7 +25,7 @@ export interface SettingsChange {
 }
 
 export type Words = Readonly<typeof ENGLISH>
-export type TabId = 'symbol' | 'status' | 'scales' | 'canvas'
+export type TabId = 'symbol' | 'status' | 'scales' | 'canvas' | 'events'
 
 export interface Choice { value: string; label: string }
 
@@ -378,6 +378,19 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
         },
       ]
     },
+  },
+  {
+    id: 'events', label: 'settingsTabEvents',
+    icon: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+    sections: (_state, w) => [{
+      id: 'events', title: w.settingsEvents,
+      rows: [checkRow('session-breaks', w.settingsSessionBreaks, (s) => s.styles.sessionBreaks.show, (show) => ({ styles: { sessionBreaks: { show } } }), {
+        colours: [{
+          ...lineColour('session-breaks', w.settingsSessionBreaks, (s) => s.styles.sessionBreaks, (s) => s.colors.axisLine, (part) => ({ styles: { sessionBreaks: part } })),
+          opacity: true,
+        }],
+      })],
+    }],
   },
 ]
 

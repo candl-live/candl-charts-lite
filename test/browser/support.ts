@@ -230,10 +230,10 @@ export function drawingsJson(lines: number, notes: number, bars: number, span: n
   return JSON.stringify(out)
 }
 
-/** The top bar's time frame menu, opened: the names of the periods it lists. */
+/** The top bar's time frame menu, opened: the names of the periods it lists (in a workspace, the active chart's). */
 export async function timeFrames(page: Page): Promise<string[]> {
-  const menu = page.locator('.candl-pop-periods [role="menu"]')
-  if (!(await menu.isVisible())) await page.locator('.candl-topbar [data-item="periods"]').click()
+  const menu = page.locator('.candl-pop-periods [role="menu"]').filter({ visible: true })
+  if (!(await menu.isVisible())) await page.locator('.candl-topbar [data-item="periods"]').filter({ visible: true }).click()
   await menu.waitFor()
   return menu.getByRole('menuitemradio').allTextContents()
 }

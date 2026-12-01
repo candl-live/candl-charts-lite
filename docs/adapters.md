@@ -90,6 +90,27 @@ Rules an adapter keeps:
   instrument had them.
 - **A symbol set by hand** with `provider` but no `nativeId` is looked up with `resolve(ticker)`.
 
+## Sessions and time zones
+
+An `Instrument` may say where and when its market trades, both optional:
+
+| Field | What it is | What the chart does with it |
+|---|---|---|
+| `timezone` | The exchange's IANA time zone: `'Asia/Kolkata'`, `'America/New_York'`, `'Etc/UTC'` | Session breaks fall on that zone's days |
+| `session` | The regular session in that zone, `'HHMM-HHMM'`: `'0915-1530'`, `'0930-1600'`, `'1700-1700'` | A session break falls where it opens |
+
+A pick copies both onto the chart's symbol. Without them, the breaks fall on days in the chart's own time zone (UTC by default), which suits a market that trades round the clock. See [Session breaks](styles.md#session-breaks).
+
+## Typing to search
+
+A letter or digit typed while a chart has the focus (or on the page, when nothing that takes text has it) opens its symbol search with that key in the box, and what is typed next goes on there. Keys with Ctrl, Cmd or Alt, keys typed into a text field and keys while a dialog is open are left alone. In a workspace it is the active chart's search; with several charts of their own on a page, the last one pressed.
+
+What is typed that reads as a time frame (`15` or `15m` minutes, `4h`, `1D`, `2w`, `1M` a month) is offered first: **Switch to 15m**, which sets the chart's period. `symbolSearch: { typeToOpen: false }` turns typing to search off.
+
+## A market whose provider isn't given
+
+A market kept from before (a desktop's chart, a workspace's `symbol` option) whose `provider` none of the adapters given has is not loaded: the chart asks for a market to be picked, with Search markets. A market the page sets itself with `setSymbol` from a provider it hasn't given says so ("No provider for …").
+
 ## Data loaders
 
 `setDataLoader(loader)` still works. It is the low-level hook: adapters give the chart a loader

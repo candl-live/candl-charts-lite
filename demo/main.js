@@ -1,7 +1,8 @@
-// The demo page: a chart of demo/sample-ohlcv.json, or with ?live a made-up market
-// that ticks every second. ?theme=dark or ?theme=light picks the theme. ?workspace
-// shows several charts and desktops (initWorkspace) with the same options.
-import { init, initWorkspace } from 'candl-charts-lite'
+// The demo page: charts of demo/sample-ohlcv.json, or with ?live a made-up market
+// that ticks every second, in a workspace: layouts of up to eight charts and desktops
+// (initWorkspace), the layout button and the desktops menu in the top bar.
+// ?theme=dark or ?theme=light picks the theme.
+import { initWorkspace } from 'candl-charts-lite'
 
 // The theme: ?theme=dark or ?theme=light, else the system's.
 const asked = new URLSearchParams(location.search).get('theme')
@@ -10,7 +11,6 @@ document.documentElement.dataset.theme = theme
 
 const params = new URLSearchParams(location.search)
 const live = params.has('live')
-const workspace = params.has('workspace')
 
 const SAMPLE_LOGO = logo('#7c3aed', 'T')
 const LIVE_LOGO = logo('#0e9f6e', 'L')
@@ -217,40 +217,32 @@ function addIndicators(chart) {
   }, { pane: 'main', params: { length: 10 } })
 }
 
-if (workspace) {
-  // ?workspace: several charts in a layout, and desktops of them. The top bar gets the layout button and the desktops
-  // menu at its right; one top bar, sidebar, bottom bar and right bar act on the active chart (a press on a chart makes
-  // it active). Every chart asks the one data loader for its own symbol and period. The desktops are kept in this
-  // browser under their own key; a first visit starts with two charts side by side, the first with the indicators.
-  // Each data source its own desktops: the sample's daily bars and ?live's minutes answer different periods.
-  const key = live ? 'candl-charts-demo.workspace.live.v1' : 'candl-charts-demo.workspace.v1'
-  let firstVisit = true
-  try {
-    firstVisit = !localStorage.getItem(key)
-  } catch {}
-  const ws = await initWorkspace('chart', {
-    ...options,
-    symbol,
-    period,
-    dataLoader: loader,
-    layout: '2h',
-    sync: { crosshair: true },
-    layoutMenu: true,
-    desktopMenu: true,
-    desktops: { storage: 'local', key, onChange: (state) => console.log('desktops:', state.desktops.map((desktop) => desktop.name)) },
-  })
-  if (firstVisit) addIndicators(ws.charts()[0])
-  ws.on('activeChartChange', ({ chart }) => (window.chart = chart))
-  window.ws = ws
-  window.chart = ws.activeChart()
-} else {
-  const chart = init('chart', options)
-  window.chart = chart
-  chart.setSymbol(symbol)
-  chart.setPeriod(period)
-  chart.setDataLoader(loader)
-  addIndicators(chart)
-}
+// Several charts in a layout, and desktops of them. The top bar has the layout button and the desktops menu at its
+// right; one top bar, sidebar, bottom bar and right bar act on the active chart (a press on a chart makes it active).
+// Every chart asks the one data loader for its own symbol and period. The desktops are kept in this browser under
+// their own key, each data source its own (the sample's daily bars and ?live's minutes answer different periods); a
+// first visit starts with two charts side by side, the first with the indicators. A page that calls init() for one
+// chart gets the same buttons: their first use turns its chart into a workspace like this one (see docs/workspace.md).
+const key = live ? 'candl-charts-demo.workspace.live.v1' : 'candl-charts-demo.workspace.v1'
+let firstVisit = true
+try {
+  firstVisit = !localStorage.getItem(key)
+} catch {}
+const ws = await initWorkspace('chart', {
+  ...options,
+  symbol,
+  period,
+  dataLoader: loader,
+  layout: '2h',
+  sync: { crosshair: true },
+  layoutMenu: true,
+  desktopMenu: true,
+  desktops: { storage: 'local', key, onChange: (state) => console.log('desktops:', state.desktops.map((desktop) => desktop.name)) },
+})
+if (firstVisit) addIndicators(ws.charts()[0])
+ws.on('activeChartChange', ({ chart }) => (window.chart = chart))
+window.ws = ws
+window.chart = ws.activeChart()
 
 /** The sample's daily bars as bars of any number of days, weeks or months (each made once, then kept). */
 function sampleLoader(daily) {

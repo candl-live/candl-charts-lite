@@ -23,8 +23,26 @@ const rows = (id: string, state = stateFor()): string[] =>
 const row = (state: SettingsState, id: string): SettingsRow => allRows(state, ENGLISH).find((entry) => entry.row.id === id)!.row
 
 describe('the tabs', () => {
-  it('are Symbol, Status line, Scales and lines and Canvas (alerts and trading are the app\'s own)', () => {
-    expect(SETTINGS_TABS.map((entry) => ENGLISH[entry.label as keyof typeof ENGLISH])).toEqual(['Symbol', 'Status line', 'Scales and lines', 'Canvas'])
+  it('are Symbol, Status line, Scales and lines, Canvas and Events (alerts and trading are the app\'s own)', () => {
+    expect(SETTINGS_TABS.map((entry) => ENGLISH[entry.label as keyof typeof ENGLISH])).toEqual(['Symbol', 'Status line', 'Scales and lines', 'Canvas', 'Events'])
+  })
+
+  it('Events has the session breaks: a switch, and a swatch with opacity, width and style, all through setStyles', () => {
+    expect(tab('events').sections(stateFor(), ENGLISH).map((section) => section.title)).toEqual(['Events'])
+    expect(rows('events')).toEqual(['Session breaks'])
+    const state = stateFor({ sessionBreaks: { show: false, color: '#ff00ff', size: 3, style: 'dashed' } })
+    const breaks = row(state, 'session-breaks') as Extract<SettingsRow, { kind: 'check' }>
+    expect(breaks.get(state)).toBe(false)
+    expect(breaks.set(true)).toEqual({ styles: { sessionBreaks: { show: true } } })
+    const swatch = breaks.colours![0]!
+    expect(swatch.label).toBe('Session breaks')
+    expect(swatch.opacity).toBe(true)
+    expect([swatch.get(state), swatch.width!.get(state), swatch.dash!.get(state)]).toEqual(['#ff00ff', 3, 'dashed'])
+    expect(swatch.fallback(stateFor())).toBe(colors.axisLine)
+    expect(swatch.set('rgba(1, 2, 3, 0.5)')).toEqual({ styles: { sessionBreaks: { color: 'rgba(1, 2, 3, 0.5)' } } })
+    expect(swatch.width!.set(2)).toEqual({ styles: { sessionBreaks: { size: 2 } } })
+    expect(swatch.dash!.set('solid')).toEqual({ styles: { sessionBreaks: { style: 'solid' } } })
+    expect(searchSettings('session', stateFor(), ENGLISH).map((found) => found.tab.id)).toEqual(['events'])
   })
 
   it('Symbol shows the chart type\'s own settings, then the data\'s', () => {

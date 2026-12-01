@@ -393,6 +393,15 @@ export class Workspace {
     return this.slots[this.active]?.layer.querySelector<HTMLElement>(`button[data-item="${name}"]`) ?? null
   }
 
+  // @internal Opens a menu once the active chart's top bar has its button (the bar is drawn a moment after the chart).
+  openMenu(name: 'layout' | 'desktops', tries = 60): void {
+    if (this.disposed) return
+    const button = this.button(name)
+    if (button) {
+      if (!this.menus?.isOpen(name)) this.press(name, button)
+    } else if (tries > 0) requestAnimationFrame(() => this.openMenu(name, tries - 1))
+  }
+
   /** @internal The grid's box, and whether it is laid out as on a phone. */
   box(): { width: number; height: number; phone: boolean } {
     return this.grid.box()
@@ -486,7 +495,7 @@ export class Workspace {
    */
   private restore(slot: Slot, saved: ChartState, drawings = true): void {
     try {
-      slot.chart.setState(saved, { drawings: false })
+      slot.chart.setState(this.usable(saved.symbol) ? saved : { ...saved, symbol: null }, { drawings: false })
       if (drawings && (saved.drawings.length > 0 || slot.chart.exportDrawings() !== '[]')) slot.chart.importDrawings(JSON.stringify(saved.drawings))
     } catch (error) {
       console.warn('[candl-charts] a chart of this desktop could not be put back', error)
@@ -521,11 +530,19 @@ export class Workspace {
     if (this.active >= count) this.active = 0
   }
 
+  // Whether a kept or default market can load: not when it names a provider none of the adapters given has (the
+  // chart then asks for a market to be picked, rather than saying the provider is missing).
+  private usable(symbol: SymbolInfo | null | undefined): boolean {
+    const adapters = this.options.adapters ?? []
+    const provider = symbol?.provider
+    return adapters.length === 0 || typeof provider !== 'string' || provider === '' || adapters.some((adapter) => adapter.providers?.some((entry) => entry.id === provider))
+  }
+
   /** A new chart on `template`'s market, period and chart type (else the options'). */
   private startLike(chart: Chart, template: Chart | undefined): void {
     const symbol = template?.getSymbol() ?? this.options.symbol
     const period = template?.getPeriod() ?? this.options.period
-    if (symbol) chart.setSymbol(symbol)
+    if (symbol && this.usable(symbol)) chart.setSymbol(symbol)
     if (period) chart.setPeriod(period)
     if (template) {
       chart.setTheme(template.getTheme())
@@ -837,6 +854,17 @@ export class Workspace {
   }
 }
 
+// The desktops kept from before: the host's load hook, else the browser (unless off); null for none or what can't be read.
+export async function savedState(desktops: WorkspaceDesktopsOptions): Promise<WorkspaceState | null> {
+  try {
+    const loaded = desktops.load ? await desktops.load() : null
+    return loaded ? readWorkspaceState(loaded) : desktops.storage === false ? null : loadLocal(desktops.key ?? STORAGE_KEY)
+  } catch (error) {
+    console.warn('[candl-charts] the workspace\'s saved desktops could not be read, so it starts afresh', error)
+    return null
+  }
+}
+
 /** Make a workspace in `root` (initWorkspace): its desktops from the host's load hook, else the browser, else a first one. */
 export async function createWorkspace(root: HTMLElement, options: WorkspaceOptions): Promise<Workspace> {
   const existing = made.get(root)
@@ -844,13 +872,5 @@ export async function createWorkspace(root: HTMLElement, options: WorkspaceOptio
     console.warn('[candl-charts] initWorkspace: this container already holds a workspace, which is returned as it is; the options given were not applied (call dispose() first for a new one)')
     return existing
   }
-  const desktops = options.desktops ?? {}
-  let saved: WorkspaceState | null = null
-  try {
-    const loaded = desktops.load ? await desktops.load() : null
-    saved = loaded ? readWorkspaceState(loaded) : desktops.storage === false ? null : loadLocal(desktops.key ?? STORAGE_KEY)
-  } catch (error) {
-    console.warn('[candl-charts] the workspace\'s saved desktops could not be read, so it starts afresh', error)
-  }
-  return new Workspace(root, { ...options }, saved)
+  return new Workspace(root, { ...options }, await savedState(options.desktops ?? {}))
 }

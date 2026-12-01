@@ -42,9 +42,10 @@ Every option is optional. What you leave out keeps its default, and a key the ch
 | `logo` | The CandL logo at the bottom left of the price chart, a link to candl.live | on | `setLogo(options)` | [Logo](top-bar.md#the-logo) |
 | `contextMenu` | The right-click menus on the chart, its price axis, drawings and indicators: `true`, `false`, or which and items to leave out | on | (set at `init`) | [Right-click menus](context-menus.md) |
 | `adapters` | The adapter packages' exports: where the providers, their markets and the bars come from. Without them the chart has no data | none | (set at `init`) | [Adapters](adapters.md) |
-| `symbolSearch` | The symbol search on the top bar's market: the adapters' providers' markets. `false`, or `{ filter, onSelect, debounce }` | on with adapters | (set at `init`) | [Adapters](adapters.md) |
+| `symbolSearch` | The symbol search on the top bar's market: the adapters' providers' markets. `false`, or `{ filter, onSelect, debounce, typeToOpen }` | on with adapters | (set at `init`) | [Adapters](adapters.md) |
 | `apiProviderKey` | A key button in the top bar for the API_PROVIDER_KEY picker: the adapters' providers and their keys, kept in this browser only | on when a provider takes a key | (set at `init`); read it with `getApiProviderKey()` | [API_PROVIDER_KEY picker](api-provider-key.md) |
 | `styles` | Colours, chart type, grid, axes, price marks, watermark, time zone (the [chart settings](chart-settings.md) dialog changes them too) | the theme's defaults | `setStyles(styles)` | [Styles](styles.md) |
+| `layouts` | The layout button and the desktops menu in the top bar; their use turns the chart into a workspace (`true` or `{ onWorkspace, desktops, sync }`) | off | (set at `init`); or `toWorkspace(chart)` | [From one chart to a layout](workspace.md#from-one-chart-to-a-layout) |
 | `loading` | How long the loader has to answer, retrying after a failure, the spinner while the first bars load | 20 s, retry, spinner | (set at `init`) | [When a load fails](getting-started.md#when-a-load-fails) |
 
 Several charts in one container take these options too, each chart getting them, with a few of the workspace's own: see [Several charts and desktops](workspace.md#options).
@@ -136,7 +137,7 @@ Full details are in [Top bar, indicator menu, right bar and logo](top-bar.md) an
 | Option | What it sets | Default |
 |---|---|---|
 | `topBar` | `true`, `false`, or `{ show, items, periods, customPeriod, onSymbolClick }` | off |
-| `topBar.items` | In order: `'symbol'`, `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'`, and buttons of your own `{ icon, title, onClick }`; in a [workspace](workspace.md), `'layout'` and `'desktops'` too | `['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
+| `topBar.items` | In order: `'symbol'`, `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'`, and buttons of your own `{ icon, title, onClick }`; in a [workspace](workspace.md), or with `layouts`, `'layout'` and `'desktops'` too (added before the picture and full screen unless placed) | `['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
 | `topBar.periods` | The periods the time frame menu lists, each `{ span, type, label? }` | 1m, 3m, 5m, 15m, 30m, 1h, 4h, 1D, 1W, 1M |
 | `topBar.customPeriod` | The menu's row for a period of your own | `true` |
 | `topBar.customPeriodUnits` | The units that row offers (of minute, hour, day, week, month); read at `init` | all five |
@@ -194,6 +195,7 @@ How the chart looks. Every style, its values and the light and dark defaults are
 | `styles.background` | The background colour, or a top-to-bottom gradient |
 | `styles.watermark` | A watermark behind the bars |
 | `styles.margins` | Space above and below the bars, and to the right of the newest one |
+| `styles.sessionBreaks` | A line where each session begins: on or off, colour, width and style ([Session breaks](styles.md#session-breaks)) |
 | `styles.timezone`, `styles.dateFormat`, `styles.hour12` | How times and dates are written |
 
 ## The symbol
@@ -206,5 +208,7 @@ How the chart looks. Every style, its values and the light and dark defaults are
 | `name` | The legend's title, in place of the ticker | the ticker |
 | `exchange` (or `market`) | After the period in the legend's title | none |
 | `pricePrecision` | Decimals on the price axis, the legend and the last-price tag | `2` |
+| `timezone` | The exchange's IANA time zone: session breaks fall on its days | none: the chart's time zone |
+| `session` | The regular session there, `'HHMM-HHMM'`: a break where it opens | none: midnight |
 
 Any other field you add is kept and handed back to your data loader.

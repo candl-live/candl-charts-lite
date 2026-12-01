@@ -1,9 +1,10 @@
 // The demo with adapters: candl-charts-lite as the shell, its providers, markets and bars from the
-// two adapter packages installed as devDependencies. Open it with ?candlKey=<your CANDL_KEY> (the
-// adapters check it themselves, offline). ?workspace shows several charts and desktops.
-// ?kiteServer=<url> is where the indian-markets package server runs (default
-// http://127.0.0.1:8765/kite: start it with `npm run demo:kite`). ?theme=dark or ?theme=light.
-import { init, initWorkspace } from 'candl-charts-lite'
+// two adapter packages installed as devDependencies, in a workspace of several charts and desktops,
+// each chart on its own provider and market. Open it with ?candlKey=<your CANDL_KEY> (the adapters
+// check it themselves, offline). ?kiteServer=<url> is where the indian-markets package server runs
+// (default http://127.0.0.1:8765/kite: start it with `npm run demo:kite`). ?theme=dark or ?theme=light.
+// A page can hand its own adapters in window.candlDemoAdapters before this script runs (the tests do).
+import { initWorkspace } from 'candl-charts-lite'
 import { indianMarkets } from 'candl-charts-indian-markets'
 import { cryptoMarkets } from 'candl-charts-crypto-markets'
 
@@ -23,8 +24,9 @@ function note(html) {
 }
 
 // Without a CANDL_KEY no adapter is given: the chart shows that there is no market data.
-const adapters = candlKey ? [cryptoMarkets({ candlKey }), indianMarkets({ candlKey, kiteServer })] : []
-if (!candlKey) note('No adapters: open this page with <code>?candlKey=&lt;your CANDL_KEY&gt;</code> to add the crypto and Indian markets.')
+const given = Array.isArray(window.candlDemoAdapters) ? window.candlDemoAdapters : null
+const adapters = given ?? (candlKey ? [cryptoMarkets({ candlKey }), indianMarkets({ candlKey, kiteServer })] : [])
+if (!given && !candlKey) note('No adapters: open this page with <code>?candlKey=&lt;your CANDL_KEY&gt;</code> to add the crypto and Indian markets.')
 
 const options = {
   theme,
@@ -43,18 +45,15 @@ const options = {
   drawings: { toolbar: true },
 }
 
-// A first market until one is picked in the symbol search: a crypto spot pair, looked up by its ticker.
-const first = { ticker: 'BTCUSDT', provider: 'binance' }
+// A new chart's first market, until one is picked in the symbol search: one the adapters passed can give (a crypto
+// spot pair, looked up by its ticker, when a provider for it is among them; else none, and the chart asks for a pick).
+// A desktop kept from an earlier visit with a provider that isn't passed now asks for a pick too.
+const providers = adapters.flatMap((adapter) => adapter.providers.map((provider) => provider.id))
+const first = window.candlDemoFirst ?? (providers.includes('binance') ? { ticker: 'BTCUSDT', provider: 'binance' } : undefined)
 const period = { span: 1, type: 'hour' }
 
-if (params.has('workspace')) {
-  const workspace = await initWorkspace('chart', { ...options, symbol: candlKey ? first : undefined, period, layout: '2h', desktops: { key: 'candl-charts-lite.demo.markets.v1' } })
-  window.workspace = workspace
-} else {
-  const chart = init('chart', options)
-  chart.setPeriod(period)
-  if (candlKey) chart.setSymbol(first)
-  chart.on('symbolChange', ({ symbol }) => console.log('picked', symbol.provider, symbol.ticker))
-  chart.on('apiProviderKeyExpired', ({ provider, reason }) => console.log('session ended', provider, reason))
-  window.chart = chart
-}
+const workspace = await initWorkspace('chart', { ...options, symbol: first, period, layout: '2h', desktops: { key: 'candl-charts-lite.demo.markets.v1' } })
+workspace.on('activeChartChange', ({ chart }) => (window.chart = chart))
+window.workspace = workspace
+window.chart = workspace.activeChart()
+window.demoReady = true

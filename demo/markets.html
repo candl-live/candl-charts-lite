@@ -18,7 +18,15 @@
   <body>
     <div id="note" hidden></div>
     <div id="chart"></div>
-    <!-- Run with `npm run demo` (vite resolves the packages from node_modules and lite from its source). -->
+    <!-- Run with `npm run demo` (vite resolves the packages from node_modules and lite from its source). On a plain
+         file server (run `npm run build` first) the import map finds the built library and the adapter packages. -->
+    <script type="importmap">
+      { "imports": {
+        "candl-charts-lite": "../dist/candl-charts.js",
+        "candl-charts-crypto-markets": "../node_modules/candl-charts-crypto-markets/dist/candl-charts-crypto-markets.js",
+        "candl-charts-indian-markets": "../node_modules/candl-charts-indian-markets/dist/candl-charts-indian-markets.js"
+      } }
+    </script>
     <script type="module" src="./markets.js"></script>
   </body>
 </html>

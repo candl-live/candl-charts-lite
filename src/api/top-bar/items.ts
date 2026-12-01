@@ -38,3 +38,15 @@ export function usablePeriods(periods: readonly unknown[]): TopBarPeriod[] {
   }
   return out
 }
+
+/** The items with the layout button before the picture's and the desktops button before full screen (at the end
+ *  without them), as a workspace puts them, unless the items place them. */
+export function withWorkspaceItems<T>(items: readonly (T | TopBarItem)[]): Array<T | TopBarItem> {
+  const out = [...items]
+  for (const [item, before] of [['layout', 'screenshot'], ['desktops', 'fullscreen']] as const) {
+    if (out.includes(item)) continue
+    const at = out.indexOf(before)
+    out.splice(at < 0 ? out.length : at, 0, item)
+  }
+  return out
+}

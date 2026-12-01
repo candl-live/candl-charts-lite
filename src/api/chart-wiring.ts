@@ -94,3 +94,15 @@ export function storedDrawingsOf(ticker: string): unknown {
     return []
   }
 }
+
+export function sessionOf(symbol: SymbolInfo): [zone: string | null, start: number] {
+  const zone = typeof symbol.timezone === 'string' ? symbol.timezone : ''
+  if (!zone) return [null, 0]
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone })
+  } catch {
+    return [null, 0]
+  }
+  const open = /^([01]\d|2[0-3]):?([0-5]\d)-/.exec(typeof symbol.session === 'string' ? symbol.session.trim() : '')
+  return [zone, open ? (Number(open[1]) * 60 + Number(open[2])) * 60_000 : 0]
+}

@@ -55,6 +55,7 @@ chart.setStyles({
   background: { color: '#ffffff', gradientTo: null },   // gradientTo: a top-to-bottom gradient
   watermark: { show: false, text: '', symbol: true, period: true, color: null, opacity: 0.06, size: 'large', position: 'center' },
   margins: { top: 7, bottom: 7, right: 4 },             // top/bottom: percent of the height (0-25); right: bars (0-100)
+  sessionBreaks: { show: true, color: null, size: 1, style: 'dotted' },  // a line where each session begins
   timezone: 'Etc/UTC',                                   // or 'local', or e.g. 'Europe/London'
   dateFormat: 'dd MMM \'yy',
   hour12: false,
@@ -64,6 +65,7 @@ chart.setStyles({
 - `candle.type` is one of `candles`, `hollow`, `volcandles`, `heikin`, `bars`, `hlcbars`, `highlow`, `line`, `linemarkers`, `step`, `area`, `hlcarea`, `baseline`, `columns`, `renko`, `kagi`, `linebreak`, `pnf` or `range` (`candle_solid`, `candle_stroke` and `ohlc` work too). On `renko`, `kagi`, `linebreak`, `pnf` and `range`, which are built from price moves rather than time, indicators are switched off.
 - `dateFormat` is one of `QQ 'yy`, `QQ yyyy`, `dd MMM 'yy`, `MMM 'yy`, `MMM dd, yyyy`, `MMM yyyy`, `MMM dd`, `dd MMM`, `yyyy-MM-dd`, `yy-MM-dd`, `yy/MM/dd`, `yyyy/MM/dd`, `dd-MM-yyyy`, `dd-MM-yy`, `dd/MM/yy`, `dd/MM/yyyy`, `MM/dd/yy` or `MM/dd/yyyy`.
 - Line styles are `solid`, `dashed` or `dotted`. The crosshair's horizontal and vertical lines share one style; so do the two axes' text and lines.
+- `sessionBreaks.size` is 1 to 4 px; its colour can have an opacity (`rgba()`). See [Session breaks](#session-breaks).
 - A value that can't be used (a colour that isn't one, a size out of range) keeps the current value, with a console warning. A style the chart doesn't have yet (tooltip positions, fonts, paddings, dash patterns, drawing-tool styles) is named in a console warning and the rest still applies.
 
 ### Light and dark defaults
@@ -144,8 +146,30 @@ Colours can be written as hex (`#rgb`, `#rrggbb`, `#rrggbbaa`), `rgb()`, `rgba()
 | `margins.top` | `7` | same |
 | `margins.bottom` | `7` | same |
 | `margins.right` | `4` | same |
+| `sessionBreaks.show` | `true` | same |
+| `sessionBreaks.color` | `"rgba(74, 84, 140, 0.3)"` | `"rgba(255, 255, 255, 0.16)"` |
+| `sessionBreaks.size` | `1` | same |
+| `sessionBreaks.style` | `"dotted"` | same |
 | `timezone` | `"Etc/UTC"` | same |
 | `dateFormat` | `"dd MMM 'yy"` | same |
 | `hour12` | `false` | same |
 
 `candle.priceMark.last.line.color` is `null` in both: the last price's line takes the last bar's colour.
+
+`sessionBreaks.color` is `null` in both until set: the breaks take the scales' line colour (`yAxis.axisLine.color`), which `getDefaultStyles` writes out.
+
+## Session breaks
+
+A vertical line where each session (trading day) begins, on charts of bars shorter than a day; Chart settings' Events tab sets them too.
+
+```ts
+chart.setStyles({ sessionBreaks: { show: true, color: 'rgba(124, 58, 237, 0.6)', size: 2, style: 'dashed' } })
+```
+
+Where a session begins:
+
+- **The market's own day**, when its symbol says where it trades: `timezone`, its exchange's IANA zone (`'Asia/Kolkata'`, `'America/New_York'`), and optionally `session`, its regular hours there (`'0915-1530'`, or `'09:15-15:30'`). A session opening at 17:00 (`'1700-1700'`) has its breaks at 17:00 there. The symbol search copies both from an adapter's market when the adapter gives them (see [Adapters](adapters.md#sessions-and-time-zones)); `setSymbol` takes them too.
+- **Otherwise, a day in the chart's own time zone** (`styles.timezone`, UTC by default): midnight on the chart's clock. A zone the browser doesn't know counts as none, and `session` is read only with a `timezone`.
+
+candl.live draws them on its exchange's clock, which is UTC for markets it has no zone for; with the default time zone (UTC) the package's breaks fall at the same places.
+

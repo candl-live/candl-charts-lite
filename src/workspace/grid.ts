@@ -8,10 +8,12 @@ export const GAP = 5
 const KEY_STEP = 10
 
 // The grid fills the room the active chart's bars leave; each chart has a frame when there are several, the
-// active one in the accent. The bars' layers lie over everything and take presses only on what they hold.
+// active one in the accent. The bars' layers lie over everything and take presses only on what they hold. The grid
+// is a stacking context of its own (z-index 0), so nothing inside a chart (its empty state, its buttons) can come
+// over the bars' layers, which hold every menu, popup and dialog.
 const STYLE = `
 .candl-ws { overflow: hidden; background: var(--cws-bg, transparent); }
-.candl-ws-grid { position: absolute; }
+.candl-ws-grid { position: absolute; z-index: 0; }
 .candl-ws-cell { position: absolute; overflow: hidden; outline: none; }
 .candl-ws[data-multi] .candl-ws-cell::after { content: ''; position: absolute; inset: 0; z-index: 6; border: 1px solid var(--cws-border); pointer-events: none; }
 .candl-ws[data-multi] .candl-ws-cell.is-active::after { border: 1.5px solid var(--cws-accent); }

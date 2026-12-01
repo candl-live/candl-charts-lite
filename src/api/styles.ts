@@ -125,6 +125,8 @@ export interface ChartStyles {
   }
   /** Room above and below the bars (percent of the price chart's height) and right of the last bar (in bars). */
   margins: { top: number; bottom: number; right: number }
+  /** A line where each session begins (bars under a day). */
+  sessionBreaks: { show: boolean; color: string | null; size: number; style: LineStyle }
   /** 'Etc/UTC' (default), 'local', or an IANA zone such as 'Europe/London'. */
   timezone: string
   dateFormat: string
@@ -207,6 +209,7 @@ export function stylesOf(s: ChartSettings, type: ChartType): ChartStyles {
       position: s.watermarkPosition,
     },
     margins: { top: s.marginTop, bottom: s.marginBottom, right: s.marginRight },
+    sessionBreaks: { show: s.showSessionLines, color: s.sessionLineColor, size: s.sessionLineWidth, style: s.sessionLineStyle },
     timezone: s.timezone,
     dateFormat: s.dateFormat,
     hour12: s.hour12,
@@ -311,6 +314,10 @@ const TARGETS: Readonly<Record<string, Target>> = {
   'margins.top': 'marginTop',
   'margins.bottom': 'marginBottom',
   'margins.right': 'marginRight',
+  'sessionBreaks.show': 'showSessionLines',
+  'sessionBreaks.color': 'sessionLineColor',
+  'sessionBreaks.size': 'sessionLineWidth',
+  'sessionBreaks.style': 'sessionLineStyle',
   'timezone': 'timezone',
   'dateFormat': 'dateFormat',
   'hour12': 'hour12',
@@ -405,5 +412,6 @@ export function defaultStyles(theme: 'light' | 'dark'): ChartStyles {
   styles.crosshair.vertical.line.color = colors.crosshair
   styles.background.color = colors.bg
   styles.watermark.color = colors.text
+  styles.sessionBreaks.color = colors.axisLine
   return styles
 }

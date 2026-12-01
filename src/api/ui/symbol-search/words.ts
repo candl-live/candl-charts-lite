@@ -17,6 +17,7 @@ export const ENGLISH = {
   providerSearchConnect: 'Log in',
   providerSearchFailed: '{provider} couldn’t be searched. Check the connection and try again.',
   providerSearchRetry: 'Try again',
+  providerSearchSwitch: 'Switch to {period}',
 }
 
 /** The words, the page's over English. */

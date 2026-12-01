@@ -118,6 +118,11 @@ export interface ChartWords extends UiWords, IndicatorUiWords, DrawingUiWords, P
   chartTypeLinebreak?: string
   chartTypePnf?: string
   chartTypeRange?: string
+  /** A chart of its own's layout and desktops buttons (a workspace's words of the same names). */
+  layoutMenu?: string
+  layoutName1?: string
+  desktopButton?: string
+  desktopDefault?: string
   /** The top bar's full screen button, and the picture menu's choices. */
   fullscreen?: string
   exitFullscreen?: string

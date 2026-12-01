@@ -27,6 +27,10 @@ export interface SymbolInfo {
   logo?: string
   /** Decimals on the price axis and the last-price tag (default 2). */
   pricePrecision?: number
+  /** The exchange's IANA time zone, e.g. 'Asia/Kolkata': session breaks fall on its days (else on the chart's). */
+  timezone?: string
+  /** The regular session in `timezone`, 'HHMM-HHMM' (e.g. '0915-1530'): a session break falls where it opens. */
+  session?: string
   [key: string]: unknown
 }
 
@@ -103,4 +107,19 @@ export interface ChartOptions {
   apiProviderKey?: boolean | import('./ui-options').ApiProviderKeyOptions
   /** The symbol search, opened by the top bar's market: the adapters' providers' markets. On with adapters; false for none. topBar.onSymbolClick wins over it. */
   symbolSearch?: boolean | import('./adapters/types').SymbolSearchOptions
+  /**
+   * Layouts and desktops on a chart of its own: with `topBar`, the layout button and the desktops menu, whose use
+   * turns this chart into a workspace of several charts (this chart as chart 1; see toWorkspace), and the workspace
+   * this container kept opens again next time. Off by default. Read at init.
+   */
+  layouts?: boolean | LayoutsOptions
+}
+
+export interface LayoutsOptions {
+  /** Told the workspace once the chart has turned into it (the chart is disposed by then). */
+  onWorkspace?: (workspace: import('../workspace/workspace').Workspace) => void
+  /** Where the workspace keeps its desktops. Default: localStorage under `candl-charts.layouts.v1.<the container's id>`. */
+  desktops?: import('../workspace/workspace').WorkspaceDesktopsOptions
+  /** What its charts share at first. Default: nothing. */
+  sync?: Partial<import('../workspace/sync').LayoutSync>
 }

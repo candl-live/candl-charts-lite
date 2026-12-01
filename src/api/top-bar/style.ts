@@ -65,6 +65,9 @@ export const ensureStyle = (): void => ensureStyleElement('candl-charts-top-bar'
 
 /** The top bar's icons, on the 24 px grid. */
 export const ICONS = {
+  // A chart of its own's layout (one chart) and desktops buttons: as a workspace draws them.
+  layout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="5.5" y="6.5" width="14" height="12" rx="1.5"/></svg>',
+  desktop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 14.5V18.5M9.5 18.5H15.5"/><rect x="5.5" y="5.5" width="14" height="9" rx="1.5"/></svg>',
   indicators: svg('<g opacity="0.6"><path d="M5.5 19.5V16.5M9.5 19.5V13.5M13.5 19.5V15.5M17.5 19.5V11.5"/></g><path d="M3.5 12.5C6 12.5 7.5 8.5 10 8.5C12.5 8.5 13.5 11.5 15.5 9.5L17.09 7.91"/><circle cx="18.5" cy="6.5" r="2"/>'),
   key: svg('<circle cx="8.5" cy="15.5" r="3.5"/><path d="M11 13L19.5 4.5M16.5 7.5L19 10M14 10L16 12"/>'),
   camera: svg('<path d="M6 8.5H8L9.5 6.5H15.5L17 8.5H19A1.5 1.5 0 0 1 20.5 10V17A1.5 1.5 0 0 1 19 18.5H6A1.5 1.5 0 0 1 4.5 17V10A1.5 1.5 0 0 1 6 8.5Z"/><circle cx="12.5" cy="13.5" r="3"/>'),

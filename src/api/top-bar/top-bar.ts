@@ -13,7 +13,8 @@ import type { Period } from '../types'
 import { CHART_TYPE_GROUPS, chartTypeIcon, chartTypeName } from './chart-types'
 import { DropMenu } from './drop-menu'
 import type { IndicatorMenu } from './indicator-menu'
-import { usableItems, usablePeriods } from './items'
+import { usableItems, usablePeriods, withWorkspaceItems } from './items'
+import { watchTyping } from './type-to-search'
 import { CUSTOM_MAX, customPeriod, customUnits, periodLabel, periodName, periodSections, sameLength, samePeriod, unitWord, type Section } from './periods'
 import { ensureStyle, ICONS, paint } from './style'
 
@@ -50,6 +51,8 @@ export class TopBar {
   /** The adapters' part for this chart (its session watch), once fetched. */
   private adapters: import('../adapters/runtime').AdapterRuntime | null = null
   private gone = false
+  /** Typing on the chart opens the symbol search: watched once. */
+  private typing = false
 
   constructor(private readonly container: HTMLElement, private readonly chart: Chart, private readonly menu: () => IndicatorMenu | null,
     private readonly toggleMenu: () => void, theme: 'light' | 'dark', colors: ChartColors, private readonly addPeriod: (period: Period) => void,
@@ -98,10 +101,15 @@ export class TopBar {
   }
 
   update(settings: TopBarSettings): void {
-    this.settings = { ...settings, items: this.withKey(usableItems(settings.items)), periods: usablePeriods(settings.periods) }
+    this.settings = { ...settings, items: this.withLayout(this.withKey(usableItems(settings.items))), periods: usablePeriods(settings.periods) }
     this.render()
     this.watchAdapters()
     if (this.periodMenu?.isOpen()) this.periodMenu.render()
+  }
+
+  /** On a chart of its own with the `layouts` option: the layout and desktops buttons, as in a workspace. */
+  private withLayout(items: TopBarSettings['items']): TopBarSettings['items'] {
+    return !this.chrome?.options.layouts || this.chrome.host.frame ? items : withWorkspaceItems(items)
   }
 
   /** The items with the API_PROVIDER_KEY picker where the apiProviderKey option puts it: right after the spacer unless placed, none when it's off. */
@@ -196,9 +204,15 @@ export class TopBar {
         case 'fullscreen':
           return '<button type="button" data-item="fullscreen"></button>'
         case 'layout':
-        case 'desktops':
-          // A workspace's: its layout menu and its desktops menu; on a chart of its own, nothing.
-          return this.chrome?.host.frame ? `<button type="button" class="has-more" data-item="${item}" aria-haspopup="menu"></button>` : ''
+        case 'desktops': {
+          // A workspace's: its layout menu and its desktops menu. On a chart of its own with the `layouts` option, the
+          // same buttons for one chart and the Default desktop: a press turns the chart into a workspace.
+          if (this.chrome?.host.frame) return `<button type="button" class="has-more" data-item="${item}" aria-haspopup="menu"></button>`
+          if (!this.chrome?.options.layouts) return ''
+          const label = escapeHtml(item === 'layout' ? `${w.layoutMenu}: ${w.layoutName1}` : `${w.desktopButton}: ${w.desktopDefault}`)
+          const inner = item === 'layout' ? ICONS.layout : `${ICONS.desktop}<strong>${escapeHtml(w.desktopDefault)}</strong>`
+          return `<button type="button" class="has-more" data-item="${item}" aria-haspopup="menu" aria-expanded="false" aria-label="${label}" title="${label}">${inner}</button>`
+        }
         case 'apiProviderKey': {
           const title = escapeHtml(keyWords().providerButton)
           const gone = this.endedProvider()
@@ -470,7 +484,8 @@ export class TopBar {
       case 'layout':
       case 'desktops':
         this.closeDrops()
-        this.chrome?.host.frame?.press(button.dataset.item, button)
+        if (this.chrome?.host.frame) this.chrome.host.frame.press(button.dataset.item, button)
+        else this.toWorkspace(button.dataset.item, button)
         break
       case 'theme':
         this.chart.setTheme(this.chart.getTheme() === 'dark' ? 'light' : 'dark')
@@ -485,6 +500,12 @@ export class TopBar {
   private watchAdapters(): void {
     const chrome = this.chrome
     if (!chrome?.options.adapters?.length || this.adapters) return
+    // A letter or digit typed on the chart opens its symbol search (symbolSearch.typeToOpen: false turns it off).
+    const search = chrome.options.symbolSearch
+    if (!this.typing && searchOn(chrome.options) && (typeof search !== 'object' || search.typeToOpen !== false)) {
+      this.typing = true
+      this.cleanups.push(watchTyping(chrome, (take) => this.openSearch(take)))
+    }
     void chrome.part('adapters', () => import('../adapters/runtime')).then((feature) => {
       if (!feature || this.gone || chrome.host.disposed() || this.adapters) return
       const runtime = feature.runtimeOf(chrome)
@@ -509,14 +530,26 @@ export class TopBar {
   }
 
   /** The symbol search over the chart: its chunk fetched the first time. */
-  private openSearch(): void {
+  private openSearch(take: () => string = () => ''): void {
     const chrome = this.chrome
     if (!chrome) return
     void chrome.part('symbolSearch', () => import('../ui/symbol-search/symbol-search')).then((feature) => {
+      const seed = take()
       if (!feature || this.gone || chrome.host.disposed()) return
       this.menu()?.close(false)
       this.picker?.close(false)
-      feature.openSymbolSearch(chrome, this.button('apiProviderKey') ? () => this.openKey() : null)
+      this.closeDrops()
+      feature.openSymbolSearch(chrome, this.button('apiProviderKey') ? () => this.openKey() : null, seed)
+    })
+  }
+
+  /** The layout or desktops button on a chart of its own: the chart turns into a workspace (its chunk fetched now),
+   *  this chart as chart 1, and that menu opens there. */
+  private toWorkspace(name: 'layout' | 'desktops', button: HTMLElement): void {
+    button.setAttribute('aria-busy', 'true')
+    void import('../../workspace/from-chart').then(({ workspaceFromChart }) => workspaceFromChart(this.chart, { menu: name })).catch((error: unknown) => {
+      console.warn('[candl-charts] the workspace failed to load', error)
+      button.removeAttribute('aria-busy')
     })
   }
 

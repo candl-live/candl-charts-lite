@@ -68,25 +68,26 @@ export function updateAxisWidth(surface: ChartSurface): void {
 }
 
 export function drawSessionBreaks(surface: ChartSurface, ctx: CanvasRenderingContext2D, colour: string, plotWidth: number, contentHeight: number): void {
-  const clock = surface.exchangeClock()
+  const { clock, start } = surface.sessionClock()
   const first = Math.max(0, Math.floor(surface.ts.view.start))
   const last = Math.min(surface.ts.count - 1, Math.ceil(surface.ts.view.end))
   if (last < first) return
   const dayOf = (index: number): number => {
     const time = surface.ts.indexToTime(index)
-    return Math.floor((time + clock.offsetMs(time)) / 86_400_000)
+    return Math.floor((time + clock.offsetMs(time) - start) / 86_400_000)
   }
+  const width = surface.chartSettings.sessionLineWidth
   ctx.save()
   ctx.strokeStyle = colour
-  ctx.lineWidth = 1
-  ctx.setLineDash(dashPattern(surface.chartSettings.sessionLineStyle))
+  ctx.lineWidth = width
+  ctx.setLineDash(dashPattern(surface.chartSettings.sessionLineStyle, width))
   ctx.beginPath()
   let previous = dayOf(Math.max(0, first - 1))
   for (let index = first; index <= last; index += 1) {
     const day = dayOf(index)
     if (day === previous) continue
     previous = day
-    const x = Math.round(surface.ts.centerX(index)) + 0.5
+    const x = Math.round(surface.ts.centerX(index)) + (width % 2) / 2
     if (x < 0 || x > plotWidth) continue
     ctx.moveTo(x, 0)
     ctx.lineTo(x, contentHeight)

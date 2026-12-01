@@ -23,7 +23,7 @@ chart.setPeriod({ span: 1, type: 'hour' })
 // The top bar's market opens the symbol search (each provider searched as you type); a pick loads its bars.
 ```
 
-The adapter packages' READMEs list their providers and options; [docs/adapters.md](docs/adapters.md) has the interface, for writing one. The demo (`npm run demo`) has both, with one chart or a workspace.
+The adapter packages' READMEs list their providers and options; [docs/adapters.md](docs/adapters.md) has the interface, for writing one. The demo (`npm run demo`) has both, in a workspace of several charts and desktops.
 
 ## Data of your own
 
@@ -102,7 +102,7 @@ ws.setSync({ symbol: true, crosshair: true })
 ws.createDesktop('Stocks')
 ```
 
-[Several charts and desktops](docs/workspace.md) has the layouts, the sync switches, the dividers, the desktops and where they are kept.
+[Several charts and desktops](docs/workspace.md) has the layouts, the sync switches, the dividers, the desktops and where they are kept. A page with one chart from `init()` can offer them too: `layouts: true` puts the layout and desktops buttons in its top bar, and their first use turns the chart into a workspace, the chart as chart 1 ([From one chart to a layout](docs/workspace.md#from-one-chart-to-a-layout)); `toWorkspace(chart)` does it from code.
 
 ## Installing with npm
 
@@ -251,7 +251,7 @@ Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; styl
 
 ## Running the demo
 
-The demo (`demo/index.html` and `demo/main.js`) shows a chart with every option written out and four indicators, the drawing sidebar, the top bar, the indicator menu, the bottom bar and the right bar. With the sample data its top bar offers 1D, 1W and 1M (the daily bars joined into weeks and months) and its ranges 1M to All in those (no 1D or 5D); with `?live`, 1m, 5m, 15m and 1h (the minute bars joined) and the ranges 1D, 5D, 1M, 3M and All.
+The demo (`demo/index.html` and `demo/main.js`) is a workspace (`initWorkspace`): two charts side by side on a first visit, the layout button and the desktops menu at the right of the top bar, the desktops kept in this browser. Its charts have every option written out, the first with four indicators, the drawing sidebar, the top bar, the indicator menu, the bottom bar and the right bar. With the sample data its top bar offers 1D, 1W and 1M (the daily bars joined into weeks and months) and its ranges 1M to All in those (no 1D or 5D); with `?live`, 1m, 5m, 15m and 1h (the minute bars joined) and the ranges 1D, 5D, 1M, 3M and All.
 
 **From the source** (changes show at once):
 
@@ -278,11 +278,10 @@ Then serve the `candl-charts-lite` folder itself, not `demo/`, because the demo 
 |---|---|
 | `?theme=dark` or `?theme=light` | Sets the theme; without it the demo follows your system |
 | `?live` | A made-up market on 1-minute bars that ticks every second, in place of the sample data |
-| `?workspace` | Several charts and desktops (`initWorkspace`) with the same options: two charts side by side on a first visit, the layout button and the desktops menu at the right of the top bar, the desktops kept in this browser |
 
 **As a folder to host anywhere:** `npm run demo:site` builds the package and writes `demo-site/`, the demo with the library beside it, ready for any static host.
 
-The sample data is `demo/sample-ohlcv.json`. In the browser console, `chart` is the demo's chart (with `?workspace`, the active one, and `ws` the workspace), so you can try calls such as `chart.createIndicator('MACD')` or `ws.setLayout('4')`.
+The sample data is `demo/sample-ohlcv.json`. In the browser console, `chart` is the active chart and `ws` the workspace, so you can try calls such as `chart.createIndicator('MACD')` or `ws.setLayout('4')`.
 
 ## Develop
 

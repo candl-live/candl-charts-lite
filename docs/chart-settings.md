@@ -24,10 +24,15 @@ Every change shows on the chart at once and goes through the public API: `setSty
 | | Watermark | Show watermark; then Symbol, Interval, Size, Position, Watermark colour, Opacity, Custom text | `watermark` |
 | | Scales | Text (colour), Text size, Lines (colour) | `xAxis`, `yAxis` |
 | | Margins | Top and Bottom (%), Right (bars) | `margins` |
+| Events | Events | Session breaks (on/off, and its colour with opacity, width and style) | `sessionBreaks` |
 
 A colour swatch opens candl.live's palette: its 40 colours, a hex field, Default (back to the theme's own colour, a style of `null`), and for a fill its opacity, for a line its width (1 to 4 px) and style (solid, dashed, dotted). A row of switches ("Value, line") is a drop-down that stays open while they are flipped.
 
-Left out, as the package has no public setting for them (or they are candl.live's own): price precision, the legend's logo and title mode and its background, the previous day's close, the plus button, the A and L buttons' and the navigation buttons' visibility (see [the buttons on the chart](controls.md)), alerts, events and templates.
+Left out, as the package has no public setting for them (or they are candl.live's own): price precision, the legend's logo and title mode and its background, the previous day's close, the plus button, the A and L buttons' and the navigation buttons' visibility (see [the buttons on the chart](controls.md)), alerts and templates.
+
+## Session breaks
+
+The Events tab is candl.live's: one row, **Session breaks**, a switch and a swatch. The swatch's palette has the line's colour with its opacity and its style (solid, dashed, dotted), as on candl.live, and its width (1 to 4 px), which is the package's own (candl.live's are always 1 px). They are `styles.sessionBreaks` (see [Styles](styles.md#session-breaks)): on, dotted, 1 px and the scales' line colour unless `init` or `setStyles` say otherwise. The lines show on charts of bars shorter than a day, where each session begins: on the market's own days when its symbol gives its exchange's time zone (and session hours), else on days in the chart's time zone.
 
 ## The keyboard and screen readers
 

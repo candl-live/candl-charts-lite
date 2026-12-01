@@ -9,7 +9,7 @@ import { init, initWorkspace } from 'candl-charts-lite'
 import { indianMarkets } from 'candl-charts-indian-markets'
 import { cryptoMarkets } from 'candl-charts-crypto-markets'
 
-const adapters = [indianMarkets({ candlKey: CANDL_KEY, kiteServer: '/kite' }), cryptoMarkets({ candlKey: CANDL_KEY })]
+const adapters = [indianMarkets({ candlKey: CANDL_KEY /* and its server's address: see its README */ }), cryptoMarkets({ candlKey: CANDL_KEY })]
 
 const chart = init('chart', { topBar: true, adapters })
 // or several charts: initWorkspace('charts', { topBar: true, adapters })

@@ -41,13 +41,15 @@ Every option is optional. What you leave out keeps its default, and a key the ch
 | `selectionBar` | The bar over a selected drawing or indicator: colours, width, style, settings, lock, delete, more | on | (set at `init`) | [Selection bar](selection-bar.md) |
 | `logo` | The CandL logo at the bottom left of the price chart, a link to candl.live | on | `setLogo(options)` | [Logo](top-bar.md#the-logo) |
 | `contextMenu` | The right-click menus on the chart, its price axis, drawings and indicators: `true`, `false`, or which and items to leave out | on | (set at `init`) | [Right-click menus](context-menus.md) |
-| `apiProviderKey` | A key button in the top bar for the API_PROVIDER_KEY picker: a data provider and its key, kept in this browser only | off | (set at `init`); read it with `getApiProviderKey()` | [API_PROVIDER_KEY picker](api-provider-key.md) |
+| `adapters` | The adapter packages' exports: where the providers, their markets and the bars come from. Without them the chart has no data | none | (set at `init`) | [Adapters](adapters.md) |
+| `symbolSearch` | The symbol search on the top bar's market: the adapters' providers' markets. `false`, or `{ filter, onSelect, debounce }` | on with adapters | (set at `init`) | [Adapters](adapters.md) |
+| `apiProviderKey` | A key button in the top bar for the API_PROVIDER_KEY picker: the adapters' providers and their keys, kept in this browser only | on when a provider takes a key | (set at `init`); read it with `getApiProviderKey()` | [API_PROVIDER_KEY picker](api-provider-key.md) |
 | `styles` | Colours, chart type, grid, axes, price marks, watermark, time zone (the [chart settings](chart-settings.md) dialog changes them too) | the theme's defaults | `setStyles(styles)` | [Styles](styles.md) |
 | `loading` | How long the loader has to answer, retrying after a failure, the spinner while the first bars load | 20 s, retry, spinner | (set at `init`) | [When a load fails](getting-started.md#when-a-load-fails) |
 
 Several charts in one container take these options too, each chart getting them, with a few of the workspace's own: see [Several charts and desktops](workspace.md#options).
 
-The symbol, period and data loader aren't options: they're set with `setSymbol`, `setPeriod` and `setDataLoader` (see [Getting started](getting-started.md)). Indicators are added with `createIndicator` (see [Indicators](indicators.md)).
+The symbol and period aren't options: they're set with `setSymbol` and `setPeriod` (see [Getting started](getting-started.md)), or by the symbol search. The bars come from the `adapters`; `setDataLoader` is the low-level hook they use, still there for data you make yourself (see [Adapters](adapters.md#data-loaders)). Indicators are added with `createIndicator` (see [Indicators](indicators.md)).
 
 ## Legend
 
@@ -166,11 +168,10 @@ Full details are in [Right-click menus](context-menus.md), [Selection bar](selec
 | `contextMenu.chart` / `priceAxis` / `drawing` / `indicator` | Each menu on or off | `true` |
 | `contextMenu.exclude` | Items left out of every menu, by id (`'copyPrice'`, `'objectTree'`, `'delete'`…) | `[]` |
 | `selectionBar` | The bar over a selected drawing or indicator: colour, width, style, settings, lock, delete | `true` |
-| `apiProviderKey` | `true`, `false`, or `{ show, providers, storage }`: a key button in the top bar's right side for the API_PROVIDER_KEY picker. Needs `topBar` | off |
-| `apiProviderKey.providers` | The providers it lists, each `{ id, name, fields: [{ key, label, hint? }], note? }`; replaces the default list | Kite Connect, Dhan, Groww, Binance, Kraken, Coinbase, Hyperliquid |
+| `apiProviderKey` | `true`, `false`, or `{ show, storage }`: a key button in the top bar's right side for the API_PROVIDER_KEY picker, listing the adapters' providers. Needs `topBar` | on when an adapter's provider has fields or a login |
 | `apiProviderKey.storage` | Where a new key is saved: `'local'` (this device) or `'session'` (this tab, until it closes) | `'local'` |
 
-The API_PROVIDER_KEY is a data provider's credentials, which the picker keeps in this browser only and never sends anywhere. The chart doesn't fetch data with it: `getApiProviderKey()` and the `apiProviderKeyChange` event hand it to your page and the data packages.
+The API_PROVIDER_KEY is a data provider's credentials, which the picker keeps in this browser only, one per provider. The chart itself sends it nowhere: each provider's adapter reads its own key (`ctx.key()`) to talk to the provider. `getApiProviderKey(provider?)` and the `apiProviderKeyChange` and `apiProviderKeyExpired` events hand it to your page.
 
 The chart settings dialog shows what `init` was given (`styles`, `legend`, `crosshair`, else the defaults) and changes it through `setStyles`, `setLegend` and `setCrosshair`, so `getState()` and these options stay the one record of how the chart looks.
 

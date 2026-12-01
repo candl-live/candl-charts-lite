@@ -94,6 +94,13 @@ export interface ChartOptions {
   contextMenu?: boolean | import('./ui-options').ContextMenuOptions
   /** The bar over a selected drawing or indicator (colour, width, style, settings, lock, delete…). Default true. */
   selectionBar?: boolean
-  /** The API_PROVIDER_KEY picker in the top bar: a data provider and its key, saved in this browser only. Default off. */
+  /**
+   * Where the markets and bars come from: installed adapter packages' exports, e.g.
+   * `[cryptoMarkets({ candlKey })]` (see docs/adapters.md). Without them the chart has no providers and no data.
+   */
+  adapters?: readonly import('./adapters/types').ChartAdapter[]
+  /** The API_PROVIDER_KEY picker in the top bar: the adapters' providers and their keys, saved in this browser only. On when a provider has fields or a login. */
   apiProviderKey?: boolean | import('./ui-options').ApiProviderKeyOptions
+  /** The symbol search, opened by the top bar's market: the adapters' providers' markets. On with adapters; false for none. topBar.onSymbolClick wins over it. */
+  symbolSearch?: boolean | import('./adapters/types').SymbolSearchOptions
 }

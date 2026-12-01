@@ -6,7 +6,7 @@ export interface ChartErrorEvent {
   /** What was thrown or rejected. */
   error: unknown
   /** For 'chunk': which part failed to load. */
-  chunk?: 'drawings' | 'indicators' | 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'indicatorMenu' | 'menus' | 'selectionBar' | 'dialogs' | 'providerPicker' | 'rowButtons' | 'scripts' | 'scriptEditor'
+  chunk?: 'drawings' | 'indicators' | 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'indicatorMenu' | 'menus' | 'selectionBar' | 'dialogs' | 'providerPicker' | 'providerExpiry' | 'adapters' | 'symbolSearch' | 'rowButtons' | 'scripts' | 'scriptEditor'
 }
 
 /** The time window the chart shows, in epoch milliseconds (it can reach past the loaded bars). */
@@ -71,12 +71,16 @@ export interface ChartEventMap {
   indicatorChange: IndicatorChangeEvent
   /** The API_PROVIDER_KEY picker saved a key or removed it: the key now, or null. */
   apiProviderKeyChange: import('./ui-options').ApiProviderKey | null
+  /** A provider's session ended (its expiresAt passed, or its adapter said the provider refused it): the session was cleared. */
+  apiProviderKeyExpired: import('./ui-options').ApiProviderKeyExpiredEvent
+  /** The symbol search switched the chart to a market: the symbol set, and the provider's instrument it came from. */
+  symbolChange: import('./adapters/types').SymbolChangeEvent
 }
 
 export type ChartEventName = keyof ChartEventMap
 export type ChartEventHandler<Name extends ChartEventName> = (event: ChartEventMap[Name]) => void
 
-const NAMES: readonly ChartEventName[] = ['error', 'visibleRangeChange', 'crosshairMove', 'click', 'dataLoaded', 'loading', 'indicatorChange', 'apiProviderKeyChange']
+const NAMES: readonly ChartEventName[] = ['error', 'visibleRangeChange', 'crosshairMove', 'click', 'dataLoaded', 'loading', 'indicatorChange', 'apiProviderKeyChange', 'apiProviderKeyExpired', 'symbolChange']
 
 /** Handlers by event name. A handler that throws is reported and doesn't stop the others, or the chart. */
 export class ChartEvents {

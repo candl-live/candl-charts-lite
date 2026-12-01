@@ -2,6 +2,7 @@ import type { ChartColors } from '../../chart/themes'
 import { onLocaleChange, words as pageWords } from '../../core/locale'
 import { checkWords, uiWords as words } from './words'
 import { ENGLISH as KEY_WORDS } from '../ui/words-provider'
+import { keyOn, nameOf, searchOn } from '../adapters/registry'
 import type { Chart } from '../chart'
 import type { ChartChrome } from '../chrome'
 import type { CustomButton, MainButtonContext } from '../controls'
@@ -20,6 +21,7 @@ export { periodLabel } from './periods'
 
 /** The key button's name: the page's word over English. */
 const keyWords = (): typeof KEY_WORDS => ({ ...KEY_WORDS, ...(pageWords() as Partial<typeof KEY_WORDS>) })
+const fill = (text: string, values: Record<string, string>): string => text.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole)
 
 /** Items with a thin line between two of them when they stand side by side (but none between the time frame and the chart type, which go together). */
 const BLOCKS: ReadonlySet<TopBarItem> = new Set(['symbol', 'periods', 'chartType', 'indicators'])
@@ -45,6 +47,8 @@ export class TopBar {
   private colors: ChartColors
   /** The API_PROVIDER_KEY picker, its own chunk, made on the key button's first press. */
   private picker: import('../ui/provider-picker').ProviderPicker | null = null
+  /** The adapters' part for this chart (its session watch), once fetched. */
+  private adapters: import('../adapters/runtime').AdapterRuntime | null = null
   private gone = false
 
   constructor(private readonly container: HTMLElement, private readonly chart: Chart, private readonly menu: () => IndicatorMenu | null,
@@ -96,14 +100,13 @@ export class TopBar {
   update(settings: TopBarSettings): void {
     this.settings = { ...settings, items: this.withKey(usableItems(settings.items)), periods: usablePeriods(settings.periods) }
     this.render()
+    this.watchAdapters()
     if (this.periodMenu?.isOpen()) this.periodMenu.render()
   }
 
   /** The items with the API_PROVIDER_KEY picker where the apiProviderKey option puts it: right after the spacer unless placed, none when it's off. */
   private withKey(items: TopBarSettings['items']): TopBarSettings['items'] {
-    const option = this.chrome?.options.apiProviderKey
-    const on = option === true || (typeof option === 'object' && option !== null && option.show !== false)
-    if (!on) return items.filter((item) => item !== 'apiProviderKey')
+    if (!this.chrome || !keyOn(this.chrome.options)) return items.filter((item) => item !== 'apiProviderKey')
     if (items.includes('apiProviderKey')) return items
     const spacer = items.indexOf('spacer')
     return spacer < 0 ? [...items, 'apiProviderKey'] : [...items.slice(0, spacer + 1), 'apiProviderKey', ...items.slice(spacer + 1)]
@@ -126,6 +129,8 @@ export class TopBar {
     if (type) this.typeButton(type, w)
     const market = this.element.querySelector<HTMLElement>('[data-item="symbol"]')
     if (market) this.symbolItem(market)
+    // Another market: the session prompt is for the chart's provider.
+    if (this.button('apiProviderKey') && !!this.element.querySelector('[data-ended]') !== (this.endedProvider() !== null)) return this.render()
     this.fullscreenButton()
     const frame = this.chrome?.host.frame
     for (const name of ['layout', 'desktops'] as const) {
@@ -174,8 +179,8 @@ export class TopBar {
       }
       switch (item) {
         case 'symbol':
-          return before + (settings.onSymbolClick
-            ? '<button type="button" class="candl-topbar-symbol" data-item="symbol"></button>'
+          return before + (settings.onSymbolClick || (this.chrome && searchOn(this.chrome.options))
+            ? `<button type="button" class="candl-topbar-symbol" data-item="symbol"${settings.onSymbolClick ? '' : ' aria-haspopup="dialog"'}></button>`
             : '<span class="candl-topbar-symbol" data-item="symbol"></span>')
         case 'periods':
           return `${before}<button type="button" class="has-more" data-item="periods" aria-haspopup="menu" aria-expanded="${!!this.periodMenu?.isOpen()}"><strong></strong></button>`
@@ -196,7 +201,10 @@ export class TopBar {
           return this.chrome?.host.frame ? `<button type="button" class="has-more" data-item="${item}" aria-haspopup="menu"></button>` : ''
         case 'apiProviderKey': {
           const title = escapeHtml(keyWords().providerButton)
-          return `<button type="button" class="candl-apikey" data-item="apiProviderKey" aria-haspopup="dialog" aria-expanded="${!!this.picker?.isOpen()}" aria-label="${title}" title="${title}">${ICONS.key}</button>`
+          const gone = this.endedProvider()
+          const ended = gone === null || !this.chrome ? '' : escapeHtml(fill(keyWords().providerExpired, { provider: nameOf(this.chrome, gone) }))
+          return `<button type="button" class="candl-apikey${ended ? ' has-ended' : ''}" data-item="apiProviderKey" aria-haspopup="dialog" aria-expanded="${!!this.picker?.isOpen()}" aria-label="${title}" title="${title}">${ICONS.key}</button>`
+            + (ended ? `<button type="button" class="candl-apikey-ended" data-ended aria-haspopup="dialog" title="${ended}">${ended}</button>` : '')
         }
         default:
           return '<span class="candl-topbar-spacer"></span>'
@@ -235,7 +243,9 @@ export class TopBar {
     const symbol = this.chart.getSymbol()
     const logo = symbol && typeof symbol.logo === 'string' && /^(https?:|data:image\/|\/|\.)/.test(symbol.logo)
       ? `<img class="candl-topbar-logo" src="${escapeHtml(symbol.logo)}" alt="" width="20" height="20" referrerpolicy="no-referrer">` : ''
-    const shown = symbol ? `${logo}<strong>${escapeHtml(symbol.ticker)}</strong>` : ''
+    // No market yet, with the search on: the button says what it does.
+    const searching = !symbol && element.tagName === 'BUTTON' && !this.settings?.onSymbolClick
+    const shown = symbol ? `${logo}<strong>${escapeHtml(symbol.ticker)}</strong>` : searching ? `${ICONS.search}<strong>${escapeHtml(words().symbolSearch)}</strong>` : ''
     if (element.dataset.shows !== shown) {
       element.dataset.shows = shown
       element.innerHTML = shown
@@ -243,7 +253,7 @@ export class TopBar {
     const name = symbol?.name && symbol.name !== symbol.ticker ? symbol.name : ''
     if (name) element.title = name
     else element.removeAttribute('title')
-    element.hidden = !symbol
+    element.hidden = !symbol && !searching
   }
 
   private chartType(): ChartType {
@@ -413,6 +423,11 @@ export class TopBar {
     const button = (event.target as Element).closest<HTMLButtonElement>('button')
     const settings = this.settings
     if (!button || !settings) return
+    if (button.dataset.ended !== undefined) {
+      this.closeDrops()
+      this.openKey()
+      return
+    }
     if (button.dataset.custom !== undefined) {
       const item = settings.items[Number(button.dataset.custom)] as CustomButton<MainButtonContext> | undefined
       try {
@@ -424,8 +439,13 @@ export class TopBar {
     }
     switch (button.dataset.item) {
       case 'symbol':
+        if (!settings.onSymbolClick) {
+          this.closeDrops()
+          this.openSearch()
+          break
+        }
         try {
-          settings.onSymbolClick?.({ chart: this.chart })
+          settings.onSymbolClick({ chart: this.chart })
         } catch (error) {
           console.error('[candl-charts] topBar onSymbolClick threw', error)
         }
@@ -459,6 +479,51 @@ export class TopBar {
         this.button('theme')?.focus()
         break
     }
+  }
+
+  /** The adapters' part: the search and the picker it may open, and the sessions that ended (the prompt by the key button). */
+  private watchAdapters(): void {
+    const chrome = this.chrome
+    if (!chrome?.options.adapters?.length || this.adapters) return
+    void chrome.part('adapters', () => import('../adapters/runtime')).then((feature) => {
+      if (!feature || this.gone || chrome.host.disposed() || this.adapters) return
+      const runtime = feature.runtimeOf(chrome)
+      this.adapters = runtime
+      if (searchOn(chrome.options)) runtime.openSearch = () => this.openSearch()
+      if (keyOn(chrome.options)) runtime.openKey = () => this.openKey()
+      runtime.refresh()
+      this.cleanups.push(runtime.expiry.onChange(() => {
+        if (!this.gone) this.render()
+      }), () => {
+        runtime.openSearch = null
+        runtime.openKey = null
+      })
+      if (this.endedProvider() !== null) this.render()
+    })
+  }
+
+  /** The chart's provider when its session ended and it hasn't logged in again; null otherwise. */
+  private endedProvider(): string | null {
+    const id = this.chart.getSymbol()?.provider
+    return typeof id === 'string' && this.adapters?.expiry.ended().has(id) ? id : null
+  }
+
+  /** The symbol search over the chart: its chunk fetched the first time. */
+  private openSearch(): void {
+    const chrome = this.chrome
+    if (!chrome) return
+    void chrome.part('symbolSearch', () => import('../ui/symbol-search/symbol-search')).then((feature) => {
+      if (!feature || this.gone || chrome.host.disposed()) return
+      this.menu()?.close(false)
+      this.picker?.close(false)
+      feature.openSymbolSearch(chrome, this.button('apiProviderKey') ? () => this.openKey() : null)
+    })
+  }
+
+  /** The API_PROVIDER_KEY picker, open. */
+  private openKey(): void {
+    if (this.picker?.isOpen()) return
+    this.toggleKey()
   }
 
   /** The API_PROVIDER_KEY picker under its button: fetched the first time, then opened or closed. */

@@ -136,6 +136,10 @@ export class Feed {
     this.restart()
   }
 
+  hasLoader(): boolean {
+    return this.loader !== null
+  }
+
   setDataLoader(loader: DataLoader): void {
     if (typeof loader !== 'object' || loader === null || typeof loader.getBars !== 'function') {
       throw new TypeError('setDataLoader needs an object with a getBars function')

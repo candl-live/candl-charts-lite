@@ -1,0 +1,122 @@
+// The adapters' providers as the chart uses them: checked once, and the context each call gets
+// (the provider's saved key, and how to say its session ended). Shared by the adapters' chunk, the
+// key picker, the session watch and the symbol search; nothing here knows any provider.
+import { readApiProviderKey } from '../api-provider-key'
+import type { ChartChrome } from '../chrome'
+import type { ApiProviderKey } from '../ui-options'
+import type { ChartOptions } from '../types'
+import type { ChartAdapter, ProviderAdapter, ProviderContext, ProviderKey } from './types'
+import { saveApiProviderKey, whereApiProviderKey } from '../ui/provider-store'
+
+/** The same-page event that a provider's session ended: every chart on the page hears it (`detail: { provider, reason }`). */
+export const SESSION_EVENT = 'candl-charts.provider-session'
+
+const ID = /^[a-z][a-z0-9_-]{0,39}$/
+const FIELD_KEY = /^[a-z][a-z0-9_]{0,39}$/
+const checkedLists = new WeakMap<readonly ChartAdapter[], ProviderAdapter[]>()
+
+/** A provider the chart can use, or why not. */
+function problem(provider: ProviderAdapter): string | null {
+  if (!provider || typeof provider !== 'object') return 'a provider must be an object'
+  if (typeof provider.id !== 'string' || !ID.test(provider.id)) return `bad provider id ${JSON.stringify(provider.id)}`
+  if (typeof provider.name !== 'string' || provider.name.trim() === '') return `provider ${provider.id} needs a name`
+  if (typeof provider.search !== 'function' || typeof provider.loader !== 'function') return `provider ${provider.id} needs search and loader`
+  const keys = new Set<string>()
+  for (const field of provider.fields ?? []) {
+    if (!field || typeof field.key !== 'string' || !FIELD_KEY.test(field.key) || keys.has(field.key)) return `provider ${provider.id} has a bad or repeated field key`
+    if (field.secret && typeof provider.login !== 'function') return `provider ${provider.id} has a secret field but no login`
+    keys.add(field.key)
+  }
+  return null
+}
+
+/** The adapters' providers, in order: a bad one, or a second with the same id, is left out with a warning. */
+export function providersOf(options: ChartOptions): ProviderAdapter[] {
+  const adapters = options.adapters
+  if (!Array.isArray(adapters) || adapters.length === 0) return []
+  let list = checkedLists.get(adapters)
+  if (list) return list
+  list = []
+  for (const adapter of adapters as readonly ChartAdapter[]) {
+    for (const provider of Array.isArray(adapter?.providers) ? adapter.providers : []) {
+      const wrong = problem(provider)
+      if (wrong) console.warn(`[candl-charts] adapters: ${wrong}; it is left out`)
+      else if (list.some((seen) => seen.id === provider.id)) console.warn(`[candl-charts] adapters: provider ${provider.id} is given twice; the first is kept`)
+      else list.push(provider)
+    }
+  }
+  checkedLists.set(adapters, list)
+  return list
+}
+
+export const providerOf = (options: ChartOptions, id: unknown): ProviderAdapter | undefined => providersOf(options).find((entry) => entry.id === id)
+
+/** Whether a provider has a key to enter: fields, or a login. */
+export const takesKey = (provider: ProviderAdapter): boolean => (provider.fields?.length ?? 0) > 0 || typeof provider.login === 'function'
+
+/** The key button shows: as the apiProviderKey option says, else when a provider takes a key. */
+export function keyOn(options: ChartOptions): boolean {
+  const given = options.apiProviderKey
+  if (given === false || (typeof given === 'object' && given !== null && given.show === false)) return false
+  return !!given || providersOf(options).some(takesKey)
+}
+
+/** The symbol search is on: with adapters, unless symbolSearch is false. */
+export function searchOn(options: ChartOptions): boolean {
+  const given = options.symbolSearch
+  if (given === false || (typeof given === 'object' && given !== null && given.show === false)) return false
+  return providersOf(options).length > 0
+}
+
+export type LoginState = { state: 'out' } | { state: 'in'; user: string; expiresAt: number | null } | { state: 'ended' }
+
+/** A provider's session in its saved key at `now`: logged in, ended (expiresAt kept, session gone), or neither. */
+export function loginState(saved: ApiProviderKey | null, now: number): LoginState {
+  const ends = saved?.expiresAt ?? null
+  if (saved?.session && Object.keys(saved.session).length > 0 && (ends === null || ends > now)) return { state: 'in', user: saved.user ?? '', expiresAt: ends }
+  return saved && ends !== null ? { state: 'ended' } : { state: 'out' }
+}
+
+/** What the adapter sees of a saved key. */
+const keyView = (saved: ApiProviderKey | null): ProviderKey | null => saved && {
+  fields: { ...saved.fields },
+  ...(saved.session ? { session: { ...saved.session } } : {}),
+  ...(saved.user ? { user: saved.user } : {}),
+  ...(saved.expiresAt ? { expiresAt: saved.expiresAt } : {}),
+}
+
+/**
+ * `provider`'s session is over: it goes from the saved key (expiresAt stays, no later than now, so
+ * the picker says it ended), and every chart on the page is told.
+ */
+export function endSession(provider: string, reason: 'time' | 'refused'): void {
+  const saved = readApiProviderKey(provider)
+  // Another chart on the page saw the same time pass first: said once.
+  if (!saved?.session && reason === 'time') return
+  if (saved?.session) {
+    const { session: _gone, ...rest } = saved
+    // A storage that refuses keeps it; the next look tries again.
+    saveApiProviderKey({ ...rest, expiresAt: Math.min(saved.expiresAt ?? Date.now(), Date.now()) }, whereApiProviderKey() ?? 'local')
+  }
+  try {
+    globalThis.dispatchEvent?.(new CustomEvent(SESSION_EVENT, { detail: { provider, reason } }))
+  } catch {
+    // No window.
+  }
+}
+
+/** The context for a call to `provider`; `signal` for a search. */
+export function contextFor(provider: string, signal?: AbortSignal): ProviderContext {
+  return {
+    provider,
+    key: () => keyView(readApiProviderKey(provider)),
+    sessionEnded: (reason) => endSession(provider, reason === 'time' ? 'time' : 'refused'),
+    ...(signal ? { signal } : {}),
+  }
+}
+
+/** A provider's name, or its id when no adapter lists it. */
+export const nameOf = (chrome: ChartChrome, id: string): string => providerOf(chrome.options, id)?.name ?? id
+
+/** An error that says the provider needs a login first. */
+export const needsLogin = (error: unknown): boolean => typeof error === 'object' && error !== null && (error as { reason?: unknown }).reason === 'login'

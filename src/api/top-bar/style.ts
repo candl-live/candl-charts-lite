@@ -23,6 +23,9 @@ const STYLE = `
 .candl-topbar button[data-item="indicators"] > strong { font-size: 14px; }
 .candl-topbar button[data-item="desktops"] > strong { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .candl-topbar button:is([data-item="layout"], [data-item="chartType"], [data-item="screenshot"], [data-item="fullscreen"], [data-item="theme"], [data-item="apiProviderKey"], [data-custom]) { width: 32px; padding: 0; }
+.candl-topbar .candl-apikey.has-ended { position: relative; }
+.candl-topbar .candl-apikey.has-ended::after { content: ''; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #ff4d5e; }
+.candl-topbar .candl-apikey-ended { max-width: 260px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: #ff4d5e; }
 .candl-topbar button:hover { color: var(--cb-fg); background: var(--cb-hover); }
 .candl-topbar button[aria-expanded="true"] { color: var(--cb-fg); background: var(--cb-active); }
 .candl-topbar .has-more { position: relative; }
@@ -73,4 +76,5 @@ export const ICONS = {
   moon: svg('<path d="M12 4a6 6 0 0 0 8 8 8 8 0 1 1-8-8Z"/>'),
   sun: svg('<path d="M12.5 4.5V6.5M12.5 18.5V20.5M4.5 12.5H6.5M18.5 12.5H20.5M6.8 6.8L8.2 8.2M16.8 16.8L18.2 18.2M6.8 18.2L8.2 16.8M16.8 8.2L18.2 6.8"/><circle cx="12.5" cy="12.5" r="3.5"/>'),
   chevron: svg('<path d="m7 10 5 5 5-5"/>'),
+  search: svg('<circle cx="11" cy="11" r="6.5"/><path d="M16 16L20.5 20.5"/>'),
 }

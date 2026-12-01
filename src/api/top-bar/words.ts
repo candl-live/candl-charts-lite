@@ -8,6 +8,7 @@ export const ENGLISH = {
   indicators: 'Indicators',
   darkTheme: 'Dark theme',
   screenshot: 'Chart snapshot',
+  symbolSearch: 'Search markets',
   searchIndicators: 'Search indicators',
   favorites: 'Favorites',
   onTheChart: 'On the chart',

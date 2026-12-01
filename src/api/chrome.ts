@@ -7,6 +7,9 @@ import {
   type BottomBarOptions, type BottomBarSettings, type IndicatorMenuOptions, type RightBarOptions, type RightBarSettings, type TopBarOptions, type TopBarSettings,
 } from './top-bar-options'
 import type { ChartOptions, ChartTheme } from './types'
+import { attachAdapters } from './adapters/attach'
+import { setEmpty } from './empty-state'
+import { words } from '../core/locale'
 
 type Instance<T extends abstract new (...args: never) => unknown> = InstanceType<T>
 // The top bar and the indicator menu, as their own chunk brings them; the logo, the bottom bar and the right bar likewise.
@@ -18,7 +21,7 @@ type RightBar = Instance<typeof import('./right-bar-feature')['RightBar']>
 type Menus = typeof import('./ui/menus-feature')
 type SelectionBar = Instance<typeof import('./ui/selection-bar-feature')['SelectionBar']>
 type Dialogs = typeof import('./ui/dialogs-feature')
-export type Chunk = 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'menus' | 'selectionBar' | 'dialogs' | 'providerPicker' | 'rowButtons' | 'scripts' | 'scriptEditor'
+export type Chunk = 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'menus' | 'selectionBar' | 'dialogs' | 'providerPicker' | 'providerExpiry' | 'adapters' | 'symbolSearch' | 'rowButtons' | 'scripts' | 'scriptEditor'
 
 /** A chart in a workspace's grid (initWorkspace): its bars, menus and dialogs go in `layer`, a layer over the whole
  *  workspace, and the workspace keeps the room they take round its grid. */
@@ -53,6 +56,8 @@ export interface ChromeHost {
   cleared: Promise<boolean>
   events: ChartEvents
   disposed(): boolean
+  // Whether a data loader is set.
+  hasLoader(): boolean
   theme(): ChartTheme
   colors(): ChartColors
   // The drawing sidebar, once it is there.
@@ -112,6 +117,13 @@ export class ChartChrome {
     this.off = () => host.host.removeEventListener('contextmenu', menu)
     host.indicators.onSelect(() => this.selected())
     host.frame?.attach(this)
+    // Adapters give the providers and the bars; with none and no data loader, the chart says there is no data.
+    if (options.adapters?.length) attachAdapters(this)
+    else {
+      setTimeout(() => {
+        if (!host.disposed() && !host.hasLoader()) setEmpty(host.host, host.theme(), { title: words().noData, text: words().noDataHint })
+      }, 0)
+    }
   }
 
   // A part's chunk; null when it failed (the next call tries again).

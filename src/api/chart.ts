@@ -26,6 +26,7 @@ import { PointerEvents } from './pointer-events'
 import type { DrawingToolbar } from './drawing-toolbar'
 import { ChartChrome, frames } from './chrome'
 import { readApiProviderKey } from './api-provider-key'
+import { setEmpty } from './empty-state'
 import type { ApiProviderKey } from './ui-options'
 import type { LogoOptions, LogoSettings } from './logo'
 import type { BottomBarOptions, BottomBarSettings, RightBarOptions, RightBarSettings, TopBarOptions, TopBarSettings } from './top-bar-options'
@@ -248,7 +249,7 @@ export class Chart {
     })
     const frame = frames.get(container)
     this.chrome = new ChartChrome({
-      chart: this, container: frame?.layer ?? container, frame, host: this.host, cleared: Promise.resolve(true), events: this.events, disposed: () => this.disposed,
+      chart: this, container: frame?.layer ?? container, frame, host: this.host, cleared: Promise.resolve(true), events: this.events, disposed: () => this.disposed, hasLoader: () => this.feed.hasLoader(),
       theme: () => this.theme, colors: () => resolvedColors(this.theme, this.settings), sidebar: () => this.toolbar,
       drawings: () => this.drawings, relayout: () => this.setSize(), surface, crosshair, indicators, controls: this.controls, runtime: () => this.loadIndicatorRuntime(),
     }, options, this.drawingOptions.toolbar === true)
@@ -332,6 +333,7 @@ export class Chart {
     const usable = typeof loader === 'object' && loader !== null && typeof loader.getBars === 'function'
     this.feed.setDataLoader(usable ? this.loads.wrap(loader) : loader)
     this.loads.reset()
+    setEmpty(this.host, this.theme, null)
   }
 
   /**
@@ -787,8 +789,8 @@ export class Chart {
   /** Change some of a drawing's settings (names and values as getDrawingStyle gives them); false when the drawing or a value isn't taken. */
   setDrawingStyle(id: string, style: Record<string, unknown>): boolean { return this.chrome.kit?.setStyle(this.drawings!, id, style) ?? false }
 
-  /** The API_PROVIDER_KEY saved by the picker (or the data packages): { provider, fields }, or null. It is never sent anywhere. */
-  getApiProviderKey(): ApiProviderKey | null { return readApiProviderKey() }
+  /** A provider's API_PROVIDER_KEY as the picker saved it ({ provider, fields, session?, user?, expiresAt? }), the last saved without an id; null when none. Never sent anywhere. */
+  getApiProviderKey(provider?: string): ApiProviderKey | null { return readApiProviderKey(provider) }
 
   /** Redraw at the container's size (the chart already follows the container on its own). */
   resize(): void {

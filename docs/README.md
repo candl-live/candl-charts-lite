@@ -19,7 +19,8 @@
 | [Indicator settings](indicator-settings.md) | An indicator's inputs, line colours and visibility |
 | [Selection bar](selection-bar.md) | The bar over a selected drawing or indicator |
 | [Drawing settings](drawing-settings.md) | A drawing's style, text, coordinates and visibility; `getDrawingStyle` and `setDrawingStyle` |
-| [API_PROVIDER_KEY picker](api-provider-key.md) | A data provider's key, saved in the browser, for your page and the data packages |
+| [Adapters](adapters.md) | Where the providers, their markets and the bars come from: the adapter packages, the symbol search, sessions |
+| [API_PROVIDER_KEY picker](api-provider-key.md) | The adapters' providers' keys and logins, saved in the browser |
 | [Drawing tools](drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
 | [Several charts and desktops](workspace.md) | `initWorkspace`: candl.live's 42 layouts, Sync in layout, dividers, maximize, desktops kept in the browser or by your server |
 | [Saving a chart, and its language](saving-and-language.md) | `getState` and `setState`; `setLocale` for numbers, dates and the chart's words |

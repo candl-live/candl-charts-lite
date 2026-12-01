@@ -1,5 +1,5 @@
 // The options of the parts that open on demand: the right-click menus, the bar over a selection,
-// the API_PROVIDER_KEY picker. Their code is in chunks fetched when first used (src/api/ui/).
+// the API_PROVIDER_KEY picker and the symbol search. Their code is in chunks fetched when first used (src/api/ui/).
 
 /** The right-click menus' ids, as `exclude` takes them (see docs/context-menus.md). */
 export type ContextMenuItem =
@@ -22,29 +22,29 @@ export interface ContextMenuOptions {
   exclude?: readonly ContextMenuItem[]
 }
 
-/** A provider the API_PROVIDER_KEY picker lists, and the fields its key has. */
-export interface ApiProvider {
-  /** Its id, saved with the key: lower case letters, digits, '-' and '_'. */
-  id: string
-  name: string
-  /** What the provider's API takes; none for a public one. */
-  fields: ReadonlyArray<{ key: string; label: string; hint?: string }>
-  /** A line under the fields. */
-  note?: string
-}
-
-/** The API_PROVIDER_KEY picker in the top bar: which providers it lists, and where it saves. */
+/** The API_PROVIDER_KEY picker in the top bar: where it saves. It lists the adapters' providers (see docs/adapters.md). */
 export interface ApiProviderKeyOptions {
   /** Default true when an object is given. */
   show?: boolean
-  /** The providers it lists; default the data packages' own (Kite, Dhan, Groww, Binance, Kraken, Coinbase, Hyperliquid). */
-  providers?: readonly ApiProvider[]
   /** Where a new key is saved: 'local' (this device, default) or 'session' (this tab, until it closes). */
   storage?: 'local' | 'session'
 }
 
-/** The saved API_PROVIDER_KEY: a provider's id and its fields' values. */
+/** A provider's saved API_PROVIDER_KEY: its id, its typed fields, and the session its login made. */
 export interface ApiProviderKey {
   provider: string
   fields: Record<string, string>
+  /** What the provider's login made (its tokens): gone when the session ends or on logout. */
+  session?: Record<string, string>
+  /** Who is logged in. */
+  user?: string
+  /** When the session ends, epoch ms; kept after it ended (without `session`). */
+  expiresAt?: number
+}
+
+/** The apiProviderKeyExpired event: whose session ended, and why. */
+export interface ApiProviderKeyExpiredEvent {
+  provider: string
+  /** 'time': its expiresAt passed; 'refused': the adapter said the provider refused the session. */
+  reason: 'time' | 'refused'
 }

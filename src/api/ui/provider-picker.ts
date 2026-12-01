@@ -1,14 +1,17 @@
-// The API_PROVIDER_KEY picker: a panel under the top bar's key button with a provider drop-down,
-// that provider's fields (hidden, with show and hide), where to keep the key, Save and Remove.
-// It saves in this browser only (provider-store.ts) and does no other I/O: the values never leave
-// the browser from here, and are never logged. Its own chunk, fetched on the button's first press.
+// The API_PROVIDER_KEY picker: a panel under the top bar's key button with a drop-down of the
+// adapters' providers (grouped by market), that provider's fields (hidden, with show and hide),
+// where to keep the key, Save and Remove. A provider with a login has "Log in with …" instead of
+// Save: the adapter does the login, and only what it returns is saved; a `secret` field is handed
+// to it and never saved. It saves in this browser only (provider-store.ts) and does no other I/O
+// itself: the values are never logged. Its own chunk, fetched on the button's first press.
 import { onLocaleChange, words } from '../../core/locale'
 import type { ChartChrome } from '../chrome'
 import { ensureStyleElement, escapeHtml } from '../html'
 import { paint } from '../ui-tokens'
-import type { ApiProvider, ApiProviderKey, ApiProviderKeyOptions } from '../ui-options'
+import type { ApiProviderKey, ApiProviderKeyOptions } from '../ui-options'
 import { API_PROVIDER_KEY_STORAGE } from '../api-provider-key'
-import { resolveProviders } from './provider-list'
+import { contextFor, loginState, providersOf } from '../adapters/registry'
+import type { ProviderAdapter, ProviderLoginResult } from '../adapters/types'
 import { clearApiProviderKey, getApiProviderKey, saveApiProviderKey, whereApiProviderKey, type ApiProviderKeyStorage } from './provider-store'
 import { ENGLISH } from './words-provider'
 
@@ -38,6 +41,8 @@ const STYLE = `
 .candl-apikey-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .candl-apikey-status { margin: 0; min-height: 1.2em; font-size: 13px; color: var(--cb-muted); }
 .candl-apikey-status[data-tone="error"] { color: #ff4d5e; }
+.candl-apikey-who { margin: 0; font-size: 14px; }
+.candl-apikey-panel button:disabled { opacity: .6; cursor: default; }
 .candl-apikey-panel.is-sheet { left: 0 !important; right: 0; bottom: 0; top: auto !important; width: auto; max-width: none; max-height: 85% !important; padding: 12px 12px 16px; border-radius: 10px 10px 0 0; }
 `
 
@@ -48,6 +53,8 @@ let made = 0
 /** The words, the page's over English. */
 const said = (): typeof ENGLISH => ({ ...ENGLISH, ...(words() as Partial<typeof ENGLISH>) })
 const fill = (text: string, values: Record<string, string>): string => text.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole)
+/** An expiry as the page's language writes a day and time: 'Tue 06:00'. */
+const when = (ms: number): string => new Date(ms).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
 
 /**
  * The picker panel for one chart. A dialog (not modal) under its button: focus goes to the
@@ -57,8 +64,10 @@ const fill = (text: string, values: Record<string, string>): string => text.repl
  */
 export class ProviderPicker {
   readonly element: HTMLFormElement
-  private readonly providers: ApiProvider[]
+  private readonly providers: ProviderAdapter[]
   private readonly options: Options
+  /** A login is under way: its button waits. */
+  private busy = false
   private readonly id = `candl-apikey-${++made}`
   private readonly cleanups: Array<() => void> = []
   private provider = ''
@@ -69,7 +78,7 @@ export class ProviderPicker {
     ensureStyleElement('candl-charts-api-provider-key', STYLE)
     const given = chrome.options.apiProviderKey
     this.options = typeof given === 'object' && given !== null ? given : {}
-    this.providers = resolveProviders(this.options.providers)
+    this.providers = providersOf(chrome.options)
     const { host } = chrome
     this.element = document.createElement('form')
     this.element.className = 'candl-apikey-panel'
@@ -94,7 +103,9 @@ export class ProviderPicker {
     })
     listen(this.element, 'submit', (event) => {
       event.preventDefault()
-      this.save()
+      // A login is called here, in the press, so the window it opens isn't blocked.
+      if (typeof this.info()?.login === 'function') this.login()
+      else this.save()
     })
     listen(this.element, 'change', (event) => {
       const target = event.target as HTMLInputElement
@@ -108,6 +119,8 @@ export class ProviderPicker {
     listen(this.element, 'click', (event) => {
       const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]')
       if (button?.dataset.action === 'remove') this.remove()
+      else if (button?.dataset.action === 'logout') void this.logout()
+      else if (button?.dataset.action === 'copy') this.copy()
       else if (button?.dataset.action === 'reveal') this.reveal(button)
     })
     listen(document, 'pointerdown', (event) => {
@@ -127,6 +140,11 @@ export class ProviderPicker {
     window.addEventListener('storage', other)
     this.cleanups.push(() => window.removeEventListener('storage', other), onLocaleChange(() => {
       if (this.isOpen()) this.render()
+    }), chrome.host.events.on('apiProviderKeyExpired', () => {
+      // A session ended while the panel is open: it says so.
+      if (!this.isOpen()) return
+      this.status = { text: '', tone: 'info' }
+      this.load()
     }))
   }
 
@@ -170,10 +188,15 @@ export class ProviderPicker {
 
   /** The provider and storage as saved now (or the first provider and the option's storage). */
   private load(): void {
-    const saved = getApiProviderKey()
-    this.provider = saved && this.providers.some((info) => info.id === saved.provider) ? saved.provider : this.providers[0]?.id ?? ''
+    // The chart's provider, else the one saved last, else the first.
+    const ids = [this.chrome.host.chart.getSymbol()?.provider, getApiProviderKey()?.provider]
+    this.provider = (ids.find((id) => this.providers.some((info) => info.id === id)) as string | undefined) ?? this.providers[0]?.id ?? ''
     this.storage = whereApiProviderKey() ?? (this.options.storage === 'session' ? 'session' : 'local')
     this.render()
+  }
+
+  private info(): ProviderAdapter | undefined {
+    return this.providers.find((entry) => entry.id === this.provider)
   }
 
   private render(): void {
@@ -181,34 +204,61 @@ export class ProviderPicker {
     const { id } = this
     this.element.setAttribute('aria-labelledby', `${id}-title`)
     const head = `<h2 id="${id}-title">${escapeHtml(w.providerHeading)}</h2>`
-    const info = this.providers.find((entry) => entry.id === this.provider)
+    const info = this.info()
     if (!info) {
       this.element.innerHTML = `${head}<p class="candl-apikey-note">${escapeHtml(w.providerNone)}</p>`
       return
     }
-    const saved = getApiProviderKey()
-    const values = saved && saved.provider === info.id ? saved.fields : {}
-    const options = this.providers.map((entry) => `<option value="${escapeHtml(entry.id)}"${entry.id === info.id ? ' selected' : ''}>${escapeHtml(entry.name)}</option>`).join('')
-    const fields = info.fields.map((field, index) => {
+    const saved = getApiProviderKey(info.id)
+    const values = saved?.fields ?? {}
+    const fieldsOf = info.fields ?? []
+    const login = typeof info.login === 'function'
+    const state = login ? loginState(saved, Date.now()) : null
+    const markets = [...new Set(this.providers.map((entry) => entry.market || ''))]
+    const option = (entry: ProviderAdapter): string => `<option value="${escapeHtml(entry.id)}"${entry.id === info.id ? ' selected' : ''}>${escapeHtml(entry.name)}</option>`
+    const options = markets.length < 2 ? this.providers.map(option).join('')
+      : markets.map((market) => `<optgroup label="${escapeHtml(market)}">${this.providers.filter((entry) => (entry.market || '') === market).map(option).join('')}</optgroup>`).join('')
+    const fields = state?.state === 'in' ? '' : fieldsOf.map((field, index) => {
       const inputId = `${id}-field-${index}`
-      const hint = field.hint ? `<p class="candl-apikey-hint" id="${inputId}-hint">${escapeHtml(field.hint)}</p>` : ''
+      // A secret has no data-field: nothing that saves reads it.
+      const hintText = field.secret ? w.providerSecretHint : field.hint
+      const hint = hintText ? `<p class="candl-apikey-hint" id="${inputId}-hint">${escapeHtml(hintText)}</p>` : ''
       return `<div class="candl-apikey-row"><label for="${inputId}">${escapeHtml(field.label)}</label><div class="candl-apikey-secret">`
-        + `<input id="${inputId}" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-field="${escapeHtml(field.key)}"${hint ? ` aria-describedby="${inputId}-hint"` : ''}>`
+        + `<input id="${inputId}" type="password" autocomplete="${field.secret ? 'new-password' : 'off'}" autocapitalize="off" spellcheck="false" ${field.secret ? 'data-secret' : 'data-field'}="${escapeHtml(field.key)}"${hint ? ` aria-describedby="${inputId}-hint"` : ''}>`
         + `<button type="button" data-action="reveal" aria-controls="${inputId}" aria-pressed="false" aria-label="${escapeHtml(fill(w.providerShowField, { field: field.label }))}">${escapeHtml(w.providerShow)}</button></div>${hint}</div>`
     }).join('')
+    const redirect = typeof info.help?.redirectUrl === 'string' && info.help.redirectUrl && state?.state !== 'in' ? info.help.redirectUrl : ''
+    const copy = redirect
+      ? `<div class="candl-apikey-row"><label for="${id}-copy">${escapeHtml(w.providerRedirect)}</label><div class="candl-apikey-secret">`
+        + `<input id="${id}-copy" type="text" readonly data-copy aria-describedby="${id}-copy-hint">`
+        + `<button type="button" data-action="copy" aria-controls="${id}-copy" aria-label="${escapeHtml(fill(w.providerCopyLabel, { field: w.providerRedirect }))}">${escapeHtml(w.providerCopy)}</button></div>`
+        + `<p class="candl-apikey-hint" id="${id}-copy-hint">${escapeHtml(fill(w.providerRedirectHint, { provider: info.name }))}</p></div>`
+      : ''
+    const who = state?.state === 'in'
+      ? `<p class="candl-apikey-who">${escapeHtml(fill(w.providerLoggedIn, { user: state.user || info.name, time: state.expiresAt === null ? '–' : when(state.expiresAt) }))}</p>`
+      : ''
+    const notes = [info.note, info.help?.note].filter((text): text is string => typeof text === 'string' && text !== '').map((text) => `<p class="candl-apikey-note">${escapeHtml(text)}</p>`).join('')
+    const actions = fieldsOf.length === 0 && !login ? ''
+      : !login
+        ? `<button type="button" data-action="remove">${escapeHtml(w.providerRemove)}</button><button type="submit" class="is-primary">${escapeHtml(w.providerSave)}</button>`
+        : state?.state === 'in'
+          ? `<button type="button" data-action="logout">${escapeHtml(w.providerLogout)}</button>`
+          : `${saved ? `<button type="button" data-action="remove">${escapeHtml(w.providerRemove)}</button>` : ''}<button type="submit" class="is-primary"${this.busy ? ' disabled' : ''}>${escapeHtml(fill(w.providerLogin, { provider: info.name }))}</button>`
+    if (state?.state === 'ended' && !this.status.text) this.status = { text: fill(w.providerExpired, { provider: info.name }), tone: 'error' }
     const keep = (['local', 'session'] as const).map((kind) => `<label class="candl-apikey-choice"><input type="radio" name="storage" value="${kind}"${this.storage === kind ? ' checked' : ''}>${escapeHtml(kind === 'local' ? w.providerLocal : w.providerSession)}</label>`).join('')
     this.element.innerHTML = head
       + `<div class="candl-apikey-row"><label for="${id}-provider">${escapeHtml(w.providerSelect)}</label><select id="${id}-provider" name="provider">${options}</select></div>`
-      + fields
-      + (info.note ? `<p class="candl-apikey-note">${escapeHtml(info.note)}</p>` : '')
-      + (info.fields.length > 0 ? `<fieldset><legend>${escapeHtml(w.providerKeep)}</legend>${keep}</fieldset>` : '')
-      + `<p class="candl-apikey-private">${escapeHtml(info.fields.length > 0 ? w.providerPrivate : fill(w.providerNoFields, { provider: info.name }))}</p>`
-      + `<div class="candl-apikey-actions"><button type="button" data-action="remove">${escapeHtml(w.providerRemove)}</button><button type="submit" class="is-primary">${escapeHtml(w.providerSave)}</button></div>`
+      + who + fields + copy + notes
+      + (fieldsOf.length > 0 && state?.state !== 'in' ? `<fieldset><legend>${escapeHtml(w.providerKeep)}</legend>${keep}</fieldset>` : '')
+      + `<p class="candl-apikey-private">${escapeHtml(login ? w.providerLoginPrivate : fieldsOf.length > 0 ? w.providerPrivate : fill(w.providerNoFields, { provider: info.name }))}</p>`
+      + (actions ? `<div class="candl-apikey-actions">${actions}</div>` : '')
       + `<p class="candl-apikey-status" role="status" aria-live="polite"${this.status.tone === 'error' ? ' data-tone="error"' : ''}></p>`
     // Values go in as properties, never into the markup.
     this.element.querySelectorAll<HTMLInputElement>('input[data-field]').forEach((input) => {
       input.value = values[input.dataset.field ?? ''] ?? ''
     })
+    const copyBox = this.element.querySelector<HTMLInputElement>('input[data-copy]')
+    if (copyBox) copyBox.value = redirect
     this.element.querySelector('.candl-apikey-status')!.textContent = this.status.text
   }
 
@@ -234,13 +284,13 @@ export class ProviderPicker {
   }
 
   private save(): void {
-    const info = this.providers.find((entry) => entry.id === this.provider)
+    const info = this.info()
     if (!info) return
     const w = said()
     const fields: Record<string, string> = {}
     for (const input of this.element.querySelectorAll<HTMLInputElement>('input[data-field]')) {
       const value = input.value.trim()
-      const field = info.fields.find((entry) => entry.key === input.dataset.field)
+      const field = info.fields?.find((entry) => entry.key === input.dataset.field)
       if (!field) continue
       if (!value) {
         this.say(fill(w.providerFill, { field: field.label }), 'error')
@@ -255,17 +305,120 @@ export class ProviderPicker {
       return
     }
     this.say(this.storage === 'session' ? w.providerSavedSession : w.providerSavedLocal)
-    this.emit(getApiProviderKey())
+    this.emit(getApiProviderKey(info.id))
+  }
+
+  /** The provider's login, called in the press: the typed fields (secrets included) to the adapter, then what it gives back is saved. The secrets' boxes are emptied at once. */
+  private login(): void {
+    const info = this.info()
+    if (!info?.login || this.busy) return
+    const w = said()
+    const typed: Record<string, string> = {}
+    const secrets = new Set((info.fields ?? []).filter((field) => field.secret).map((field) => field.key))
+    for (const input of this.element.querySelectorAll<HTMLInputElement>('input[data-field], input[data-secret]')) {
+      const key = input.dataset.field ?? input.dataset.secret ?? ''
+      const field = info.fields?.find((entry) => entry.key === key)
+      if (!field) continue
+      const value = input.value.trim()
+      if (!value) {
+        this.say(fill(w.providerFill, { field: field.label }), 'error')
+        input.focus()
+        return
+      }
+      typed[key] = value
+    }
+    this.element.querySelectorAll<HTMLInputElement>('input[data-secret]').forEach((input) => {
+      input.value = ''
+    })
+    let pending: Promise<ProviderLoginResult>
+    try {
+      pending = Promise.resolve(info.login({ ...typed }, contextFor(info.id)))
+    } catch (error) {
+      pending = Promise.reject(error)
+    }
+    this.busy = true
+    this.element.querySelector<HTMLButtonElement>('button[type="submit"]')?.setAttribute('disabled', '')
+    this.say(fill(w.providerLoggingIn, { provider: info.name }))
+    const storage = this.storage
+    const plain = (given: unknown): Record<string, string> => {
+      const out: Record<string, string> = {}
+      if (given && typeof given === 'object') for (const [key, text] of Object.entries(given)) if (!secrets.has(key) && typeof text === 'string') out[key] = text
+      return out
+    }
+    pending.then((result) => {
+      this.busy = false
+      if (this.chrome.host.disposed()) return
+      const kept = Object.fromEntries(Object.entries(typed).filter(([key]) => !secrets.has(key)))
+      const saved: ApiProviderKey = {
+        provider: info.id, fields: result?.fields ? plain(result.fields) : kept, session: plain(result?.session),
+        ...(typeof result?.user === 'string' && result.user ? { user: result.user } : {}),
+        ...(typeof result?.expiresAt === 'number' && result.expiresAt > Date.now() ? { expiresAt: result.expiresAt } : {}),
+      }
+      if (!saveApiProviderKey(saved, storage)) {
+        this.say(w.providerSaveBlocked, 'error')
+        return
+      }
+      this.status = { text: '', tone: 'info' }
+      if (this.isOpen() && this.provider === info.id) {
+        this.render()
+        this.element.querySelector<HTMLElement>('button[data-action="logout"]')?.focus({ preventScroll: true })
+      }
+      this.emit(getApiProviderKey(info.id))
+    }, (error: unknown) => {
+      this.busy = false
+      if (this.chrome.host.disposed()) return
+      const message = error instanceof Error ? error.message.replace(/^\[[^\]]+\]\s*/, '') : String(error)
+      this.status = { text: message, tone: 'error' }
+      if (this.isOpen() && this.provider === info.id) this.render()
+    })
+  }
+
+  /** The address to register, to the clipboard; selected in its box when the clipboard refuses. */
+  private copy(): void {
+    const box = this.element.querySelector<HTMLInputElement>('input[data-copy]')
+    if (!box) return
+    const w = said()
+    const selectIt = (): void => {
+      box.focus()
+      box.select()
+    }
+    const clipboard = navigator.clipboard
+    if (!clipboard?.writeText) return selectIt()
+    clipboard.writeText(box.value).then(() => this.say(w.providerCopied), selectIt)
+  }
+
+  /** Log out: the adapter's logout (its failure doesn't keep the session), then only the typed fields stay saved. */
+  private async logout(): Promise<void> {
+    const info = this.info()
+    const saved = info && getApiProviderKey(info.id)
+    if (!info || !saved) return
+    const w = said()
+    try {
+      await info.logout?.({ fields: { ...saved.fields }, ...(saved.session ? { session: { ...saved.session } } : {}), ...(saved.user ? { user: saved.user } : {}) }, contextFor(info.id))
+    } catch {
+      // The provider may have ended it already; it is cleared here either way.
+    }
+    const kept = saveApiProviderKey({ provider: info.id, fields: saved.fields }, whereApiProviderKey() ?? this.storage)
+    this.status = { text: kept ? w.providerLoggedOut : w.providerRemoveBlocked, tone: kept ? 'info' : 'error' }
+    if (this.isOpen()) {
+      this.render()
+      this.element.querySelector<HTMLElement>('input[data-secret], button[type="submit"]')?.focus({ preventScroll: true })
+    }
+    this.emit(getApiProviderKey(info.id))
   }
 
   private remove(): void {
+    const info = this.info()
+    if (!info) return
     const w = said()
-    const cleared = clearApiProviderKey()
+    const cleared = clearApiProviderKey(info.id)
     this.element.querySelectorAll<HTMLInputElement>('input[data-field]').forEach((input) => {
       input.value = ''
     })
-    this.say(cleared ? w.providerRemoved : w.providerRemoveBlocked, cleared ? 'info' : 'error')
-    this.emit(getApiProviderKey())
+    this.status = { text: '', tone: 'info' }
+    this.render()
+    this.say(cleared ? fill(w.providerRemoved, { provider: info.name }) : w.providerRemoveBlocked, cleared ? 'info' : 'error')
+    this.emit(getApiProviderKey(info.id))
   }
 
   private emit(value: ApiProviderKey | null): void {

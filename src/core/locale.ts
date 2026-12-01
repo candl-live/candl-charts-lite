@@ -57,12 +57,16 @@ export interface ChartWords extends UiWords, IndicatorUiWords, DrawingUiWords, P
   maximizePane: string
   restorePane: string
   loading: string
+  /** What the chart says with no adapters and no data loader. */
+  noData: string
+  noDataHint: string
   /** The top bar and the indicator menu (their English is in their own chunk: getLocale lists these once set). */
   topBar?: string
   periods?: string
   indicators?: string
   darkTheme?: string
   screenshot?: string
+  symbolSearch?: string
   searchIndicators?: string
   favorites?: string
   onTheChart?: string
@@ -191,6 +195,8 @@ export const DEFAULT_WORDS: Readonly<ChartWords> = Object.freeze({
   maximizePane: 'Maximize pane',
   restorePane: 'Restore pane',
   loading: 'Loading',
+  noData: 'No market data',
+  noDataHint: 'Add an adapter package (the adapters option) to show its providers and their markets.',
 })
 
 /** What setLocale takes. */

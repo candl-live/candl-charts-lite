@@ -1,6 +1,33 @@
 # candl-charts-lite
 
-Financial charts on canvas. Make a chart, tell it the symbol and period, give it a data loader, and it draws. Add any of 112 built-in indicators by name, or your own from a function or a script (written in the indicator popup's script editor, or handed to `createScriptIndicator`).
+Financial charts on canvas: candles, 112 built-in indicators (and your own, from a function or a script), drawing tools, layouts and desktops, periods. The chart is a shell: it has no providers, no symbol lists and no market data. Those come from **adapter packages** installed next to it, and only their providers are shown. Without one, nothing is rendered but a note that there is no data.
+
+## With adapters
+
+```shell
+npm install github:candl-live/candl-charts-lite
+# an adapter package (it checks a CANDL_KEY with candl-charts, so that comes too)
+npm install github:candl-live/candl-charts github:candl-live/candl-charts-crypto-markets github:candl-live/candl-charts-indian-markets
+```
+
+```ts
+import { init } from 'candl-charts-lite'
+import { cryptoMarkets } from 'candl-charts-crypto-markets'
+import { indianMarkets } from 'candl-charts-indian-markets'
+
+const chart = init('chart', {
+  topBar: true,
+  adapters: [cryptoMarkets({ candlKey: CANDL_KEY }), indianMarkets({ candlKey: CANDL_KEY /* and its server's address: see its README */ })],
+})!
+chart.setPeriod({ span: 1, type: 'hour' })
+// The top bar's market opens the symbol search (each provider searched as you type); a pick loads its bars.
+```
+
+The adapter packages' READMEs list their providers and options; [docs/adapters.md](docs/adapters.md) has the interface, for writing one. The demo (`npm run demo`) has both, with one chart or a workspace.
+
+## Data of your own
+
+`setDataLoader` is the low-level hook the adapters use. It is still there for data you make yourself (a file, a test), as below; for market data, use adapters.
 
 ## Setting up a chart
 
@@ -214,7 +241,8 @@ Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; styl
 | [Indicator settings](docs/indicator-settings.md) | An indicator's inputs, line colours and visibility |
 | [Selection bar](docs/selection-bar.md) | The bar over a selected drawing or indicator |
 | [Drawing settings](docs/drawing-settings.md) | A drawing's style, text, coordinates and visibility; `getDrawingStyle` and `setDrawingStyle` |
-| [API_PROVIDER_KEY picker](docs/api-provider-key.md) | A data provider's key, saved in the browser, for your page and the data packages |
+| [Adapters](docs/adapters.md) | Where the providers, their markets and the bars come from: the adapter packages, the symbol search, sessions |
+| [API_PROVIDER_KEY picker](docs/api-provider-key.md) | The adapters' providers' keys and logins, saved in the browser |
 | [Several charts and desktops](docs/workspace.md) | `initWorkspace`: candl.live's 42 layouts, Sync in layout, dividers, maximize, desktops kept in the browser or by your server |
 | [Drawing tools](docs/drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
 | [What a page downloads](docs/loading.md) | The core (about 83 kB gzipped), what is fetched on first use, and `chart.ready()` |

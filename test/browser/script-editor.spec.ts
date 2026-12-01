@@ -219,7 +219,11 @@ test.describe('the script editor', () => {
     await expect(code(page)).toHaveValue(SMA)
     await expect(code(page)).toHaveJSProperty('readOnly', false)
     await expect(page.getByRole('textbox', { name: 'Script name' })).toHaveValue('Five average')
+    // In the code the first Escape frees Tab and the second closes. The popup moves focus into the
+    // code a frame after it opens, so the presses wait for it to be there.
+    await expect(code(page)).toBeFocused()
     await page.keyboard.press('Escape')
+    await expect(dialog(page)).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(dialog(page)).toBeHidden()
     await page.evaluate((id) => window.chart.openIndicatorSettings(id), id)

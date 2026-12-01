@@ -26,6 +26,29 @@ const stored = (page: Page) => page.evaluate((key) => ({ local: localStorage.get
 const events = (page: Page) => page.evaluate(() => (window as unknown as { keyEvents: unknown[] }).keyEvents)
 
 test.describe('the API_PROVIDER_KEY picker', () => {
+  test('a token typed into a secret field stays in the session it logs in to (the field itself is never saved)', async ({ page }) => {
+    await openHarness(page)
+    await installTestAdapter(page)
+    await page.evaluate(async () => {
+      const w = window as unknown as { testAdapter(options: unknown): unknown }
+      const chart = window.makeChart('chart', { options: { topBar: true, adapters: [w.testAdapter({ secretToken: true })] } })
+      const ended: unknown[] = []
+      ;(window as unknown as { ended: unknown[] }).ended = ended
+      chart.on('apiProviderKeyExpired', (value: unknown) => ended.push(value))
+      await chart.ready()
+      await window.settled()
+    })
+    await page.locator('[data-item="apiProviderKey"]').click()
+    const panel = page.getByRole('dialog', { name: 'Data provider key' })
+    await panel.getByLabel('Data provider').selectOption('test-secret-token')
+    await panel.getByLabel('Access token', { exact: true }).fill('tok-123')
+    await panel.getByRole('button', { name: /log in/i }).click()
+    await expect(panel.getByRole('button', { name: /log out/i })).toBeVisible()
+    expect(await page.evaluate(() => window.chart.getApiProviderKey('test-secret-token'))).toMatchObject({ provider: 'test-secret-token', fields: {}, session: { access_token: 'tok-123' } })
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => (window as unknown as { ended: unknown[] }).ended)).toEqual([])
+  })
+
   test('a key button right after the market, on with a provider that takes a key; none with false', async ({ page }) => {
     await chartWithPicker(page)
     const order = await page.locator('.candl-topbar').evaluate((element) => [...element.children].map((child) => (child as HTMLElement).dataset.item ?? child.className))

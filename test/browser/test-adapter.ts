@@ -45,7 +45,7 @@ export async function installTestAdapter(page: Page): Promise<void> {
     // With icons: made-up marks for two providers (one carrying a script and a handler, which the chart takes out); the third has none.
     const icon = (mark: string, fill: string, extra = ''): string => `<svg viewBox="0 0 20 20" data-mark="${mark}"${extra}><rect width="20" height="20" rx="4" fill="${fill}"/><path d="M5 14L10 5L15 14Z" fill="#fff"/></svg>`
     const icons = (on: boolean | undefined, mark: string, fill: string, extra = ''): { icon?: string } => (on ? { icon: icon(mark, fill, extra) } : {})
-    w.testAdapter = (options: { expiresIn?: number; icons?: boolean } = {}) => ({
+    w.testAdapter = (options: { expiresIn?: number; icons?: boolean; secretToken?: boolean } = {}) => ({
       id: 'test-adapter',
       providers: [
         { id: 'test-public', name: 'Test Public', market: 'Market A', ...icons(options.icons, 'test-public', '#2f855a'), search: search('test-public'), loader: loader('test-public'),
@@ -64,6 +64,13 @@ export async function installTestAdapter(page: Page): Promise<void> {
           search: search('test-keyed'), loader: loader('test-keyed'),
         },
         { id: 'test-token', name: 'Test Token', market: 'Market B', fields: [{ key: 'token', label: 'Token' }], search: search('test-token'), loader: loader('test-token') },
+        // With secretToken: a provider whose secret field is the token its session keeps, under the same name.
+        ...(options.secretToken ? [{
+          id: 'test-secret-token', name: 'Test Secret Token', market: 'Market B',
+          fields: [{ key: 'access_token', label: 'Access token', secret: true }],
+          login: async (fields: Record<string, string>) => ({ fields: {}, session: { access_token: fields.access_token }, expiresAt: Date.now() + 3_600_000 }),
+          search: search('test-secret-token'), loader: loader('test-secret-token'),
+        }] : []),
       ],
     })
   })

@@ -341,9 +341,11 @@ export class ProviderPicker {
     this.element.querySelector<HTMLButtonElement>('button[type="submit"]')?.setAttribute('disabled', '')
     this.say(fill(w.providerLoggingIn, { provider: info.name }))
     const storage = this.storage
-    const plain = (given: unknown): Record<string, string> => {
+    // Strings only; secret fields are left out of the saved fields, but the session is the adapter's own
+    // (a token it was handed, possibly under the same name as the secret field it came from) and is kept whole.
+    const plain = (given: unknown, dropSecrets: boolean): Record<string, string> => {
       const out: Record<string, string> = {}
-      if (given && typeof given === 'object') for (const [key, text] of Object.entries(given)) if (!secrets.has(key) && typeof text === 'string') out[key] = text
+      if (given && typeof given === 'object') for (const [key, text] of Object.entries(given)) if (!(dropSecrets && secrets.has(key)) && typeof text === 'string') out[key] = text
       return out
     }
     pending.then((result) => {
@@ -351,7 +353,7 @@ export class ProviderPicker {
       if (this.chrome.host.disposed()) return
       const kept = Object.fromEntries(Object.entries(typed).filter(([key]) => !secrets.has(key)))
       const saved: ApiProviderKey = {
-        provider: info.id, fields: result?.fields ? plain(result.fields) : kept, session: plain(result?.session),
+        provider: info.id, fields: result?.fields ? plain(result.fields, true) : kept, session: plain(result?.session, false),
         ...(typeof result?.user === 'string' && result.user ? { user: result.user } : {}),
         ...(typeof result?.expiresAt === 'number' && result.expiresAt > Date.now() ? { expiresAt: result.expiresAt } : {}),
       }

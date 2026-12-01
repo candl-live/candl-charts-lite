@@ -151,7 +151,7 @@ export interface ChartWords extends UiWords, IndicatorUiWords, DrawingUiWords, P
 /** The top bar's and the indicator menu's words: their English comes with them (top-bar/words.ts), as do the period… and chartType… ones. */
 const UI_WORDS = 'topBar periods indicators darkTheme screenshot searchIndicators favorites onTheChart noIndicatorsFound noIndicatorsOnChart editInputs closeMenu fullscreen exitFullscreen bottomBar goTo rightBar layers'.split(' ')
 // The bars' other words, by the start of their names: their English comes with the bars too.
-export const UI_PREFIXES = /^(period|chartType|range|goTo|layers|screenshot|menu|settings|float|popup|inputs|provider)[A-Z]/
+export const UI_PREFIXES = /^(period|chartType|range|goTo|layers|layout|desktop|screenshot|menu|settings|float|popup|inputs|provider)[A-Z]/
 
 export const DEFAULT_WORDS: Readonly<ChartWords> = Object.freeze({
   legendOpen: 'O',

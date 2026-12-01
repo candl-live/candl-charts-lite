@@ -33,7 +33,7 @@ chart.getTopBar()                            // { show, items, periods, customPe
 | Part | What it sets | Default |
 |---|---|---|
 | `show` | The bar at all. `true` shows it with what it holds, `false` hides it; an object shows it unless it says `show: false` | `false` |
-| `items` | The items, in order: `'symbol'`, `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'` (pushes what follows to the right) and buttons of your own | `['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
+| `items` | The items, in order: `'symbol'`, `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'` (pushes what follows to the right) and buttons of your own; in a [workspace](workspace.md), `'layout'` (the layout menu) and `'desktops'` (the desktops menu), which a chart of its own leaves out | `['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
 | `periods` | The periods the time frame menu lists, each `{ span, type, label? }` | 1m, 3m, 5m, 15m, 30m, 1h, 4h, 1D, 1W, 1M |
 | `customPeriod` | The menu's last row: a number, a unit and Add, for a period of your own | `true` |
 | `customPeriodUnits` | The units that row offers, of `'minute'`, `'hour'`, `'day'`, `'week'` and `'month'`: those your data loader answers. Read from the options given to `init`; `setTopBar` doesn't change it and `getTopBar` doesn't return it | all five |
@@ -51,6 +51,7 @@ chart.getTopBar()                            // { show, items, periods, customPe
 - **The keyboard:** left and right arrows, Home and End move along the bar; down opens a menu on the item that is on. In a menu, up and down move, Enter or Space picks, Escape closes it and gives focus back. A press outside closes it. On a chart narrower than 600 px a menu is a sheet across the bottom.
 - **Its look:** the bars round the chart share one look in each theme: a `#1f1f1f` ground in dark (white in light) on the chart's own, 32 px cells with 4 px corners, 24 px icons drawn in one-pixel lines, a 1 × 16 px line between blocks (the market | the time frame and chart type | Indicators), a mark in the corner of what opens a menu, and the chart's accent for what is in use. The chart's background colour and accent come from its [styles](styles.md).
 - With the drawing sidebar, the [bottom bar](bottom-bar.md) or the right bar on too, the top bar runs the whole width and they sit below it.
+- In a [workspace](workspace.md) there is one top bar, round all the charts, acting on the active one; its layout button shows the layout in use and its desktops button the desktop's name. Full screen shows the whole workspace.
 
 ## The right bar
 

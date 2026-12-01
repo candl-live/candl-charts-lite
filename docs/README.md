@@ -21,6 +21,7 @@
 | [Drawing settings](drawing-settings.md) | A drawing's style, text, coordinates and visibility; `getDrawingStyle` and `setDrawingStyle` |
 | [API_PROVIDER_KEY picker](api-provider-key.md) | A data provider's key, saved in the browser, for your page and the data packages |
 | [Drawing tools](drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
+| [Several charts and desktops](workspace.md) | `initWorkspace`: candl.live's 42 layouts, Sync in layout, dividers, maximize, desktops kept in the browser or by your server |
 | [Saving a chart, and its language](saving-and-language.md) | `getState` and `setState`; `setLocale` for numbers, dates and the chart's words |
 | [What a page downloads](loading.md) | The core, what is fetched on first use, and `chart.ready()` |
 | [API reference](api.md) | Every export and every method, with what it returns |

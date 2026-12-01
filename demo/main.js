@@ -1,6 +1,7 @@
 // The demo page: a chart of demo/sample-ohlcv.json, or with ?live a made-up market
-// that ticks every second. ?theme=dark or ?theme=light picks the theme.
-import { init } from 'candl-charts-lite'
+// that ticks every second. ?theme=dark or ?theme=light picks the theme. ?workspace
+// shows several charts and desktops (initWorkspace) with the same options.
+import { init, initWorkspace } from 'candl-charts-lite'
 
 // The theme: ?theme=dark or ?theme=light, else the system's.
 const asked = new URLSearchParams(location.search).get('theme')
@@ -9,11 +10,12 @@ document.documentElement.dataset.theme = theme
 
 const params = new URLSearchParams(location.search)
 const live = params.has('live')
+const workspace = params.has('workspace')
 
 const SAMPLE_LOGO = logo('#7c3aed', 'T')
 const LIVE_LOGO = logo('#0e9f6e', 'L')
 
-const chart = init('chart', {
+const options = {
   theme,
 
   // The bar along the top: the market (its logo and ticker; a press calls onSymbolClick), the time frame menu with the
@@ -190,23 +192,63 @@ const chart = init('chart', {
     dateFormat: "dd MMM 'yy",
     hour12: false,
   },
-})
-window.chart = chart
+}
 // Lengths in ms, and a Monday (5 Jan 1970, UTC) that weeks of bars count from.
 const MINUTE = 60_000, HOUR = 3_600_000, DAY = 86_400_000, WEEK = 7 * DAY, MONDAY = 4 * DAY
 
-if (live) {
-  // ?live: a made-up market on 1-minute bars that ticks every second, shown in bars of any number of minutes, hours or days.
-  chart.setSymbol({ ticker: 'LIVE-DEMO', name: 'A made-up live market', exchange: 'Demo Exchange', logo: LIVE_LOGO })
-  chart.setPeriod({ span: 1, type: 'minute' })
-  chart.setStyles({ candle: { priceMark: { last: { countdown: true } } } })
-  chart.setDataLoader(liveLoader(11349.5))
+// ?live: a made-up market on 1-minute bars that ticks every second, shown in bars of any number of minutes, hours or days.
+// Else 978 daily bars, from demo/sample-ohlcv.json, joined into bars of any number of days, weeks or months.
+const symbol = live
+  ? { ticker: 'LIVE-DEMO', name: 'A made-up live market', exchange: 'Demo Exchange', logo: LIVE_LOGO }
+  : { ticker: 'TestSymbol', name: 'Sample daily bars', exchange: 'Demo Exchange', logo: SAMPLE_LOGO }
+const period = live ? { span: 1, type: 'minute' } : { span: 1, type: 'day' }
+const loader = live ? liveLoader(11349.5) : sampleLoader(await fetch('./sample-ohlcv.json').then((response) => response.json()))
+if (live) options.styles.candle.priceMark.last.countdown = true
+
+/** The demo's indicators: volume, a moving average, RSI, and one of its own. */
+function addIndicators(chart) {
+  chart.createIndicator('VOL')
+  chart.createIndicator('MA', { params: { period: 20 } })
+  chart.createIndicator('RSI')
+  // A custom indicator: the midpoint of each bar's range, averaged over 10 bars.
+  chart.createCustomIndicator('MID_10', (bars, { length }) => {
+    const mid = bars.map((bar) => (bar.high + bar.low) / 2)
+    return mid.map((_, index) => index + 1 < length ? null : mid.slice(index + 1 - length, index + 1).reduce((a, b) => a + b, 0) / length)
+  }, { pane: 'main', params: { length: 10 } })
+}
+
+if (workspace) {
+  // ?workspace: several charts in a layout, and desktops of them. The top bar gets the layout button and the desktops
+  // menu at its right; one top bar, sidebar, bottom bar and right bar act on the active chart (a press on a chart makes
+  // it active). Every chart asks the one data loader for its own symbol and period. The desktops are kept in this
+  // browser under their own key; a first visit starts with two charts side by side, the first with the indicators.
+  const key = 'candl-charts-demo.workspace.v1'
+  let firstVisit = true
+  try {
+    firstVisit = !localStorage.getItem(key)
+  } catch {}
+  const ws = await initWorkspace('chart', {
+    ...options,
+    symbol,
+    period,
+    dataLoader: loader,
+    layout: '2h',
+    sync: { crosshair: true },
+    layoutMenu: true,
+    desktopMenu: true,
+    desktops: { storage: 'local', key, onChange: (state) => console.log('desktops:', state.desktops.map((desktop) => desktop.name)) },
+  })
+  if (firstVisit) addIndicators(ws.charts()[0])
+  ws.on('activeChartChange', ({ chart }) => (window.chart = chart))
+  window.ws = ws
+  window.chart = ws.activeChart()
 } else {
-  chart.setSymbol({ ticker: 'TestSymbol', name: 'Sample daily bars', exchange: 'Demo Exchange', logo: SAMPLE_LOGO })
-  chart.setPeriod({ span: 1, type: 'day' })
-  // 978 daily bars, from demo/sample-ohlcv.json, joined into bars of any number of days, weeks or months.
-  const daily = await fetch('./sample-ohlcv.json').then((response) => response.json())
-  chart.setDataLoader(sampleLoader(daily))
+  const chart = init('chart', options)
+  window.chart = chart
+  chart.setSymbol(symbol)
+  chart.setPeriod(period)
+  chart.setDataLoader(loader)
+  addIndicators(chart)
 }
 
 /** The sample's daily bars as bars of any number of days, weeks or months (each made once, then kept). */
@@ -315,7 +357,9 @@ function liveLoader(lastPrice) {
     const made = history(minutes[0].timestamp, Math.max(0, Math.min(count, MOST - minutes.length)), minutes[0].open)
     minutes = [...made, ...minutes]
   }
-  let timer = null
+  /** The ticking of each period charts show (a workspace has several): one timer, every chart's callback, how many charts. */
+  const ticking = new Map()
+  const tickKey = (period) => `${period.span} ${period.type}`
   return {
     getBars: ({ type, timestamp, period, callback }) => {
       const length = period.type === 'week' ? 0 : periodLength(period)
@@ -341,9 +385,18 @@ function liveLoader(lastPrice) {
     },
     subscribeBar: ({ period, callback }) => {
       const length = periodLength(period)
-      clearInterval(timer)
       if (!length || period.type === 'week') return
-      timer = setInterval(() => {
+      const key = tickKey(period)
+      const known = ticking.get(key)
+      if (known) {
+        // Another chart on this period: the same ticks (a chart ignores a callback it has unsubscribed).
+        known.callbacks.push(callback)
+        known.count += 1
+        return
+      }
+      const entry = { callbacks: [callback], count: 1, timer: 0 }
+      ticking.set(key, entry)
+      entry.timer = setInterval(() => {
         const minute = Math.floor(Date.now() / MINUTE) * MINUTE
         let current = minutes[minutes.length - 1]
         if (minute > current.timestamp) {
@@ -357,20 +410,18 @@ function liveLoader(lastPrice) {
         const start = minute - (minute % length)
         let first = minutes.length - 1
         while (first > 0 && minutes[first - 1].timestamp >= start) first -= 1
-        callback(aggregate(minutes.slice(first), () => start)[0])
+        const made = aggregate(minutes.slice(first), () => start)[0]
+        for (const each of entry.callbacks) each(made)
       }, 1000)
     },
-    unsubscribeBar: () => clearInterval(timer),
+    unsubscribeBar: ({ period }) => {
+      const entry = ticking.get(tickKey(period))
+      if (!entry || --entry.count > 0) return
+      clearInterval(entry.timer)
+      ticking.delete(tickKey(period))
+    },
   }
 }
 
-chart.createIndicator('VOL')
-chart.createIndicator('MA', { params: { period: 20 } })
-chart.createIndicator('RSI')
-// A custom indicator: the midpoint of each bar's range, averaged over 10 bars.
-chart.createCustomIndicator('MID_10', (bars, { length }) => {
-  const mid = bars.map((bar) => (bar.high + bar.low) / 2)
-  return mid.map((_, index) => index + 1 < length ? null : mid.slice(index + 1 - length, index + 1).reduce((a, b) => a + b, 0) / length)
-}, { pane: 'main', params: { length: 10 } })
 
 setTimeout(() => { window.demoReady = true }, 500)

@@ -162,10 +162,14 @@ export class CrosshairLayer implements Layer {
     this.repaint?.()
   }
 
+  /** Another chart's crosshair, shown here while the pointer is away: at `time`, and at `price` unless null (a workspace's crosshair sync). */
+  ghost: { time: number; price: number | null } | null = null
+
   render(ctx: CanvasRenderingContext2D, frame: SurfaceFrame): void {
     const candles = this.options.getCandles()
-    const pointer = this.pointer
-    const over = pointer !== null && pointer.x >= 0 && pointer.y >= 0 && pointer.x <= frame.plotWidth && pointer.y <= frame.contentHeight
+    const ghost = this.pointer ? null : this.ghost
+    const pointer = ghost ? { x: frame.ts.timeToX(ghost.time), y: ghost.price === null ? NaN : frame.priceToY(ghost.price) } : this.pointer
+    const over = pointer !== null && pointer.x >= 0 && pointer.x <= frame.plotWidth && (Number.isNaN(pointer.y) || (pointer.y >= 0 && pointer.y <= frame.contentHeight))
     const hovered = over && candles.length > 0
       ? Math.max(0, Math.min(candles.length - 1, Math.round(frame.ts.xToIndex(pointer.x) - 0.5)))
       : null
@@ -185,7 +189,9 @@ export class CrosshairLayer implements Layer {
 
   private drawCrosshair(ctx: CanvasRenderingContext2D, frame: SurfaceFrame, point: { x: number; y: number }): void {
     // Below the price chart it runs through the indicator pane there and reads that pane's value.
-    const inMain = frame.plotHeight >= 1 && point.y >= frame.plotTop && point.y <= frame.plotTop + frame.plotHeight
+    // A ghost without a price (another market's) is only its time: the line down and the time tag.
+    const timeOnly = Number.isNaN(point.y)
+    const inMain = timeOnly || (frame.plotHeight >= 1 && point.y >= frame.plotTop && point.y <= frame.plotTop + frame.plotHeight)
     const pane = inMain ? null : this.options.paneAt?.(point.y) ?? null
     if (!inMain && !pane) return
     // The time tag reads the bar under the pointer. With the magnet off the lines follow the pointer;
@@ -195,7 +201,7 @@ export class CrosshairLayer implements Layer {
     let x = Math.round(point.x - 0.5) + 0.5
     let y = Math.round(point.y) + 0.5
     let snappedPrice: number | null = null
-    if (magnet.on) {
+    if (magnet.on && !timeOnly) {
       x = this.options.stickX ? this.options.stickX(slot.x) : Math.round(slot.x - 0.5) + 0.5
       if (inMain) {
         snappedPrice = this.nearestPrice(frame, point, magnet.strength)
@@ -214,14 +220,14 @@ export class CrosshairLayer implements Layer {
       ctx.moveTo(x, 0)
       ctx.lineTo(x, frame.contentHeight)
     }
-    if (this.cross.horizontalLine) {
+    if (this.cross.horizontalLine && !timeOnly) {
       ctx.moveTo(0, y)
       ctx.lineTo(frame.plotWidth, y)
     }
     ctx.stroke()
     ctx.setLineDash([])
     ctx.font = scaleFont(size)
-    if (this.cross.priceLabel) this.drawPriceTag(ctx, frame, { x: point.x, y: y - 0.5 }, pane, y, tag, small, snappedPrice)
+    if (this.cross.priceLabel && !timeOnly) this.drawPriceTag(ctx, frame, { x: point.x, y: y - 0.5 }, pane, y, tag, small, snappedPrice)
     if (this.cross.timeLabel) this.drawTimeTag(ctx, frame, slot, x, tag)
     ctx.restore()
   }

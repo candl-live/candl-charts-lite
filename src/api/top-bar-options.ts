@@ -8,7 +8,8 @@ import type { Period } from './types'
  * that pushes what follows it to the right, and the API_PROVIDER_KEY picker
  * (shown with the apiProviderKey option, right after the spacer unless placed).
  */
-export type TopBarItem = 'symbol' | 'periods' | 'chartType' | 'indicators' | 'theme' | 'screenshot' | 'fullscreen' | 'spacer' | 'apiProviderKey'
+/** `'layout'` and `'desktops'` show only on a chart in a workspace (initWorkspace): the layout menu and the desktops menu. */
+export type TopBarItem = 'symbol' | 'periods' | 'chartType' | 'indicators' | 'theme' | 'screenshot' | 'fullscreen' | 'spacer' | 'apiProviderKey' | 'layout' | 'desktops'
 
 /** A period the top bar offers; `label` replaces what it is called, on the button ('1D') and in the menu ('1 day'). */
 export interface TopBarPeriod extends Period {

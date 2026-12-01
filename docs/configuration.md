@@ -45,6 +45,8 @@ Every option is optional. What you leave out keeps its default, and a key the ch
 | `styles` | Colours, chart type, grid, axes, price marks, watermark, time zone (the [chart settings](chart-settings.md) dialog changes them too) | the theme's defaults | `setStyles(styles)` | [Styles](styles.md) |
 | `loading` | How long the loader has to answer, retrying after a failure, the spinner while the first bars load | 20 s, retry, spinner | (set at `init`) | [When a load fails](getting-started.md#when-a-load-fails) |
 
+Several charts in one container take these options too, each chart getting them, with a few of the workspace's own: see [Several charts and desktops](workspace.md#options).
+
 The symbol, period and data loader aren't options: they're set with `setSymbol`, `setPeriod` and `setDataLoader` (see [Getting started](getting-started.md)). Indicators are added with `createIndicator` (see [Indicators](indicators.md)).
 
 ## Legend
@@ -132,7 +134,7 @@ Full details are in [Top bar, indicator menu, right bar and logo](top-bar.md) an
 | Option | What it sets | Default |
 |---|---|---|
 | `topBar` | `true`, `false`, or `{ show, items, periods, customPeriod, onSymbolClick }` | off |
-| `topBar.items` | In order: `'symbol'`, `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'`, and buttons of your own `{ icon, title, onClick }` | `['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
+| `topBar.items` | In order: `'symbol'`, `'periods'`, `'chartType'`, `'indicators'`, `'theme'`, `'screenshot'`, `'fullscreen'`, `'spacer'`, and buttons of your own `{ icon, title, onClick }`; in a [workspace](workspace.md), `'layout'` and `'desktops'` too | `['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen']` |
 | `topBar.periods` | The periods the time frame menu lists, each `{ span, type, label? }` | 1m, 3m, 5m, 15m, 30m, 1h, 4h, 1D, 1W, 1M |
 | `topBar.customPeriod` | The menu's row for a period of your own | `true` |
 | `topBar.customPeriodUnits` | The units that row offers (of minute, hour, day, week, month); read at `init` | all five |

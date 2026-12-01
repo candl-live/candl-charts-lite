@@ -3,7 +3,7 @@ import { ensureStyle, paint } from './style'
 
 /** Below this width (the chart's) a menu is a sheet across the bottom, as the indicator menu is. */
 const SHEET_BELOW = 600
-const ITEMS = '[role="menuitem"], [role="menuitemradio"]'
+const ITEMS = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'
 
 /** What a drop-down shows, and what a press in it does. */
 export interface DropMenuView {

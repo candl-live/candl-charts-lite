@@ -55,6 +55,28 @@ chart.createIndicator('MA', { params: { period: 20 } })
 
 [Configuration](docs/configuration.md) lists every option, its default and the call that changes it later.
 
+## Several charts and desktops
+
+`initWorkspace` puts several charts in one container, in any of candl.live's 42 layouts, with one top bar, sidebar, bottom bar and right bar acting on the chart in use, and desktops: separate sets of charts, kept in the browser or by your server. Its code is a chunk of its own, fetched only by `initWorkspace`.
+
+```ts
+import { initWorkspace } from 'candl-charts-lite'
+
+const ws = (await initWorkspace('charts', {
+  topBar: true,                       // the layout button and the desktops menu go at its right
+  drawings: { toolbar: true },
+  symbol: { ticker: 'BTCUSDT', pricePrecision: 2 },
+  period: { span: 1, type: 'hour' },
+  dataLoader: myLoader,               // every chart asks it for its own symbol and period
+  layout: '4',                        // two by two
+}))!
+
+ws.setSync({ symbol: true, crosshair: true })
+ws.createDesktop('Stocks')
+```
+
+[Several charts and desktops](docs/workspace.md) has the layouts, the sync switches, the dividers, the desktops and where they are kept.
+
 ## Installing with npm
 
 In a project that uses npm and a bundler, install the package straight from its repository. npm builds it as it installs, which takes about half a minute.
@@ -133,7 +155,7 @@ To import it by name (`from 'candl-charts-lite'`) in several scripts, add an imp
 
 ### As a plain script tag
 
-Copy only `dist/candl-charts.umd.js`. It is one file with everything in it (about 310 kB gzipped) and fetches nothing else. The package is then available as `CandlCharts`. (`dist/candl-charts.umd.cjs` is the same file under the name Node's `require` needs.)
+Copy only `dist/candl-charts.umd.js`. It is one file with everything in it (about 410 kB gzipped) and fetches nothing else. The package is then available as `CandlCharts`. (`dist/candl-charts.umd.cjs` is the same file under the name Node's `require` needs.)
 
 ```html
 <div id="chart" style="height: 480px"></div>
@@ -193,6 +215,7 @@ Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; styl
 | [Selection bar](docs/selection-bar.md) | The bar over a selected drawing or indicator |
 | [Drawing settings](docs/drawing-settings.md) | A drawing's style, text, coordinates and visibility; `getDrawingStyle` and `setDrawingStyle` |
 | [API_PROVIDER_KEY picker](docs/api-provider-key.md) | A data provider's key, saved in the browser, for your page and the data packages |
+| [Several charts and desktops](docs/workspace.md) | `initWorkspace`: candl.live's 42 layouts, Sync in layout, dividers, maximize, desktops kept in the browser or by your server |
 | [Drawing tools](docs/drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |
 | [What a page downloads](docs/loading.md) | The core (about 83 kB gzipped), what is fetched on first use, and `chart.ready()` |
 | [API reference](docs/api.md) | Every export, method and event, with what it returns |
@@ -227,10 +250,11 @@ Then serve the `candl-charts-lite` folder itself, not `demo/`, because the demo 
 |---|---|
 | `?theme=dark` or `?theme=light` | Sets the theme; without it the demo follows your system |
 | `?live` | A made-up market on 1-minute bars that ticks every second, in place of the sample data |
+| `?workspace` | Several charts and desktops (`initWorkspace`) with the same options: two charts side by side on a first visit, the layout button and the desktops menu at the right of the top bar, the desktops kept in this browser |
 
 **As a folder to host anywhere:** `npm run demo:site` builds the package and writes `demo-site/`, the demo with the library beside it, ready for any static host.
 
-The sample data is `demo/sample-ohlcv.json`. In the browser console, `chart` is the demo's chart, so you can try calls such as `chart.createIndicator('MACD')`.
+The sample data is `demo/sample-ohlcv.json`. In the browser console, `chart` is the demo's chart (with `?workspace`, the active one, and `ws` the workspace), so you can try calls such as `chart.createIndicator('MACD')` or `ws.setLayout('4')`.
 
 ## Develop
 

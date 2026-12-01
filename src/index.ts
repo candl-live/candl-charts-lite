@@ -4,6 +4,7 @@ import { supportedDrawingTools } from './api/drawings'
 import { defaultStyles } from './api/styles'
 import type { ChartStyles } from './api/styles'
 import type { ChartOptions } from './api/types'
+import type { Workspace, WorkspaceOptions } from './workspace/workspace'
 
 export { Chart }
 export type { ChartIndicator, CreateIndicatorOptions } from './api/chart'
@@ -24,6 +25,7 @@ export type { CustomScript } from './api/scripts'
 export type { ScriptCompileError, ScriptIndicatorOptions } from './api/script-api'
 
 export type { ChartDrawing, DrawingOptions, DrawingToolInfo } from './api/drawings'
+export type { DesktopInfo, DesktopState, LayoutId, LayoutSync, Workspace, WorkspaceDesktopsOptions, WorkspaceEventMap, WorkspaceEventName, WorkspaceOptions, WorkspaceState } from './workspace/workspace'
 
 /** Every drawing tool: the name setDrawingTool takes, its full name, its group and how it's placed. */
 export function getSupportedDrawingTools() {
@@ -92,6 +94,16 @@ export function init(container: string | HTMLElement, options?: ChartOptions): C
     if (charts.get(element) === chart) charts.delete(element)
   })
   return chart
+}
+
+/**
+ * Several charts in one container, in a layout, with desktops: separate sets of
+ * them. Its code is fetched now (a chunk of its own), so it resolves once the
+ * workspace is there; null when there's no such container. See docs/workspace.md.
+ */
+export function initWorkspace(container: string | HTMLElement, options?: WorkspaceOptions): Promise<Workspace | null> {
+  const element = containerOf(container)
+  return element ? import('./workspace/workspace').then((module) => module.createWorkspace(element, options ?? {})) : Promise.resolve(null)
 }
 
 /** Remove a chart, given as the chart, its container or the container's id. A chart already removed is left alone. */

@@ -20,8 +20,27 @@ type SelectionBar = Instance<typeof import('./ui/selection-bar-feature')['Select
 type Dialogs = typeof import('./ui/dialogs-feature')
 export type Chunk = 'topBar' | 'logo' | 'bottomBar' | 'rightBar' | 'menus' | 'selectionBar' | 'dialogs' | 'providerPicker' | 'rowButtons' | 'scripts' | 'scriptEditor'
 
+/** A chart in a workspace's grid (initWorkspace): its bars, menus and dialogs go in `layer`, a layer over the whole
+ *  workspace, and the workspace keeps the room they take round its grid. */
+export interface ChartFrame {
+  layer: HTMLElement
+  attach(chrome: ChartChrome): void
+  room(top: number, right: number, bottom: number, left: number): void
+  /** How much of the chart's left edge the workspace's drawing sidebar floats over (px). */
+  covered(): number
+  /** The symbol, period, theme or styles changed. */
+  changed(): void
+  /** The top bar's 'layout' and 'desktops' buttons: their icon, name, text and whether their menu is open. */
+  item(name: 'layout' | 'desktops'): { icon: string; label: string; text: string; open: boolean }
+  press(name: 'layout' | 'desktops', button: HTMLElement): void
+}
+
+/** The frame a workspace made for a chart's container, read when the chart is made. */
+export const frames = new WeakMap<HTMLElement, ChartFrame>()
+
 // What the chart hands the room-keeping and the chunks it brings in.
 export interface ChromeHost {
+  frame?: ChartFrame
   // The chart itself: the bars and the menus work through its public methods.
   chart: import('./chart').Chart
   container: HTMLElement
@@ -92,6 +111,7 @@ export class ChartChrome {
     host.host.addEventListener('contextmenu', menu)
     this.off = () => host.host.removeEventListener('contextmenu', menu)
     host.indicators.onSelect(() => this.selected())
+    host.frame?.attach(this)
   }
 
   // A part's chunk; null when it failed (the next call tries again).
@@ -220,6 +240,7 @@ export class ChartChrome {
     this.bottomBar = this.bar('bottomBar', this.bottom, this.bottomBar, () => import('./bottom-bar-feature').then((feature) => new feature.BottomBar(host.container, host.chart)))
     this.rightBar = this.bar('rightBar', this.right, this.rightBar, () => import('./right-bar-feature').then((feature) => new feature.RightBar(this)))
     this.place()
+    host.frame?.changed()
   }
 
   setSidebarRoom(on: boolean): void {
@@ -246,8 +267,11 @@ export class ChartChrome {
     // The chart draws under the sidebar, which floats over its left edge: the legend, the watermark and the logo start past it.
     const sidebar = this.host.sidebar()?.element
     if (sidebar) [sidebar.style.top, sidebar.style.bottom] = [`${top}px`, `${bottom}px`]
-    const { surface, crosshair } = this.host
-    const inset = this.sidebarRoom ? TOOLBAR_WIDTH + 4 : 8
+    const { surface, crosshair, frame } = this.host
+    // In a workspace the bars are round its grid, not over this chart; its sidebar floats over the charts at its left.
+    frame?.room(top, right, bottom, this.sidebarRoom ? TOOLBAR_WIDTH : 0)
+    const covered = frame ? frame.covered() : this.sidebarRoom ? TOOLBAR_WIDTH : 0
+    const inset = covered ? covered + 4 : 8
     crosshair.inset = inset
     surface.setWatermarkInset(inset)
     surface.setCoveredLeft(inset - 8)
@@ -255,7 +279,7 @@ export class ChartChrome {
     this.bottomBar?.place(this.sidebarRoom ? TOOLBAR_WIDTH : 0, right)
     this.rightBar?.place(top)
     const style = this.host.host.style
-    const box = [top, right, bottom, 0].map((px) => `${px}px`)
+    const box = (frame ? [0, 0, 0, 0] : [top, right, bottom, 0]).map((px) => `${px}px`)
     if ([style.top, style.right, style.bottom, style.left].join() === box.join()) return
     ;[style.top, style.right, style.bottom, style.left] = box
     this.host.relayout()

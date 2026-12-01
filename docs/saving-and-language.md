@@ -36,6 +36,7 @@ if (saved) chart.setState(JSON.parse(saved))
   The parts are `symbol`, `period`, `look` (theme, styles, legend, crosshair), `indicators`, `drawings` and `visibleRange`.
 
 - `setState` throws a `TypeError` for anything that isn't what `getState` gave, and for a state from a later version of the package.
+- A [workspace](workspace.md#keeping-the-desktops) keeps every chart's state itself, in each desktop, in the browser or through your own hooks.
 
 ## The language
 
@@ -58,6 +59,7 @@ setLocale({})                                          // back to English
   - the top bar and the indicator menu: `topBar` (the bar's name), `periods` (the period buttons' group), `indicators`, `darkTheme`, `screenshot`, `searchIndicators`, `favorites`, `onTheChart`, `noIndicatorsFound`, `noIndicatorsOnChart`, `editInputs`, `closeMenu`, `fullscreen`, `exitFullscreen`, and every word whose name starts `period…` (the time frame menu: `periodMinute`, `periodMinutes`, …, `periodAdd`), `chartType…` (the chart type menu and each type's name), `screenshot…` (the picture menu: `screenshotDownload`, `screenshotCopy`, `screenshotOpen`);
   - the [bottom bar](bottom-bar.md): `bottomBar`, and the words starting `range…` and `goTo…`;
   - the right bar: `rightBar`, `layers`, and the words starting `layers…` (`layersDrawings`, `layersIndicators`, `layersEmpty`, `layersShow`, `layersHide`, `layersLock`, `layersUnlock`, `layersRemove`);
+  - a [workspace](workspace.md#words): the words starting `layout…` (the layout menu, Sync in layout, each layout's name as `layoutName2h`, `layoutName2_1`…) and `desktop…` (the desktops menu);
   - the [indicator popup](indicator-popup.md): the words starting `popup…` (its [script editor](script-editor.md)'s start `popupScript…`: `popupScriptSave`, `popupScriptSaveAdd`, `popupScriptDuplicate`, `popupScriptDelete`, `popupScriptEdit`, `popupScriptCopy`, `popupScriptRevert`, the notes such as `popupScriptSaved` and `popupScriptReady`…), and an [indicator's settings](indicator-settings.md): the words starting `inputs…`.
 
   Their English comes with the bars' chunks, so `getLocale().words` lists these only once they are set.

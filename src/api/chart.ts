@@ -24,7 +24,7 @@ import type { ScriptIndicatorOptions } from './script-api'
 import { LoadWatch } from './load-watch'
 import { PointerEvents } from './pointer-events'
 import type { DrawingToolbar } from './drawing-toolbar'
-import { ChartChrome } from './chrome'
+import { ChartChrome, frames } from './chrome'
 import { readApiProviderKey } from './api-provider-key'
 import type { ApiProviderKey } from './ui-options'
 import type { LogoOptions, LogoSettings } from './logo'
@@ -246,8 +246,9 @@ export class Chart {
         if (!this.feed.retry()) this.page()
       },
     })
+    const frame = frames.get(container)
     this.chrome = new ChartChrome({
-      chart: this, container, host: this.host, cleared: Promise.resolve(true), events: this.events, disposed: () => this.disposed,
+      chart: this, container: frame?.layer ?? container, frame, host: this.host, cleared: Promise.resolve(true), events: this.events, disposed: () => this.disposed,
       theme: () => this.theme, colors: () => resolvedColors(this.theme, this.settings), sidebar: () => this.toolbar,
       drawings: () => this.drawings, relayout: () => this.setSize(), surface, crosshair, indicators, controls: this.controls, runtime: () => this.loadIndicatorRuntime(),
     }, options, this.drawingOptions.toolbar === true)
@@ -941,7 +942,7 @@ export class Chart {
     })
     if (this.drawingOptions.toolbar) {
       this.chrome.setSidebarRoom(true)
-      this.toolbar = new DrawingToolbar(this.container, sidebarHost(drawings, (kind) => this.allowedTools.has(kind), () => {
+      this.toolbar = new DrawingToolbar(this.chrome.host.container, sidebarHost(drawings, (kind) => this.allowedTools.has(kind), () => {
         this.toolChanged()
         this.host.parentElement?.focus({ preventScroll: true })
       }, this, this.drawingOptions.themeButton !== false), this.theme)

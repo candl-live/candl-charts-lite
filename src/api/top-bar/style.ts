@@ -21,7 +21,8 @@ const STYLE = `
 .candl-topbar button > strong { font-weight: 400; translate: 0 -0.085em; }
 .candl-topbar button[data-item="periods"] > strong { translate: 0 -0.03em; }
 .candl-topbar button[data-item="indicators"] > strong { font-size: 14px; }
-.candl-topbar button:is([data-item="chartType"], [data-item="screenshot"], [data-item="fullscreen"], [data-item="theme"], [data-item="apiProviderKey"], [data-custom]) { width: 32px; padding: 0; }
+.candl-topbar button[data-item="desktops"] > strong { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.candl-topbar button:is([data-item="layout"], [data-item="chartType"], [data-item="screenshot"], [data-item="fullscreen"], [data-item="theme"], [data-item="apiProviderKey"], [data-custom]) { width: 32px; padding: 0; }
 .candl-topbar button:hover { color: var(--cb-fg); background: var(--cb-hover); }
 .candl-topbar button[aria-expanded="true"] { color: var(--cb-fg); background: var(--cb-active); }
 .candl-topbar .has-more { position: relative; }

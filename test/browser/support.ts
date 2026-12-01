@@ -206,6 +206,9 @@ declare global {
     drawn(count?: number): Promise<void>
     settled(): Promise<void>
     events: { onChange: number; onToolChange: number; unsubscribed: number }
+    makeWorkspace(options?: any): Promise<any>
+    ws: any
+    asked: string[]
   }
 }
 

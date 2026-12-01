@@ -127,6 +127,17 @@ export class TopBar {
     const market = this.element.querySelector<HTMLElement>('[data-item="symbol"]')
     if (market) this.symbolItem(market)
     this.fullscreenButton()
+    const frame = this.chrome?.host.frame
+    for (const name of ['layout', 'desktops'] as const) {
+      const button = this.button(name)
+      const shown = button && frame?.item(name)
+      if (!button || !shown) continue
+      const inner = shown.icon + (shown.text ? `<strong>${escapeHtml(shown.text)}</strong>` : '')
+      if (button.dataset.shows !== inner) button.innerHTML = button.dataset.shows = inner
+      button.setAttribute('aria-label', shown.label)
+      button.setAttribute('aria-expanded', String(shown.open))
+      button.title = shown.label
+    }
   }
 
   destroy(): void {
@@ -179,6 +190,10 @@ export class TopBar {
           return `<button type="button" class="has-more" data-item="screenshot" aria-haspopup="menu" aria-expanded="${!!this.shotMenu?.isOpen()}" aria-label="${escapeHtml(w.screenshot)}" title="${escapeHtml(w.screenshot)}">${ICONS.camera}</button>`
         case 'fullscreen':
           return '<button type="button" data-item="fullscreen"></button>'
+        case 'layout':
+        case 'desktops':
+          // A workspace's: its layout menu and its desktops menu; on a chart of its own, nothing.
+          return this.chrome?.host.frame ? `<button type="button" class="has-more" data-item="${item}" aria-haspopup="menu"></button>` : ''
         case 'apiProviderKey': {
           const title = escapeHtml(keyWords().providerButton)
           return `<button type="button" class="candl-apikey" data-item="apiProviderKey" aria-haspopup="dialog" aria-expanded="${!!this.picker?.isOpen()}" aria-label="${title}" title="${title}">${ICONS.key}</button>`
@@ -255,7 +270,12 @@ export class TopBar {
   }
 
   private isFullscreen(): boolean {
-    return document.fullscreenElement === this.container
+    return document.fullscreenElement === this.screen()
+  }
+
+  /** What full screen shows: the chart's container, or the whole workspace it is in. */
+  private screen(): HTMLElement {
+    return this.container.closest<HTMLElement>('.candl-ws') ?? this.container
   }
 
   /** Open or close a drop-down; the others close. */
@@ -425,7 +445,12 @@ export class TopBar {
         break
       case 'fullscreen':
         if (this.isFullscreen()) void document.exitFullscreen?.()
-        else void this.container.requestFullscreen?.().catch((error: unknown) => console.warn('[candl-charts] full screen was refused', error))
+        else void this.screen().requestFullscreen?.().catch((error: unknown) => console.warn('[candl-charts] full screen was refused', error))
+        break
+      case 'layout':
+      case 'desktops':
+        this.closeDrops()
+        this.chrome?.host.frame?.press(button.dataset.item, button)
         break
       case 'theme':
         this.chart.setTheme(this.chart.getTheme() === 'dark' ? 'light' : 'dark')
@@ -495,7 +520,12 @@ export class TopBar {
     if (at < 0) return
     if (event.key === 'ArrowDown' && buttons[at].getAttribute('aria-haspopup') === 'menu') {
       event.preventDefault()
-      const drop = this.drop(buttons[at].dataset.item as Drop)
+      const item = buttons[at].dataset.item
+      if (item === 'layout' || item === 'desktops') {
+        if (buttons[at].getAttribute('aria-expanded') !== 'true') buttons[at].click()
+        return
+      }
+      const drop = this.drop(item as Drop)
       if (!drop.isOpen()) this.toggleDrop(drop)
       return
     }

@@ -26,6 +26,8 @@ The chart itself is one small file and the core chunk it imports: about 270 kB, 
 | The right bar | the `rightBar` option, or `setRightBar` shows it | about 4 kB |
 | The bars' shared words and colours | with the first of the bars | about 2 kB |
 | The logo | the logo shows (the default; `logo: false` turns it off) | about 2 kB |
+| Several charts and desktops | `initWorkspace` is called | about 11 kB |
+| The layout and desktops menus | one of them first opens | about 5 kB (and the drop-down they share with the top bar, about 4 kB) |
 
 Indicators of your own (`createCustomIndicator`) compute with none of these; their legend rows fetch only the buttons.
 
@@ -39,4 +41,4 @@ chart.createIndicator('RSI')
 await chart.ready()   // the drawing sidebar is there and RSI has values
 ```
 
-Serve `dist/browser/` as it is, so the chunks sit next to `candl-charts.js`. A page that knows it will use both can start fetching the chunks early with `<link rel="modulepreload">`. The UMD file (`dist/candl-charts.umd.js`, for a plain `<script>` tag) has everything in it (about 310 kB gzipped) and fetches nothing.
+Serve `dist/browser/` as it is, so the chunks sit next to `candl-charts.js`. A page that knows it will use both can start fetching the chunks early with `<link rel="modulepreload">`. The UMD file (`dist/candl-charts.umd.js`, for a plain `<script>` tag) has everything in it (about 410 kB gzipped) and fetches nothing.

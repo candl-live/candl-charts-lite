@@ -5,13 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>candl-charts browser tests</title>
     <link rel="icon" href="data:," />
-    <style>html, body { margin: 0; height: 100% } #chart, #a, #b { position: absolute; top: 0; bottom: 0 } #chart { left: 0; right: 0 } #a { left: 0; width: 50% } #b { left: 50%; right: 0 }</style>
+    <style>html, body { margin: 0; height: 100% } #chart, #a, #b, #ws { position: absolute; top: 0; bottom: 0 } #ws { left: 0; right: 0 } #chart { left: 0; right: 0 } #a { left: 0; width: 50% } #b { left: 50%; right: 0 }</style>
     <script type="importmap">{ "imports": { "candl-charts-lite": "/dist/candl-charts.js" } }</script>
   </head>
   <body>
     <script>
-      // ?two: two charts side by side (#a and #b); otherwise one (#chart).
-      document.body.innerHTML = new URLSearchParams(location.search).has('two') ? '<div id="a"></div><div id="b"></div>' : '<div id="chart"></div>'
+      // ?two: two charts side by side (#a and #b); ?ws: a workspace's container (#ws); otherwise one chart (#chart).
+      const query = new URLSearchParams(location.search)
+      document.body.innerHTML = query.has('two') ? '<div id="a"></div><div id="b"></div>' : query.has('ws') ? '<div id="ws"></div>' : '<div id="chart"></div>'
     </script>
     <script type="module">
       import * as lib from 'candl-charts-lite'
@@ -64,6 +65,22 @@
       window.settled = async () => {
         await window.barsLoaded
         await window.drawn()
+      }
+      /**
+       * A workspace in #ws on market AAA, 1 minute, every chart asking one loader (window.asked lists what each asked
+       * for: "TICKER 1minute"). Each ticker has its own bars, made once. Resolves to the workspace, also window.ws.
+       */
+      window.makeWorkspace = async (options = {}) => {
+        window.asked = []
+        const cache = {}
+        const loader = {
+          getBars: ({ symbol, period, callback }) => {
+            window.asked.push(`${symbol.ticker} ${period.span}${period.type}`)
+            callback(cache[symbol.ticker] ??= window.makeBars(400), false)
+          },
+        }
+        window.ws = await lib.initWorkspace('ws', { symbol: { ticker: 'AAA', pricePrecision: 2 }, period: { span: 1, type: 'minute' }, dataLoader: loader, ...options })
+        return window.ws
       }
       window.ready = true
     </script>

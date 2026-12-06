@@ -2,6 +2,8 @@
 
 Financial charts on canvas: candles, 112 built-in indicators (and your own, from a function or a script), drawing tools, layouts and desktops, periods. The chart is a shell: it has no providers, no symbol lists and no market data. Those come from **adapter packages** installed next to it, and only their providers are shown. Without one, nothing is rendered but a note that there is no data.
 
+> **Before you use it:** the package is free for **noncommercial use only**, the **CandL logo must stay** on every chart, and it sends **anonymous usage counts** to CandL that **cannot be turned off** (installs, and which drawing tools, indicators and markets are used). See [Usage counts](#usage-counts) and [Licence](#licence).
+
 ## With adapters
 
 ```shell
@@ -268,7 +270,7 @@ The counts are a condition of the [licence](LICENSE) and cannot be turned off: t
 
 - **Noncommercial use only.** Commercial use is not permitted; ask CandL for a commercial licence.
 - **The CandL logo stays.** The logo a chart shows, and its link to candl.live, must not be removed, hidden, replaced or unlinked.
-- **Usage counts.** The package sends the anonymous counts described above unless you turn them off.
+- **Usage counts.** The package sends the anonymous counts described above. They are mandatory: you must not turn them off, block them or remove them.
 
 ## Running the demo
 

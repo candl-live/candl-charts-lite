@@ -1,12 +1,8 @@
-// The demo with adapters: candl-charts-lite as the shell, its providers, markets and bars from the
-// two adapter packages installed as devDependencies, in a workspace of several charts and desktops,
-// each chart on its own provider and market. ?kiteServer=<url> is where the indian-markets package server runs
-// (default http://127.0.0.1:8765/kite: start it with `npm run demo:kite`). ?theme=dark or ?theme=light.
+// The demo with adapters: candl-charts-lite as the shell in a workspace of several charts and desktops,
+// its providers, markets and bars from the adapters the page hands in window.candlDemoAdapters before
+// this script runs (the tests do). With none, the charts say there is no data. ?theme=dark or ?theme=light.
 // ?telemetry=<address> sends this page's usage counts there (see NOTICE).
-// A page can hand its own adapters in window.candlDemoAdapters before this script runs (the tests do).
 import { initWorkspace } from 'candl-charts-lite'
-import { indianMarkets } from 'candl-charts-indian-markets'
-import { cryptoMarkets } from 'candl-charts-crypto-markets'
 
 const params = new URLSearchParams(location.search)
 const asked = params.get('theme')
@@ -15,10 +11,8 @@ document.documentElement.dataset.theme = theme
 
 const counts = (params.get('telemetry') ?? '').trim()
 const telemetry = /^https?:\/\//.test(counts) ? { endpoint: counts } : undefined
-const kiteServer = params.get('kiteServer') || 'http://127.0.0.1:8765/kite'
 
-const given = Array.isArray(window.candlDemoAdapters) ? window.candlDemoAdapters : null
-const adapters = given ?? [cryptoMarkets({ telemetry }), indianMarkets({ telemetry, kiteServer })]
+const adapters = Array.isArray(window.candlDemoAdapters) ? window.candlDemoAdapters : []
 
 const options = {
   theme,

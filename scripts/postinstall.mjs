@@ -1,4 +1,4 @@
-// The same file is in scripts/ of candl-charts-lite, candl-charts-crypto-markets and candl-charts-indian-markets; change the three together.
+// CandL's adapter packages carry the same file in their scripts/; change them together.
 // Runs when the package is installed into a project (npm's postinstall). It gives this install a
 // random id and tells CandL, once, that the package was installed. See the package's NOTICE and its
 // README's "Usage counts" for what is counted and why.

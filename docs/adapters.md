@@ -6,25 +6,16 @@ installed next to it and passed to `init` or `initWorkspace`:
 
 ```js
 import { init, initWorkspace } from 'candl-charts-lite'
-import { indianMarkets } from 'candl-charts-indian-markets'
-import { cryptoMarkets } from 'candl-charts-crypto-markets'
 
-const adapters = [indianMarkets({ /* its server's address: see its README */ }), cryptoMarkets()]
+const adapters = [myMarkets()] // ChartAdapter objects: see "Writing an adapter" below
 
 const chart = init('chart', { topBar: true, adapters })
 // or several charts: initWorkspace('charts', { topBar: true, adapters })
 ```
 
-Each adapter package lists its own options in its README.
-
-```shell
-npm install github:candl-live/candl-charts-lite
-npm install github:candl-live/candl-charts-crypto-markets github:candl-live/candl-charts-indian-markets
-```
-
-Neither the chart nor the adapter packages need a key. When an adapter refuses a load (a market
-it can't find, a login it needs), the chart says so in the adapter's words. Each package sends
-anonymous usage counts (see the README's "Usage counts").
+The chart needs no key. When an adapter refuses a load (a market it can't find, a login it
+needs), the chart says so in the adapter's words. The chart sends anonymous usage counts (see
+the README's "Usage counts").
 
 ## What the chart does with them
 

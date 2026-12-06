@@ -49,15 +49,11 @@
     "test:browser:chrome": "npm run build && HEADED=1 BROWSER=chrome playwright test",
     "soak:chrome": "npm run build && HEADED=1 BROWSER=chrome CPU_PROFILE=1 node test/browser/soak.mjs",
     "demo:site": "npm run build && node scripts/build-demo-site.mjs",
-    "demo": "vite --config vite.demo.config.ts --host 127.0.0.1 --port 5190 --strictPort --open /markets.html",
-    "demo:kite": "node scripts/demo-kite.mjs",
     "postinstall": "node scripts/postinstall.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",
     "@types/node": "^22.20.5",
-    "candl-charts-crypto-markets": "github:candl-live/candl-charts-crypto-markets",
-    "candl-charts-indian-markets": "github:candl-live/candl-charts-indian-markets",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
     "vitest": "^4.1.12"

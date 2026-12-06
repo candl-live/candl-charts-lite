@@ -1,4 +1,4 @@
-// The same tests are in src/shared/ of candl-charts-crypto-markets and candl-charts-indian-markets (there with those packages' names); change them together.
+// CandL's adapter packages carry the same tests in their src/shared/ (there with those packages' names); change them together.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTelemetry, installOf } from './telemetry'
 
@@ -53,7 +53,7 @@ describe('who is sending', () => {
     expect(first?.src).toBe('runtime')
     expect(first?.id).toMatch(/^cik_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
     expect(installOf(PKG, UNSET)).toEqual(first)
-    expect(installOf('candl-charts-crypto-markets', UNSET)?.id).not.toBe(first?.id)
+    expect(installOf('another-package', UNSET)?.id).not.toBe(first?.id)
   })
 
 })

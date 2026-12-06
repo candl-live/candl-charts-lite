@@ -19,7 +19,6 @@
 | [Indicator settings](indicator-settings.md) | An indicator's inputs, line colours and visibility |
 | [Selection bar](selection-bar.md) | The bar over a selected drawing or indicator |
 | [Drawing settings](drawing-settings.md) | A drawing's style, text, coordinates and visibility; `getDrawingStyle` and `setDrawingStyle` |
-| [Running with market data](running-with-market-data.md) | Step by step: run the demo with the crypto and Indian markets packages, add them to your own app, start the Indian markets server, and fix common problems |
 | [Adapters](adapters.md) | Where the providers, their markets and the bars come from: the adapter packages, the symbol search, sessions |
 | [API_PROVIDER_KEY picker](api-provider-key.md) | The adapters' providers' keys and logins, saved in the browser |
 | [Drawing tools](drawing-tools.md) | The 63 tools, the sidebar, the magnet, saving and restoring drawings |

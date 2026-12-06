@@ -1,4 +1,4 @@
-// Shared code: the same file is in src/shared/ of candl-charts-crypto-markets and candl-charts-indian-markets (npm run check:shared compares them) and, as src/core/telemetry.ts, in candl-charts-lite; change the three together.
+// Shared code: CandL's adapter packages carry the same file in their src/shared/ (only this first line differs); change them together.
 // Anonymous usage counts (see the package's NOTICE and its README's "Usage counts").
 //
 // Who is sending is an install id, `cik_<uuid>`: a random id the package's install script

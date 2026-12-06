@@ -1,0 +1,60 @@
+candl-charts-lite
+Copyright 2026 CandL
+
+Licensed under the CandL Charts License: the PolyForm Noncommercial License
+1.0.0 with two additional conditions (the CandL logo stays on the chart; the
+usage counts below). See the LICENSE file. Noncommercial use only.
+
+Usage counts
+------------
+
+This package counts, anonymously, how it is used and sends those counts to CandL
+(https://api.candl.live/api/package-events). This note says what is counted, so
+that anyone who installs the package, or passes it on, knows. If you pass the
+package on, keep this note with it.
+
+Who is counted. Each install of the package gives itself a random id (cik_ and a
+random UUID). The package's install script (scripts/postinstall.mjs) makes it and
+writes it into the package's built files; where no install script ran, the id is
+made in the browser and kept in its localStorage. The id stands for an install of
+the package. It is not an account, a person or a machine, and CandL has no way
+to turn it into one.
+
+What is sent when the package is installed, once: the package's name and
+version, the id, whether the install ran on a CI or build machine, the operating
+system family (darwin, linux, win32) and Node's major version.
+
+What is sent from a page that uses the package: the package's name and version,
+the id, the page's hostname (a local page is sent as it is and kept as
+"localhost"), and how many times each of these happened:
+
+  - when a page uses the package: once a day per browser;
+  - when a drawing is placed: the drawing tool's name (for example trend-line);
+  - when an indicator is added: the built-in indicator's name (for example RSI);
+    an indicator of your own is counted as "custom" or "script", never by name;
+  - when a chart shows a market: its ticker, with the provider when an adapter
+    package gave it (for example binance:BTCUSDT), once per page.
+
+What is never sent: cookies, tokens, anything typed, API keys or provider
+credentials, prices or bars, drawings, the page's address beyond its hostname,
+the project's name or path, a user name or a machine name. The address a count
+comes from is used to limit how many are accepted and is not kept with the
+counts.
+
+How long it is kept: the daily counts for 90 days; an install id until a year
+after it last sent anything.
+
+Turning it off:
+
+  - telemetry: false in the package's options sends nothing from that page;
+  - CANDL_TELEMETRY=0 (or DO_NOT_TRACK=1) in the environment when the package is
+    installed sends nothing at install and marks the built files so that pages
+    send nothing either;
+  - installing with scripts off (npm install --ignore-scripts) sends nothing at
+    install;
+  - a browser that asks not to be tracked (Do Not Track or Global Privacy
+    Control) sends nothing;
+  - a browser driven by a program (an automated test, a crawler) sends nothing.
+
+Sending never holds anything up: a count that cannot be sent is dropped, and
+the package works the same with or without it.

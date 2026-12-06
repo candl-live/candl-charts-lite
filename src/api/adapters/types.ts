@@ -128,7 +128,7 @@ export interface ProviderAdapter {
   loader(ctx: ProviderContext): DataLoader
 }
 
-/** An adapter package's export, e.g. `cryptoMarkets({ candlKey })`: its providers. */
+/** An adapter package's export, e.g. `cryptoMarkets()`: its providers. */
 export interface ChartAdapter {
   id: string
   providers: readonly ProviderAdapter[]

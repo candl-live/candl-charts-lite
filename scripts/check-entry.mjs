@@ -16,8 +16,9 @@ const heavy = [
   [/node_modules\/acorn\//, 'the script parser'],
 ]
 /** kB gzip, of the readable build (the minified one in dist/browser is about a quarter smaller). 108 until the
- *  loader's time limit, saving and restoring, the page's language and the overlay canvas joined the core. */
-const ENTRY_BUDGET = 113
+ *  loader's time limit, saving and restoring, the page's language and the overlay canvas joined the core; 113 until
+ *  the chart's hooks for the usage counts did (the counting itself is a chunk fetched later). */
+const ENTRY_BUDGET = 114
 /** Chunks fetched when a chart uses them, by name (without the hash); any other chunk gets OTHER_CHUNK_BUDGET. */
 const CHUNK_BUDGETS = { 'drawing-feature': 115, 'script-runtime': 115, acorn: 45 }
 const OTHER_CHUNK_BUDGET = 15
@@ -72,6 +73,13 @@ if (fs.existsSync(umdFile)) {
   umd = `; the UMD file: ${kb(size)} gzip`
   if (size > UMD_BUDGET) problems.push(`the UMD file is ${kb(size)} gzip, past its ${UMD_BUDGET} kB budget`)
 }
+
+// The usage counts (src/core/telemetry.ts): the id scripts/postinstall.mjs replaces is in each build, written out in full.
+const BUILT_ID = 'cik_00000000-0000-0000-0000-000000000000'
+const holdsId = (folder) => fs.existsSync(folder) && fs.readdirSync(folder).some((file) => file.endsWith('.js') && fs.readFileSync(path.join(folder, file), 'utf8').includes(BUILT_ID))
+if (!holdsId(dist) && !holdsId(path.join(dist, 'chunks'))) problems.push('the ES build lacks the install id scripts/postinstall.mjs replaces')
+if (fs.existsSync(umdFile) && !fs.readFileSync(umdFile, 'utf8').includes(BUILT_ID)) problems.push('the UMD file lacks the install id scripts/postinstall.mjs replaces')
+if (fs.existsSync(path.join(dist, 'browser')) && !holdsId(path.join(dist, 'browser')) && !holdsId(path.join(dist, 'browser', 'chunks'))) problems.push('the minified build lacks the install id scripts/postinstall.mjs replaces')
 
 if (problems.length > 0) {
   console.error(`The build is not as it should be (what every page downloads is ${summary}):\n  ${problems.slice(0, 30).join('\n  ')}`)

@@ -18,6 +18,8 @@ export interface DrawingLayerDeps {
   magnet: 'off' | 'weak' | 'strong' | undefined
   /** A drawing was placed and the tool went back by itself. */
   toolChanged(): void
+  /** A drawing was placed with a tool (not copied, pasted or brought back). */
+  placed?(kind: string): void
   /** The drawings changed. */
   changed(): void
   /** A drawing was selected or let go. */
@@ -32,6 +34,7 @@ export function makeDrawingLayer(deps: DrawingLayerDeps): DrawingLayer {
     getCandles: () => candles.data,
     intervalMs: 60_000,
     onToolAutoReset: () => deps.toolChanged(),
+    onDrawingPlaced: (kind) => deps.placed?.(kind),
     paneAt: (y) => indicators.paneAt(y),
     // Drawings go on the indicator panes too, against each pane's own scale.
     paneRegions: () => indicators.paneRegions(),

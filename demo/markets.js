@@ -1,8 +1,8 @@
 // The demo with adapters: candl-charts-lite as the shell, its providers, markets and bars from the
 // two adapter packages installed as devDependencies, in a workspace of several charts and desktops,
-// each chart on its own provider and market. Open it with ?candlKey=<your CANDL_KEY> (the adapters
-// check it themselves, offline). ?kiteServer=<url> is where the indian-markets package server runs
+// each chart on its own provider and market. ?kiteServer=<url> is where the indian-markets package server runs
 // (default http://127.0.0.1:8765/kite: start it with `npm run demo:kite`). ?theme=dark or ?theme=light.
+// ?telemetry=off sends no usage counts from this page (see NOTICE); ?telemetry=<address> sends them there.
 // A page can hand its own adapters in window.candlDemoAdapters before this script runs (the tests do).
 import { initWorkspace } from 'candl-charts-lite'
 import { indianMarkets } from 'candl-charts-indian-markets'
@@ -13,24 +13,17 @@ const asked = params.get('theme')
 const theme = asked === 'dark' || asked === 'light' ? asked : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 document.documentElement.dataset.theme = theme
 
-const candlKey = (params.get('candlKey') ?? '').trim()
+const counts = (params.get('telemetry') ?? '').trim()
+const telemetry = counts === 'off' ? false : /^https?:\/\//.test(counts) ? { endpoint: counts } : true
 const kiteServer = params.get('kiteServer') || 'http://127.0.0.1:8765/kite'
 
-function note(html) {
-  const element = document.getElementById('note')
-  element.innerHTML = html
-  element.hidden = false
-  document.body.classList.add('has-note')
-}
-
-// Without a CANDL_KEY no adapter is given: the chart shows that there is no market data.
 const given = Array.isArray(window.candlDemoAdapters) ? window.candlDemoAdapters : null
-const adapters = given ?? (candlKey ? [cryptoMarkets({ candlKey }), indianMarkets({ candlKey, kiteServer })] : [])
-if (!given && !candlKey) note('No adapters: open this page with <code>?candlKey=&lt;your CANDL_KEY&gt;</code> to add the crypto and Indian markets.')
+const adapters = given ?? [cryptoMarkets({ telemetry }), indianMarkets({ telemetry, kiteServer })]
 
 const options = {
   theme,
   adapters,
+  telemetry,
   topBar: {
     items: ['symbol', 'periods', 'chartType', 'indicators', 'spacer', 'screenshot', 'fullscreen'],
     periods: [

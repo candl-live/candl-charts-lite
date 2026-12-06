@@ -8,7 +8,7 @@ const children = [
   spawn('npx', ['candl-charts-indian-markets', 'server', '--port', '8765', '--host', '127.0.0.1', '--origins', demo], { stdio: 'inherit' }),
   spawn('npx', ['vite', '--config', 'vite.demo.config.ts', '--host', '127.0.0.1', '--port', '5190', '--strictPort'], { stdio: 'inherit' }),
 ]
-console.log(`Open ${demo}/markets.html?candlKey=<your CANDL_KEY>`)
+console.log(`Open ${demo}/markets.html`)
 const stop = () => {
   for (const child of children) child.kill('SIGINT')
   process.exit(0)

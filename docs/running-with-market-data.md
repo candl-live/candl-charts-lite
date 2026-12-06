@@ -17,7 +17,6 @@ This page covers two cases: running the demo in this repository, and adding the 
 
 - **Node 20 or newer** (`node -v`).
 - **Read access to the GitHub repositories** `candl-live/candl-charts-lite`, `candl-live/candl-charts-crypto-markets` and `candl-live/candl-charts-indian-markets`. They are private, and npm installs them over SSH, so `ssh -T git@github.com` should greet you.
-- **A CANDL_KEY.** Both adapter packages refuse to run without one. They check it in the browser, offline. A key works on the sites it was issued for, and always on `localhost` and `127.0.0.1`. The chart itself (this package) needs no key.
 - **For Indian brokers, your own broker credentials:**
   - Kite: your own Kite Connect app's API key and API secret, from developers.kite.trade.
   - Dhan: your client ID and an access token.
@@ -41,11 +40,7 @@ npm install
 npm run demo
 ```
 
-This opens `http://127.0.0.1:5190/markets.html`. Add your key to the address:
-
-```
-http://127.0.0.1:5190/markets.html?candlKey=<your CANDL_KEY>
-```
+This opens `http://127.0.0.1:5190/markets.html`.
 
 1. Press the key button next to the market name and pick a crypto provider, for example Binance. These need no login.
 2. Press the market name, or just start typing on the chart, and pick a market.
@@ -66,7 +61,7 @@ This starts two things side by side, and Ctrl+C stops both:
 | The demo | `http://127.0.0.1:5190` |
 | The indian-markets package server | `http://127.0.0.1:8765`, which serves `/kite`, `/dhan` and `/groww` |
 
-The server prints `Kite redirect URL to register: http://127.0.0.1:8765/kite/callback`. Open `http://127.0.0.1:5190/markets.html?candlKey=<your CANDL_KEY>`.
+The server prints `Kite redirect URL to register: http://127.0.0.1:8765/kite/callback`. Open `http://127.0.0.1:5190/markets.html`.
 
 **Kite Connect:**
 1. In Kite's developer console, set your app's **Redirect URL** to exactly `http://127.0.0.1:8765/kite/callback`. Kite matches it exactly, so `127.0.0.1` is not `localhost` and the port must match too.
@@ -86,7 +81,7 @@ Dhan and Groww bars are built to their documentation but not yet tested with rea
 
 | Parameter | |
 |---|---|
-| `candlKey` | Your CANDL_KEY. Without it, no adapters are loaded |
+| `telemetry` | `off` sends no usage counts from the demo (see the README's "Usage counts") |
 | `kiteServer` | Where the package server's Kite routes are. Default `http://127.0.0.1:8765/kite` |
 | `theme` | `dark` or `light`. Otherwise the system's setting |
 
@@ -113,11 +108,9 @@ import { init, initWorkspace } from 'candl-charts-lite'
 import { cryptoMarkets } from 'candl-charts-crypto-markets'
 import { indianMarkets } from 'candl-charts-indian-markets'
 
-const candlKey = 'candl_…'   // your CANDL_KEY
-
 const adapters = [
-  cryptoMarkets({ candlKey }),
-  indianMarkets({ candlKey, kiteServer: 'http://127.0.0.1:8765/kite' }),
+  cryptoMarkets(),
+  indianMarkets({ kiteServer: 'http://127.0.0.1:8765/kite' }),
 ]
 
 // One chart:
@@ -129,8 +122,8 @@ const chart = init('chart', { adapters, topBar: true, drawings: { toolbar: true 
 
 | Option | |
 |---|---|
-| `cryptoMarkets({ candlKey })` | All five crypto providers |
-| `indianMarkets({ candlKey, kiteServer })` | Kite, Dhan and Groww. `kiteServer` is where the package server's Kite routes are; Dhan's and Groww's routes sit next to it (`/dhan`, `/groww`) |
+| `cryptoMarkets()` | All five crypto providers |
+| `indianMarkets({ kiteServer })` | Kite, Dhan and Groww. `kiteServer` is where the package server's Kite routes are; Dhan's and Groww's routes sit next to it (`/dhan`, `/groww`) |
 | `indianMarkets({ …, kite: false })` | Leaves a broker out (`kite`, `dhan` or `groww`) |
 
 Everything else (top bar items, layouts, indicators, session breaks and so on) is set the same way as without adapters; see [Configuration](configuration.md). How adapters plug in is in [Adapters](adapters.md).
@@ -167,8 +160,7 @@ In production, run it behind your site over https and set your Kite app's redire
 |---|---|
 | `npm install` fails with "Repository not found" or a permission error | You need read access to the three GitHub repositories, and SSH set up for GitHub |
 | `npm install` hangs while fetching from GitHub | Stop it and run it again. A slow GitHub fetch sometimes stalls |
-| "No market data: add an adapter package" | No adapters were given. In the demo, add `?candlKey=<key>` to the address |
-| A refused CANDL_KEY message | The key is missing, mistyped, expired, or not issued for this site. On `localhost` and `127.0.0.1` any valid key works |
+| "No market data: add an adapter package" | No adapters were given to `init` or `initWorkspace` |
 | "Pick a market" | The chart has no market yet, or its saved market's provider isn't installed. Search for one |
 | Kite's login page says the redirect URL doesn't match | The app's Redirect URL must be exactly what the server prints, with the same host and port |
 | The Kite login popup closes but nothing happens | The page's address isn't in the server's `--origins` list, or the popup was blocked. Allow popups for the page |

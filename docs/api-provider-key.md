@@ -2,7 +2,7 @@
 
 [← All docs](README.md)
 
-The **API_PROVIDER_KEY** is a *data provider's* credentials: a broker's or an exchange's API key, or the session its login makes. It is the person's own, typed into the chart, and kept in their browser. (candl-charts-lite needs no licence key; the adapter packages' CANDL_KEY is a different thing.)
+The **API_PROVIDER_KEY** is a *data provider's* credentials: a broker's or an exchange's API key, or the session its login makes. It is the person's own, typed into the chart, and kept in their browser. (Neither candl-charts-lite nor the adapter packages need a key of CandL's.)
 
 The picker lists **the providers of the adapters given to the chart** ([adapters](adapters.md)) and nothing else, grouped by market. The chart has no providers of its own: with no adapters it says so.
 

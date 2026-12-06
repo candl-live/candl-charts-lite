@@ -88,7 +88,7 @@ export interface ChartOptions {
   topBar?: boolean | import('./top-bar-options').TopBarOptions
   /** Which indicators the indicator menu lists (see openIndicatorMenu and setIndicatorMenu). */
   indicatorMenu?: import('./top-bar-options').IndicatorMenuOptions
-  /** The CandL logo at the chart's bottom left, a link to candl.live: true (default), false, or { show, link }. */
+  /** The CandL logo at the chart's bottom left, a link to candl.live: true (default), false, or { show, link }. The licence asks that it stays shown and linked. */
   logo?: import('./logo').LogoOptions
   /** The bar under the chart: range buttons (1D to All), Go to and a UTC clock. Default off (see setBottomBar). */
   bottomBar?: boolean | import('./top-bar-options').BottomBarOptions
@@ -100,13 +100,18 @@ export interface ChartOptions {
   selectionBar?: boolean
   /**
    * Where the markets and bars come from: installed adapter packages' exports, e.g.
-   * `[cryptoMarkets({ candlKey })]` (see docs/adapters.md). Without them the chart has no providers and no data.
+   * `[cryptoMarkets()]` (see docs/adapters.md). Without them the chart has no providers and no data.
    */
   adapters?: readonly import('./adapters/types').ChartAdapter[]
   /** The API_PROVIDER_KEY picker in the top bar: the adapters' providers and their keys, saved in this browser only. On when a provider has fields or a login. */
   apiProviderKey?: boolean | import('./ui-options').ApiProviderKeyOptions
   /** The symbol search, opened by the top bar's market: the adapters' providers' markets. On with adapters; false for none. topBar.onSymbolClick wins over it. */
   symbolSearch?: boolean | import('./adapters/types').SymbolSearchOptions
+  /**
+   * Anonymous usage counts, sent to CandL (see NOTICE and the README's "Usage counts"): that a page used the package,
+   * and which drawing tools, built-in indicators and markets were used. On by default; false for none from this chart.
+   */
+  telemetry?: boolean | { endpoint?: string }
   /**
    * Layouts and desktops on a chart of its own: with `topBar`, the layout button and the desktops menu, whose use
    * turns this chart into a workspace of several charts (this chart as chart 1; see toWorkspace), and the workspace

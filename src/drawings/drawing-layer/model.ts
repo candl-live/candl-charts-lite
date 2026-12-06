@@ -1,7 +1,7 @@
 // Constants and shapes the drawing layer modules share.
 import { formatPrice } from '../../chart/scales'
 import type { Candle } from '../../core/types'
-import type { Drawing, DrawingPoint } from '../types'
+import type { Drawing, DrawingKind, DrawingPoint } from '../types'
 import type { HandleRole } from '../tools/types'
 import { DRAWINGS_STORAGE_PREFIX } from '../storage-key'
 import type { DrawingLayer } from './index'
@@ -108,6 +108,8 @@ export interface DrawingLayerOptions {
   storageScope?: string
   onSelectionChange?: (drawing: Drawing | null) => void
   onToolAutoReset?: () => void
+  /** A drawing was placed with a tool (not copied, pasted, imported or brought back by undo). */
+  onDrawingPlaced?: (kind: DrawingKind) => void
   onDrawingsChange?: (count: number) => void
   /** The drawings could not be written to storage (full, or blocked): they stay usable in this session only. */
   onStorageFailure?: (error: unknown) => void

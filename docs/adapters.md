@@ -9,7 +9,7 @@ import { init, initWorkspace } from 'candl-charts-lite'
 import { indianMarkets } from 'candl-charts-indian-markets'
 import { cryptoMarkets } from 'candl-charts-crypto-markets'
 
-const adapters = [indianMarkets({ candlKey: CANDL_KEY /* and its server's address: see its README */ }), cryptoMarkets({ candlKey: CANDL_KEY })]
+const adapters = [indianMarkets({ /* its server's address: see its README */ }), cryptoMarkets()]
 
 const chart = init('chart', { topBar: true, adapters })
 // or several charts: initWorkspace('charts', { topBar: true, adapters })
@@ -22,9 +22,9 @@ npm install github:candl-live/candl-charts-lite
 npm install github:candl-live/candl-charts-crypto-markets github:candl-live/candl-charts-indian-markets
 ```
 
-The adapter packages ask for a CANDL_KEY and check it themselves, offline (no other package is
-needed for it). The chart itself needs no key. When an adapter refuses a load (a key it doesn't
-accept, a market it can't find), the chart says so in the adapter's words.
+Neither the chart nor the adapter packages need a key. When an adapter refuses a load (a market
+it can't find, a login it needs), the chart says so in the adapter's words. Each package sends
+anonymous usage counts unless `telemetry: false` is given (see the README's "Usage counts").
 
 ## What the chart does with them
 

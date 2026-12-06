@@ -6,7 +6,7 @@ Financial charts on canvas: candles, 112 built-in indicators (and your own, from
 
 ```shell
 npm install github:candl-live/candl-charts-lite
-# adapter packages (each asks for a CANDL_KEY, which it checks itself)
+# adapter packages (no key needed)
 npm install github:candl-live/candl-charts-crypto-markets github:candl-live/candl-charts-indian-markets
 ```
 
@@ -17,7 +17,7 @@ import { indianMarkets } from 'candl-charts-indian-markets'
 
 const chart = init('chart', {
   topBar: true,
-  adapters: [cryptoMarkets({ candlKey: CANDL_KEY }), indianMarkets({ candlKey: CANDL_KEY /* and its server's address: see its README */ })],
+  adapters: [cryptoMarkets(), indianMarkets({ /* its server's address: see its README */ })],
 })!
 chart.setPeriod({ span: 1, type: 'hour' })
 // The top bar's market opens the symbol search (each provider searched as you type); a pick loads its bars.
@@ -123,7 +123,7 @@ Things to know:
 - **What happens on install:** npm clones the repository and builds it on your machine (the `prepare` script), so `dist/` doesn't need to be in the repository. Running `npm install` inside the package itself builds it too.
 - **Access:** if the repository is private, the install works only for people who have access to it.
 - **Versions:** the command above takes the latest `main`. No releases are tagged yet; once they are, a version can be pinned with `npm install github:candl-live/candl-charts-lite#v0.1.0` (the tag's name after the `#`).
-- **Licence:** the package has no licence file yet, so permission to use it has to come from its owners.
+- **Licence:** noncommercial use only, the CandL logo stays on the chart, and the package sends anonymous usage counts. See [Licence](#licence) and [Usage counts](#usage-counts).
 
 ## Using it on your own website
 
@@ -215,6 +215,7 @@ A site that sends a `Content-Security-Policy` header has to allow what the chart
 | `script-src ... 'unsafe-eval'` | The built-in indicators. Each one is a small script the chart compiles when it is first added, on the page and in its workers | Built-in indicators show no values (the console says each "failed to load"). The chart, the drawing tools and indicators from your own function (`createCustomIndicator`) still work |
 | `worker-src blob:` | The built-in indicators' workers, which the chart starts from a `blob:` address | The workers can't start, and built-in indicators show no values |
 | `style-src ... 'unsafe-inline'` | The buttons on the chart, the bar details card, the drawing sidebar, the top, bottom and right bars, the indicator menu and the logo, whose styles the chart adds in a `<style>` element | Those are shown unstyled. The chart itself is drawn on a canvas and is not affected |
+| `connect-src https://api.candl.live` | The anonymous usage counts (see [Usage counts](#usage-counts)) | The counts aren't sent; nothing else changes |
 
 ```
 Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'
@@ -249,6 +250,33 @@ Content-Security-Policy: script-src 'self' 'unsafe-eval'; worker-src blob:; styl
 | [What a page downloads](docs/loading.md) | The core (about 83 kB gzipped), what is fetched on first use, and `chart.ready()` |
 | [API reference](docs/api.md) | Every export, method and event, with what it returns |
 | [Developing the package](docs/development.md) | Building, the tests, and the measurements |
+
+## Usage counts
+
+The package counts, anonymously, how it is used and sends the counts to CandL. [NOTICE](NOTICE) has the full account; in short:
+
+- **Who:** each install gives itself a random id when it is installed (`scripts/postinstall.mjs` writes it into the built files). Where no install script ran, the id is made in the browser. It stands for an install, not a person or an account.
+- **At install, once:** the package's name and version, the id, whether it was a CI or build machine, the operating system family and Node's major version.
+- **From a page:** the package's name and version, the id, the page's hostname, and how many times it was used (once a day per browser), which drawing tools were placed, which built-in indicators were added (your own are counted as `custom` or `script`, never by name) and which markets the charts showed (`binance:BTCUSDT`).
+- **Never:** cookies, anything typed, API keys or provider credentials, prices, drawings, or the page's address beyond its hostname.
+
+To turn it off:
+
+| Where | How |
+|---|---|
+| One page | `init('chart', { telemetry: false })` |
+| The whole install | `CANDL_TELEMETRY=0` (or `DO_NOT_TRACK=1`) in the environment when you run `npm install` |
+| The install's own message only | `npm install --ignore-scripts` (pages then count under an id made in the browser) |
+
+A browser that asks not to be tracked (Do Not Track, Global Privacy Control) and a browser driven by a program (an automated test) send nothing. A count that can't be sent is dropped; nothing waits on it.
+
+## Licence
+
+[LICENSE](LICENSE): the PolyForm Noncommercial License 1.0.0 with two additional conditions.
+
+- **Noncommercial use only.** Commercial use is not permitted; ask CandL for a commercial licence.
+- **The CandL logo stays.** The logo a chart shows, and its link to candl.live, must not be removed, hidden, replaced or unlinked.
+- **Usage counts.** The package sends the anonymous counts described above unless you turn them off.
 
 ## Running the demo
 

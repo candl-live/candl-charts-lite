@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Financial charts on canvas: init a chart, give it a data loader, and it draws.",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "git+ssh://git@github.com/candl-live/candl-charts-lite.git"
@@ -31,7 +32,10 @@
   "files": [
     "dist",
     "!dist/**/*.map",
-    "docs"
+    "docs",
+    "scripts/postinstall.mjs",
+    "LICENSE",
+    "NOTICE"
   ],
   "scripts": {
     "dev": "vite --config vite.demo.config.ts",
@@ -46,7 +50,8 @@
     "soak:chrome": "npm run build && HEADED=1 BROWSER=chrome CPU_PROFILE=1 node test/browser/soak.mjs",
     "demo:site": "npm run build && node scripts/build-demo-site.mjs",
     "demo": "vite --config vite.demo.config.ts --host 127.0.0.1 --port 5190 --strictPort --open /markets.html",
-    "demo:kite": "node scripts/demo-kite.mjs"
+    "demo:kite": "node scripts/demo-kite.mjs",
+    "postinstall": "node scripts/postinstall.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",

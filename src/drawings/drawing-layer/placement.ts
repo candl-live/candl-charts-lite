@@ -27,6 +27,7 @@ export function commitDrawing(layer: DrawingLayer, drawing: Drawing): void {
   layer.notifySelection()
   layer.tool = 'crosshair'
   layer.onToolAutoReset()
+  layer.onDrawingPlaced(drawing.kind)
   layer.repaint?.()
   // A tool whose text isn't optional is typed into as soon as it's placed.
   const textHook = toolForDrawing(drawing).text

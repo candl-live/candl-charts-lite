@@ -44,6 +44,7 @@ export class DrawingLayer implements Layer {
   readonly onSelectionChange: (drawing: Drawing | null) => void
   /** @internal */
   readonly onToolAutoReset: () => void
+  readonly onDrawingPlaced: (kind: DrawingKind) => void
   /** @internal */
   readonly onDrawingsChange: (count: number) => void
   /** @internal */
@@ -187,6 +188,7 @@ export class DrawingLayer implements Layer {
     this.currentIntervalMs = options.intervalMs
     this.onSelectionChange = options.onSelectionChange ?? (() => undefined)
     this.onToolAutoReset = options.onToolAutoReset ?? (() => undefined)
+    this.onDrawingPlaced = options.onDrawingPlaced ?? (() => undefined)
     this.onDrawingsChange = options.onDrawingsChange ?? (() => undefined)
     this.onStorageFailure = options.onStorageFailure ?? (() => undefined)
     this.onAddAlert = options.onAddAlert ?? null

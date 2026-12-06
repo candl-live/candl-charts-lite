@@ -32,6 +32,7 @@ import type { LogoOptions, LogoSettings } from './logo'
 import type { BottomBarOptions, BottomBarSettings, RightBarOptions, RightBarSettings, TopBarOptions, TopBarSettings } from './top-bar-options'
 import { parseDrawingsJson, resolveDrawingTool, supportedDrawingTools, type ChartDrawing, type DrawingOptions } from './drawings'
 import { DEFAULT_CROSSHAIR, DEFAULT_LEGEND, mergeParts, type CrosshairOptions, type CrosshairParts, type LegendOptions, type LegendParts } from './options'
+import { track } from './track'
 import { defineCustomIndicator, isBuiltinIndicator, resolveIndicator, type CustomIndicatorCalc, type CustomIndicatorOptions, type IndicatorPane } from './indicators'
 import { periodMs } from './period'
 import { applyStyles, initialSettings, REBINNED_TYPES, stylesOf, type ChartStyles, type ChartStylesInput, type ChartType } from './styles'
@@ -67,6 +68,10 @@ export class Chart {
   private indicatorsLoad: Promise<boolean> | null = null
   private precision = DEFAULT_PRICE_PRECISION
   private readonly drawingOptions: DrawingOptions
+  /** The `telemetry` option: false counts nothing for this chart. */
+  private readonly telemetry: ChartOptions['telemetry']
+  /** setState is putting saved indicators back: those aren't counted as added. */
+  private restoring = false
   private readonly allowedTools: ReadonlySet<string>
   private readonly cleanups: Array<() => void> = []
   /** Where the chart draws: the container, less the drawing sidebar when it shows. */
@@ -119,6 +124,8 @@ export class Chart {
     this.indicators = indicators
     this.crosshair = crosshair
     this.drawingOptions = options.drawings ?? {}
+    this.telemetry = options.telemetry
+    track('load', '', this.telemetry)
     const allowed = (this.drawingOptions.tools ?? supportedDrawingTools().map((tool) => tool.name))
       .map((name) => {
         const kind = resolveDrawingTool(name)
@@ -285,6 +292,7 @@ export class Chart {
   setSymbol(symbol: SymbolInfo): void {
     this.assertAlive()
     this.feed.setSymbol(symbol)
+    track('symbol_set', symbol, this.telemetry)
     this.loads.reset()
     const precision = Number.isInteger(symbol.pricePrecision) && (symbol.pricePrecision as number) >= 0
       ? (symbol.pricePrecision as number)
@@ -356,7 +364,12 @@ export class Chart {
    */
   setState(state: ChartState, options?: SetStateOptions): void {
     this.assertAlive()
-    applyState(this, state, options)
+    this.restoring = true
+    try {
+      applyState(this, state, options)
+    } finally {
+      this.restoring = false
+    }
   }
 
   /** Drop the bars and load them again from the data loader: after a failed first load, or when the data changed underneath. */
@@ -393,6 +406,7 @@ export class Chart {
     // A built-in's script (or a saved script) runs in the script engine, its own download: fetched the first time one is added.
     if (isBuiltinIndicator(definition.id) || definition.id.startsWith('script:')) void this.loadIndicatorRuntime()
     this.changed('add', instance.uid)
+    if (!this.restoring) track('indicator_add', definition.id, this.telemetry)
     return instance.uid
   }
 
@@ -940,6 +954,7 @@ export class Chart {
       surface: this.surface, candles: this.candles, indicators: this.indicators, settings: this.settings, precision: this.precision,
       intervalMs: period ? periodMs(period) : null, ticker: this.feed.getSymbol()?.ticker, magnet: this.drawingOptions.magnet,
       toolChanged: () => this.toolChanged(), cleanups: this.cleanups, selected: () => this.chrome.selected(),
+      placed: (kind) => track('drawing_add', kind, this.telemetry),
       changed: () => {
         this.toolbar?.sync()
         this.chrome.changed()

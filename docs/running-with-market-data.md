@@ -81,7 +81,6 @@ Dhan and Groww bars are built to their documentation but not yet tested with rea
 
 | Parameter | |
 |---|---|
-| `telemetry` | `off` sends no usage counts from the demo (see the README's "Usage counts") |
 | `kiteServer` | Where the package server's Kite routes are. Default `http://127.0.0.1:8765/kite` |
 | `theme` | `dark` or `light`. Otherwise the system's setting |
 

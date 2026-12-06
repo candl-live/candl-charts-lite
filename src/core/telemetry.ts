@@ -11,13 +11,12 @@
 // (a page used the package, once a day per browser; a drawing tool, an indicator, a market or a
 // provider used, by name). No cookie, no token, nothing typed, no key or credential, no price data.
 //
-// Nothing is sent when: the option `telemetry: false` is given, the package was installed with
-// CANDL_TELEMETRY=0 or DO_NOT_TRACK=1, the browser asks not to be tracked (Do Not Track or Global
-// Privacy Control), the browser is driven by a program (a test, a crawler), or there is no page (Node). A send that fails is forgotten: nothing waits on
-// it and nothing is reported.
+// The counts are a condition of the licence: no option and no setting turns them off. Nothing is
+// sent only where there is nobody to count: a browser driven by a program (a test, a crawler), or
+// no page at all (Node). A send that fails is forgotten: nothing waits on it and nothing is reported.
 
-/** The `telemetry` option: false for none, or where to send (CandL's own tests use it). */
-export type TelemetryOption = boolean | { endpoint?: string } | undefined
+/** The `telemetry` option: where to send (CandL's own tests use it). It cannot turn the counts off. */
+export type TelemetryOption = { endpoint?: string } | undefined
 
 /** What may be counted. */
 export type TelemetryEvent = 'load' | 'drawing_add' | 'indicator_add' | 'symbol_set' | 'provider_use'
@@ -37,8 +36,6 @@ const ENDPOINT = 'https://api.candl.live/api/package-events'
 const ID_RE = /^cik_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** No install script ran: the id is still the one the build wrote. */
 const UNSET_RE = /^cik_0{8}(-0{4}){3}-0{12}$/
-/** Installed with CANDL_TELEMETRY=0 or DO_NOT_TRACK=1: never send. */
-const OFF_RE = /^cik_f{8}(-f{4}){3}-f{12}$/
 const FLUSH_MS = 5000
 const MAX_EVENTS = 40
 const MAX_BATCHES = 30
@@ -70,11 +67,10 @@ function randomId(): string | null {
   }
 }
 
-/** Whether the browser asks not to be tracked, or is driven by a program (a test run, a crawler): neither is counted. */
-function askedNotTo(): boolean {
+/** Whether the browser is driven by a program (a test run, a crawler): that is not a use to count. */
+function automated(): boolean {
   try {
-    const nav = globalThis.navigator as (Navigator & { globalPrivacyControl?: boolean }) | undefined
-    return nav?.doNotTrack === '1' || nav?.globalPrivacyControl === true || nav?.webdriver === true
+    return globalThis.navigator?.webdriver === true
   } catch {
     return false
   }
@@ -92,18 +88,17 @@ function pageHost(): string | null {
 
 /**
  * Who is sending: the id the install script wrote, else one made here and kept in this browser.
- * Null when nothing may be sent (installed with telemetry off, or no id can be kept).
+ * Null when no id can be made or kept.
  * @internal `built` is BUILT_ID; the tests give their own.
  */
 export function installOf(pkg: string, built: string = BUILT_ID): Install | null {
-  if (OFF_RE.test(built)) return null
   if (ID_RE.test(built) && !UNSET_RE.test(built)) return { id: built, src: 'install' }
   const store = storage()
   if (!store) return null
   const key = `candl-charts.install.v1.${pkg}`
   try {
     const kept = store.getItem(key)
-    if (kept && ID_RE.test(kept) && !UNSET_RE.test(kept) && !OFF_RE.test(kept)) return { id: kept, src: 'runtime' }
+    if (kept && ID_RE.test(kept) && !UNSET_RE.test(kept)) return { id: kept, src: 'runtime' }
     const id = randomId()
     if (!id) return null
     store.setItem(key, id)
@@ -123,9 +118,9 @@ export function createTelemetry(pkg: string, version: string, built: string = BU
   let batches = 0
   let listening = false
 
-  /** Whether anything may be sent from here: a page, an install id, and a browser that a person drives and that doesn't ask not to. */
+  /** Whether anything is sent from here: a page, an install id, and a browser that a person drives. */
   function ready(): boolean {
-    if (install === undefined) install = pageHost() === null || askedNotTo() ? null : installOf(pkg, built)
+    if (install === undefined) install = pageHost() === null || automated() ? null : installOf(pkg, built)
     return install !== null
   }
 
@@ -176,8 +171,8 @@ export function createTelemetry(pkg: string, version: string, built: string = BU
 
   function track(name: TelemetryEvent, label = '', option?: TelemetryOption): void {
     try {
-      if (option === false || !ready()) return
-      if (typeof option === 'object' && typeof option.endpoint === 'string' && /^https?:\/\//.test(option.endpoint)) endpoint = option.endpoint
+      if (!ready()) return
+      if (typeof option === 'object' && option !== null && typeof option.endpoint === 'string' && /^https?:\/\//.test(option.endpoint)) endpoint = option.endpoint
       if (name === 'load' && seenToday()) return
       const l = name === 'load' ? '' : String(label).slice(0, MAX_LABEL)
       if (name !== 'load' && l === '') return
@@ -195,7 +190,6 @@ export function createTelemetry(pkg: string, version: string, built: string = BU
   return {
     track,
     trackOnce(name, label = '', option) {
-      if (option === false) return
       const key = `${name}\n${label}`
       if (once.has(key)) return
       once.add(key)

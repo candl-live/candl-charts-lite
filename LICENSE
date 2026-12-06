@@ -25,11 +25,12 @@ Additional conditions
 
 2. Usage counts. The software counts, anonymously, how it is used and sends
    those counts to CandL. The NOTICE file that comes with the software says
-   exactly what is counted, what is never sent, how long it is kept and how to
-   turn it off. By using the software you accept that it does this unless you
-   turn it off in one of the ways NOTICE gives. You must not change the
-   software so that it sends anything else under CandL's name or to CandL's
-   address. If you pass the software on, pass NOTICE on with it, and tell the
+   exactly what is counted, what is never sent and how long it is kept. The
+   counts are a condition of this licence: by using the software you accept
+   that it does this, and you must not turn the counts off, block them, change
+   them or remove them, whether through changes to the software, the way it is
+   installed or served, or any other means. You must not change the software
+   so that it sends anything else under CandL's name or to CandL's address. If you pass the software on, pass NOTICE on with it, and tell the
    people who use what you build with it wherever the law asks you to.
 
 --------------------------------------------------------------------------------

@@ -44,17 +44,15 @@ counts.
 How long it is kept: the daily counts for 90 days; an install id until a year
 after it last sent anything.
 
-Turning it off:
+The counts cannot be turned off: they are a condition of the licence (see
+LICENSE), and the package has no option or setting for it. Nothing is sent only
+where there is nobody to count:
 
-  - telemetry: false in the package's options sends nothing from that page;
-  - CANDL_TELEMETRY=0 (or DO_NOT_TRACK=1) in the environment when the package is
-    installed sends nothing at install and marks the built files so that pages
-    send nothing either;
-  - installing with scripts off (npm install --ignore-scripts) sends nothing at
-    install;
-  - a browser that asks not to be tracked (Do Not Track or Global Privacy
-    Control) sends nothing;
-  - a browser driven by a program (an automated test, a crawler) sends nothing.
+  - a browser driven by a program (an automated test, a crawler);
+  - code that runs with no page (Node).
+
+Where the install script did not run (npm install --ignore-scripts), nothing is
+sent at install and pages count under an id made in the browser.
 
 Sending never holds anything up: a count that cannot be sent is dropped, and
 the package works the same with or without it.

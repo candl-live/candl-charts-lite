@@ -109,9 +109,10 @@ export interface ChartOptions {
   symbolSearch?: boolean | import('./adapters/types').SymbolSearchOptions
   /**
    * Anonymous usage counts, sent to CandL (see NOTICE and the README's "Usage counts"): that a page used the package,
-   * and which drawing tools, built-in indicators and markets were used. On by default; false for none from this chart.
+   * and which drawing tools, built-in indicators and markets were used. Always on (the licence asks for it): this
+   * only says where they are sent, which CandL's own tests use.
    */
-  telemetry?: boolean | { endpoint?: string }
+  telemetry?: { endpoint?: string }
   /**
    * Layouts and desktops on a chart of its own: with `topBar`, the layout button and the desktops menu, whose use
    * turns this chart into a workspace of several charts (this chart as chart 1; see toWorkspace), and the workspace

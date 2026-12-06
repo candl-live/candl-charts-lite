@@ -260,15 +260,7 @@ The package counts, anonymously, how it is used and sends the counts to CandL. [
 - **From a page:** the package's name and version, the id, the page's hostname, and how many times it was used (once a day per browser), which drawing tools were placed, which built-in indicators were added (your own are counted as `custom` or `script`, never by name) and which markets the charts showed (`binance:BTCUSDT`).
 - **Never:** cookies, anything typed, API keys or provider credentials, prices, drawings, or the page's address beyond its hostname.
 
-To turn it off:
-
-| Where | How |
-|---|---|
-| One page | `init('chart', { telemetry: false })` |
-| The whole install | `CANDL_TELEMETRY=0` (or `DO_NOT_TRACK=1`) in the environment when you run `npm install` |
-| The install's own message only | `npm install --ignore-scripts` (pages then count under an id made in the browser) |
-
-A browser that asks not to be tracked (Do Not Track, Global Privacy Control) and a browser driven by a program (an automated test) send nothing. A count that can't be sent is dropped; nothing waits on it.
+The counts are a condition of the [licence](LICENSE) and cannot be turned off: there is no option or setting for it. Only a browser driven by a program (an automated test, a crawler) and code with no page (Node) send nothing. Where the install script didn't run (`npm install --ignore-scripts`), pages count under an id made in the browser. A count that can't be sent is dropped; nothing waits on it.
 
 ## Licence
 

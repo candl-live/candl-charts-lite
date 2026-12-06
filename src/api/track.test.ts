@@ -20,8 +20,8 @@ describe('what a chart counts', () => {
     expect(indicatorLabel('My Edge v2')).toBe('custom')
   })
 
-  it('nothing is counted, or even loaded, for a chart with telemetry: false, and counting never throws where there is no page', () => {
-    expect(() => track('load', '', false)).not.toThrow()
+  it('counting never throws where there is no page', () => {
+    expect(() => track('load', '', undefined)).not.toThrow()
     expect(() => track('symbol_set', { ticker: 'BTCUSDT' }, undefined)).not.toThrow()
   })
 })

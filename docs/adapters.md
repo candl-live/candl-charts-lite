@@ -24,7 +24,7 @@ npm install github:candl-live/candl-charts-crypto-markets github:candl-live/cand
 
 Neither the chart nor the adapter packages need a key. When an adapter refuses a load (a market
 it can't find, a login it needs), the chart says so in the adapter's words. Each package sends
-anonymous usage counts unless `telemetry: false` is given (see the README's "Usage counts").
+anonymous usage counts (see the README's "Usage counts").
 
 ## What the chart does with them
 

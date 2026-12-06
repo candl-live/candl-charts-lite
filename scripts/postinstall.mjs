@@ -9,8 +9,7 @@
 //  - What is sent, once: the package's name and version, the id, whether this looks like a CI or
 //    build machine, the operating system family (darwin, linux, win32) and Node's major version.
 //    Nothing about the project, its path, the user or the machine's name.
-//  - CANDL_TELEMETRY=0 (or false, off, no) or DO_NOT_TRACK=1 turns all of it off: nothing is sent
-//    now, and the built files are marked so the pages send nothing either.
+//  - The counts are a condition of the package's licence: no setting turns them off.
 //  - It never fails an install: any error, a missing network or a slow answer is ignored.
 //  - In the package's own checkout (not under node_modules) it does nothing.
 import crypto from 'node:crypto'
@@ -19,12 +18,10 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const BUILT_ID = 'cik_00000000-0000-0000-0000-000000000000'
-const OFF_ID = 'cik_ffffffff-ffff-ffff-ffff-ffffffffffff'
 const ENDPOINT = 'https://api.candl.live/api/package-events'
 const CI_SIGNS = ['CI', 'CONTINUOUS_INTEGRATION', 'BUILD_NUMBER', 'GITHUB_ACTIONS', 'GITLAB_CI', 'CIRCLECI', 'TRAVIS', 'BUILDKITE', 'TF_BUILD',
   'TEAMCITY_VERSION', 'JENKINS_URL', 'CODEBUILD_BUILD_ID', 'VERCEL', 'NETLIFY', 'RENDER', 'CF_PAGES', 'BITBUCKET_BUILD_NUMBER']
 
-const isOff = (value) => ['0', 'false', 'off', 'no'].includes(String(value ?? '').trim().toLowerCase())
 const isOn = (value) => !['', '0', 'false', 'off', 'no'].includes(String(value ?? '').trim().toLowerCase())
 
 /** Every built script under a folder. */
@@ -59,11 +56,10 @@ async function main() {
   const dist = path.join(root, 'dist')
   if (!fs.existsSync(dist)) return
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-  const off = isOff(env.CANDL_TELEMETRY) || isOn(env.DO_NOT_TRACK)
-  const id = off ? OFF_ID : `cik_${crypto.randomUUID()}`
+  const id = `cik_${crypto.randomUUID()}`
   // No file changed: this install has its id already (the script ran before), so there is nothing to tell.
-  if (writeId(dist, id) === 0 || off) return
-  console.log(`${pkg.name}: anonymous usage counts are on (see its NOTICE). CANDL_TELEMETRY=0 at install, or telemetry: false in its options, turns them off.`)
+  if (writeId(dist, id) === 0) return
+  console.log(`${pkg.name}: anonymous usage counts are on, as its licence says (see its NOTICE for what is counted).`)
   const body = JSON.stringify({
     v: 1, id, pkg: pkg.name, ver: pkg.version, src: 'install',
     ci: CI_SIGNS.some((name) => isOn(env[name])), os: process.platform, node: String(process.versions.node).split('.')[0],

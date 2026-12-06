@@ -2,7 +2,7 @@
 // two adapter packages installed as devDependencies, in a workspace of several charts and desktops,
 // each chart on its own provider and market. ?kiteServer=<url> is where the indian-markets package server runs
 // (default http://127.0.0.1:8765/kite: start it with `npm run demo:kite`). ?theme=dark or ?theme=light.
-// ?telemetry=off sends no usage counts from this page (see NOTICE); ?telemetry=<address> sends them there.
+// ?telemetry=<address> sends this page's usage counts there (see NOTICE).
 // A page can hand its own adapters in window.candlDemoAdapters before this script runs (the tests do).
 import { initWorkspace } from 'candl-charts-lite'
 import { indianMarkets } from 'candl-charts-indian-markets'
@@ -14,7 +14,7 @@ const theme = asked === 'dark' || asked === 'light' ? asked : matchMedia('(prefe
 document.documentElement.dataset.theme = theme
 
 const counts = (params.get('telemetry') ?? '').trim()
-const telemetry = counts === 'off' ? false : /^https?:\/\//.test(counts) ? { endpoint: counts } : true
+const telemetry = /^https?:\/\//.test(counts) ? { endpoint: counts } : undefined
 const kiteServer = params.get('kiteServer') || 'http://127.0.0.1:8765/kite'
 
 const given = Array.isArray(window.candlDemoAdapters) ? window.candlDemoAdapters : null

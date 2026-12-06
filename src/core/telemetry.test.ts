@@ -7,7 +7,6 @@ import { createTelemetry, installOf } from './telemetry'
 
 const INSTALLED = 'cik_1b4e28ba-2fa1-41d2-883f-0016d3cca427'
 const UNSET = 'cik_00000000-0000-0000-0000-000000000000'
-const OFF = 'cik_ffffffff-ffff-ffff-ffff-ffffffffffff'
 const PKG = 'candl-charts-lite'
 
 let fetched: ReturnType<typeof vi.fn>
@@ -57,10 +56,6 @@ describe('who is sending', () => {
     expect(installOf('candl-charts-crypto-markets', UNSET)?.id).not.toBe(first?.id)
   })
 
-  it('is nobody when the package was installed with telemetry off', () => {
-    expect(installOf(PKG, OFF)).toBeNull()
-    expect(localStorage.length).toBe(0)
-  })
 })
 
 describe('the usage counts', () => {
@@ -151,30 +146,27 @@ describe('the usage counts', () => {
 })
 
 describe('nothing is sent', () => {
-  const nothing = (telemetry: ReturnType<typeof createTelemetry>, option?: false) => {
-    telemetry.track('load', '', option)
-    telemetry.track('provider_use', 'binance', option)
-    telemetry.trackOnce('symbol_set', 'binance:BTCUSDT', option)
+  const nothing = (telemetry: ReturnType<typeof createTelemetry>) => {
+    telemetry.track('load', '')
+    telemetry.track('provider_use', 'binance')
+    telemetry.trackOnce('symbol_set', 'binance:BTCUSDT')
     telemetry.flush()
     vi.advanceTimersByTime(60_000)
     expect(fetched).not.toHaveBeenCalled()
   }
 
-  it('with telemetry: false', () => {
-    nothing(createTelemetry(PKG, '1.2.3', INSTALLED), false)
-    expect(localStorage.length).toBe(0)
-  })
-
-  it('when the package was installed with telemetry off', () => {
-    nothing(createTelemetry(PKG, '1.2.3', OFF))
-    expect(localStorage.length).toBe(0)
-  })
-
-  it('when the browser asks not to be tracked', () => {
-    vi.stubGlobal('navigator', { doNotTrack: '1' })
-    nothing(createTelemetry(PKG, '1.2.3', INSTALLED))
-    vi.stubGlobal('navigator', { globalPrivacyControl: true })
-    nothing(createTelemetry(PKG, '1.2.3', INSTALLED))
+  it('is never turned off: not by an option of false (from a page not checked by types), an install marked off, or a browser asking not to be tracked', () => {
+    const sends = (telemetry: ReturnType<typeof createTelemetry>, option?: unknown) => {
+      fetched.mockClear()
+      telemetry.track('provider_use', 'binance', option as undefined)
+      telemetry.flush()
+      expect(fetched).toHaveBeenCalledTimes(1)
+    }
+    sends(createTelemetry(PKG, '1.2.3', INSTALLED), false)
+    // What an older install script wrote for "off" is no install id: the page makes its own.
+    sends(createTelemetry(PKG, '1.2.3', 'cik_ffffffff-ffff-ffff-ffff-ffffffffffff'))
+    vi.stubGlobal('navigator', { doNotTrack: '1', globalPrivacyControl: true, webdriver: false })
+    sends(createTelemetry(PKG, '1.2.3', INSTALLED))
   })
 
   it('from a browser a program drives (a test run, a crawler)', () => {

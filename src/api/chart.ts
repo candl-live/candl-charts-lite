@@ -68,7 +68,7 @@ export class Chart {
   private indicatorsLoad: Promise<boolean> | null = null
   private precision = DEFAULT_PRICE_PRECISION
   private readonly drawingOptions: DrawingOptions
-  /** The `telemetry` option: false counts nothing for this chart. */
+  /** The `telemetry` option: where this chart's counts are sent. */
   private readonly telemetry: ChartOptions['telemetry']
   /** setState is putting saved indicators back: those aren't counted as added. */
   private restoring = false

@@ -63,7 +63,7 @@ export function drawPane(
   drawLevels(ctx, indicator, frame, scale, 0, frame.plotWidth)
   for (const output of indicator.outputs) drawIndicatorOutput(ctx, output, from, to, frame, scale)
   for (const output of indicator.outputs) if (output.priceLine) drawPlotPriceLine(ctx, output, frame, scale, lastBar)
-  if (indicator.shapes) drawShapes(ctx, indicator.shapes, frame, scale, from, to, null, frame.plotWidth)
+  if (indicator.shapes) drawShapes(ctx, indicator.shapes, frame, scale, from, to, null, frame.plotWidth, { top: top + 1, height: Math.max(0, height - 1) })
   ctx.restore()
 
   ctx.font = scaleFont(frame.settings.scaleTextSize - 1)

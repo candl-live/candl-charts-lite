@@ -5,6 +5,7 @@ import type { Layer, PaneScaleHandle, PriceExtents, SurfaceFrame } from '../../s
 import type { CustomIndicatorScript, CustomIndicatorStatus } from '../custom-ids'
 import { definedIndicator, onDefinedIndicatorsChange } from '../extras'
 import { presetRuntime, type ScriptRuntime } from '../script-runtime-slot'
+import { setTableDrawer } from '../shapes-render'
 import { effectivePlacement, isOnInterval, paneSideOf, type ComputedIndicator, type IndicatorInstance } from '../runtime'
 import { dividersOf, layoutPanes, sequenceOf, type PaneLayout } from '../../panes/pane-layout'
 import type { ScriptDataset, ScriptPool } from '../scripting/pool'
@@ -105,6 +106,7 @@ export class IndicatorLayer implements Layer {
   attachRuntime(runtime: ScriptRuntime): void {
     if (this.runtime || this.destroyed) return
     this.runtime = runtime
+    setTableDrawer(runtime.drawTables)
     this.pool = runtime.retainScriptPool()
     this.dataset = new runtime.ScriptDataset()
     this.candlesDirty = 'full'

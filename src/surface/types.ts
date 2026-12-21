@@ -43,6 +43,8 @@ export interface SurfaceFrame {
   percentBaseline?: number | null
   /** How the price axis reads: with a base price, as a percent change or an index from 100. */
   priceMode?: PriceMode
+  /** How much of the plot's left edge a floating sidebar covers (CSS px); 0 or absent: none. */
+  coveredLeft?: number
 }
 
 /** An indicator pane's own value scale, adjusted by hand as the price

@@ -323,7 +323,7 @@ function start(layer: IndicatorLayer, run: ScriptRun, flight: Flight, context: R
       })
       book.held.set(uid, { key: flight.key, runKey: flight.runKey })
       if (preview) {
-        const shapeCount = result.shapes ? result.shapes.markers.length + result.shapes.lines.length + result.shapes.labels.length + result.shapes.boxes.length : 0
+        const shapeCount = result.shapes ? result.shapes.markers.length + result.shapes.lines.length + result.shapes.labels.length + result.shapes.boxes.length + (result.shapes.tables?.length ?? 0) : 0
         const empty = outputs.length === 0 && result.levels.length === 0 && shapeCount === 0
         layer.emitCustomStatus(empty
           ? { scriptId: preview.id, state: 'error', message: 'No output. Call plot(), histogram(), fill(), hline() or a shape function.' }

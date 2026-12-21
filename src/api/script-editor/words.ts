@@ -22,7 +22,7 @@ export const ENGLISH = {
   popupScriptActive: '{count} active',
   popupScriptLanguage: 'JavaScript',
   popupScriptReadOnly: 'read-only',
-  popupScriptHint: 'ta.* · input.* · plot · histogram · fill · hline · plotshape · line · label · box',
+  popupScriptHint: 'ta.* · input.* · plot · histogram · fill · hline · plotshape · line · label · box · table',
   popupScriptCode: 'Script code',
   popupScriptKeys: 'Tab indents, Shift+Tab outdents. Press Escape, then Tab, to leave the code. Ctrl+S or Cmd+S saves.',
   popupScriptAdd: 'Add {name}',

@@ -163,7 +163,7 @@ export interface ScriptRawResult {
   outputs: Record<string, unknown>[]
   levels: Record<string, unknown>[]
   fills: Record<string, unknown>[]
-  shapes: { markers: Record<string, unknown>[]; lines: Record<string, unknown>[]; labels: Record<string, unknown>[]; boxes: Record<string, unknown>[] }
+  shapes: { markers: Record<string, unknown>[]; lines: Record<string, unknown>[]; labels: Record<string, unknown>[]; boxes: Record<string, unknown>[]; tables: Record<string, unknown>[] }
   /** The other markets and time frames the script asked for (request()); empty when it asked for none. */
   requests: ScriptRequest[]
   /** The conditions the script raised (alertcondition(), alert()). */
@@ -197,7 +197,7 @@ interface InputOptions {
 // (see worker.ts), this is the second layer.
 const SCRIPT_PARAMS = [
   'input', 'ta', 'math', 'na', 'nz', 'plot', 'histogram', 'fill', 'hline', 'bgfill',
-  'plotshape', 'marker', 'line', 'label', 'box', 'barcolor',
+  'plotshape', 'marker', 'line', 'label', 'box', 'table', 'barcolor',
   // The classic: a tint behind each bar, a character or an arrow on bars, and color, text and whole-series helpers.
   'bgcolor', 'plotchar', 'plotarrow', 'array', 'color', 'str',
   'request', 'strategy', 'alertcondition', 'alert', 'plotHistogram',
@@ -498,7 +498,7 @@ function execute(
   const outputs: Record<string, unknown>[] = []
   const levels: Record<string, unknown>[] = []
   const fills: Record<string, unknown>[] = []
-  const shapes: ScriptRawResult['shapes'] = { markers: [], lines: [], labels: [], boxes: [] }
+  const shapes: ScriptRawResult['shapes'] = { markers: [], lines: [], labels: [], boxes: [], tables: [] }
   // Each run gets its own copies: a script that writes into `close` must not
   // change what the next script on this worker sees.
   const columns: ScriptColumns = {
@@ -634,6 +634,8 @@ function execute(
   }
   const labelShape = (index: unknown, price: unknown, text: unknown, options?: unknown): void => push('labels', { ...opts(options), ...earlierLabelOptions(opts(options)), index, price, text })
   const box = (i1: unknown, p1: unknown, i2: unknown, p2: unknown, options?: unknown): void => push('boxes', { ...opts(options), ...earlierBoxOptions(opts(options)), i1, p1, i2, p2 })
+  /** A table pinned to a place on the pane (`position`: 'top_right' …), `rows` a list of rows of cells. */
+  const table = (options?: unknown): void => push('tables', opts(options))
   /**
    * Plotshape: a marker on every bar where `cond` is truthy.
    * location 'abovebar' | 'belowbar' | 'absolute' (at `price[i]`, a series); the classic 'above' and 'below'
@@ -839,7 +841,7 @@ function execute(
   const ta = Object.freeze({ ...TA, ...boundTa(columns, TA as unknown as EngineTa) })
   compiled(
     input, ta, MATH, taLib.na, taLib.nz, plot, histogram, fill, hline, bgfill,
-    plotshape, marker, line, labelShape, box, barcolor,
+    plotshape, marker, line, labelShape, box, table, barcolor,
     bgcolor, plotchar, plotarrow, ARRAY_API, COLOR_API, STR_API,
     request, strategy, alertcondition, alert, histogram,
     SERIES_HELPERS.hist, SERIES_HELPERS.scan, SERIES_HELPERS.fold, SERIES_HELPERS.iff, barIndex, barstate,

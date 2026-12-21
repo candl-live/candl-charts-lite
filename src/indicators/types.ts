@@ -74,6 +74,9 @@ export interface IndicatorLevelFill {
   opacity: number
 }
 
+/** How big a script's text is drawn: 'normal' is the size shapes always had. */
+export type TextSize = 'tiny' | 'small' | 'normal' | 'large' | 'huge'
+
 export type MarkerShape = 'triangleUp' | 'triangleDown' | 'arrowUp' | 'arrowDown' | 'circle' | 'cross' | 'diamond' | 'square' | 'labelUp' | 'labelDown' | 'flag' | 'char'
 
 /** A mark on one bar: above/below the candle, or at a price. */
@@ -89,6 +92,7 @@ export interface IndicatorMarker {
   tip?: boolean
   /** The 'char' shape's character (plotchar): one or two of them. */
   char?: string
+  textSize?: TextSize
 }
 
 /** A segment between two (bar, price) points; bar indices may be past the last candle. */
@@ -111,6 +115,7 @@ export interface IndicatorLabel {
   textColor: string
   /** Where the label sits relative to its point. */
   anchor: 'above' | 'below' | 'center' | 'left' | 'right'
+  textSize?: TextSize
 }
 
 export interface IndicatorBox {
@@ -123,6 +128,35 @@ export interface IndicatorBox {
   fillOpacity: number
   text?: string
   textColor?: string
+  textSize?: TextSize
+  /** Where the text sits in the box; unset: top left, as it always did. */
+  textAlign?: 'left' | 'center' | 'right'
+  textValign?: 'top' | 'middle' | 'bottom'
+}
+
+export type TablePosition =
+  | 'top_left' | 'top_center' | 'top_right'
+  | 'middle_left' | 'middle_center' | 'middle_right'
+  | 'bottom_left' | 'bottom_center' | 'bottom_right'
+
+export interface IndicatorTableCell {
+  text: string
+  textColor?: string
+  /** The cell's background; unset: the table's. */
+  bg?: string
+  /** How many columns the cell takes (a header across the table). */
+  span: number
+  align: 'left' | 'center' | 'right'
+}
+
+/** A table pinned to a place on the pane: it stays there while the chart scrolls and zooms. */
+export interface IndicatorTable {
+  position: TablePosition
+  rows: IndicatorTableCell[][]
+  bg?: string
+  border?: string
+  textColor?: string
+  textSize: TextSize
 }
 
 /** Drawings an indicator places on the chart (zig zag lines, fractal markers, pivot labels…). */
@@ -131,6 +165,8 @@ export interface IndicatorShapes {
   lines: IndicatorLine[]
   labels: IndicatorLabel[]
   boxes: IndicatorBox[]
+  /** Tables pinned to the pane (screen space, not price and bars). */
+  tables?: IndicatorTable[]
 }
 
 /** A condition a script raises with alertcondition(): the bars on which it holds. */

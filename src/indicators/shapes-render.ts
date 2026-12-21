@@ -1,11 +1,24 @@
 import type { Candle } from '../core/types'
 import type { PriceScale } from '../chart/scales'
 import { blend, ensureContrast, fillTextWithHalo } from '../chart/contrast'
-import { FONT_FAMILY, SMALL_FONT } from '../chart/themes'
+import { FONT_FAMILY } from '../chart/themes'
 import type { SurfaceFrame } from '../surface/types'
-import type { IndicatorBox, IndicatorLabel, IndicatorLine, IndicatorMarker, IndicatorShapes } from './types'
+import type { IndicatorBox, IndicatorLabel, IndicatorLine, IndicatorMarker, IndicatorShapes, TextSize } from './types'
+import type { drawTables } from './table-render'
+import { TEXT_PX, textFont } from './text-size'
 
 const DASH: Record<IndicatorLine['dash'], number[]> = { solid: [], dashed: [5, 4], dotted: [1, 3] }
+
+/**
+ * What draws tables. Only scripts make tables, so it comes with the script
+ * runtime (a chunk fetched later): the indicator layer hands it over with the
+ * runtime, and nothing a page downloads first grows for it.
+ */
+let tableDrawer: typeof drawTables | null = null
+
+export function setTableDrawer(drawer: typeof drawTables): void {
+  tableDrawer = drawer
+}
 
 /**
  * Draws an indicator's shapes (markers, lines, labels, boxes), culled to the
@@ -21,6 +34,9 @@ export function drawShapes(
   to: number,
   candles: readonly Candle[] | null,
   plotWidth: number,
+  /** The pane's top and height: where its tables are pinned. Unset: no tables are drawn.
+   *  `main`: the price chart, whose bottom left the CandL logo holds. */
+  area?: { top: number; height: number; main?: boolean },
 ): void {
   ctx.save()
   for (const box of shapes.boxes) {
@@ -39,6 +55,8 @@ export function drawShapes(
     if (label.index < from - 1 || label.index > to + 1) continue
     drawLabel(ctx, label, frame.ts.centerX(label.index), scale.priceToY(label.price), frame.colors.bg)
   }
+  // Last, over everything else the indicator drew: they hold readings, not marks on bars.
+  if (area && tableDrawer && shapes.tables?.length) tableDrawer(ctx, shapes.tables, { left: frame.coveredLeft ?? 0, top: area.top, width: plotWidth - (frame.coveredLeft ?? 0), height: area.height, ...(area.main ? { logo: true } : {}) }, frame.colors)
   ctx.restore()
 }
 
@@ -60,13 +78,17 @@ function drawBox(ctx: CanvasRenderingContext2D, box: IndicatorBox, frame: Surfac
     ctx.strokeRect(Math.round(x1) + 0.5, Math.round(y1) + 0.5, Math.round(x2 - x1), Math.round(y2 - y1))
   }
   if (box.text) {
-    ctx.font = SMALL_FONT
+    ctx.font = textFont(box.textSize)
     // Script colours are anyone's choice: shade the text until it reads on the box.
     const behind = box.fill ? blend(box.fill, frame.colors.bg, box.fillOpacity) : frame.colors.bg
     ctx.fillStyle = ensureContrast(box.textColor ?? box.border ?? frame.colors.text, behind)
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'top'
-    fillTextWithHalo(ctx, box.text, x1 + 4, y1 + 3, behind)
+    const align = box.textAlign ?? 'left'
+    const valign = box.textValign ?? 'top'
+    ctx.textAlign = align
+    ctx.textBaseline = valign
+    const x = align === 'left' ? x1 + 4 : align === 'right' ? x2 - 4 : (x1 + x2) / 2
+    const y = valign === 'top' ? y1 + 3 : valign === 'bottom' ? y2 - 3 : (y1 + y2) / 2
+    fillTextWithHalo(ctx, box.text, x, y, behind)
   }
 }
 
@@ -186,11 +208,12 @@ function drawMarker(ctx: CanvasRenderingContext2D, marker: IndicatorMarker, fram
         color: marker.color,
         textColor: marker.textColor ?? '#ffffff',
         anchor: marker.shape === 'labelUp' ? 'below' : 'above',
+        ...(marker.textSize ? { textSize: marker.textSize } : {}),
       }, x, marker.shape === 'labelUp' ? y - half : y + half, frame.colors.bg)
       return
   }
   if (marker.text) {
-    ctx.font = SMALL_FONT
+    ctx.font = textFont(marker.textSize)
     ctx.fillStyle = ensureContrast(marker.textColor ?? marker.color, frame.colors.bg)
     ctx.textAlign = 'center'
     ctx.textBaseline = textBelow ? 'top' : 'bottom'
@@ -200,10 +223,10 @@ function drawMarker(ctx: CanvasRenderingContext2D, marker: IndicatorMarker, fram
 
 /** A filled tag with a pointer toward its point (the usual label style). */
 function drawLabel(ctx: CanvasRenderingContext2D, label: IndicatorLabel, x: number, y: number, background: string): void {
-  ctx.font = SMALL_FONT
-  const { lines, textWidth } = labelLayout(ctx, label.text)
+  ctx.font = textFont(label.textSize)
+  const { lines, textWidth } = labelLayout(ctx, label.text, label.textSize)
   const width = textWidth + 10
-  const lineHeight = 13
+  const lineHeight = TEXT_PX[label.textSize ?? 'normal'] + 3
   const height = lines.length * lineHeight + 6
   const pointer = label.anchor === 'center' ? 0 : 5
   let left = x - width / 2
@@ -248,15 +271,16 @@ function trim<V>(cache: Map<string, V>): void {
 
 const labelLayouts = new Map<string, { lines: string[]; textWidth: number }>()
 
-/** A label's lines (six at most) and the width of its widest, measured once per text: labels are drawn every frame, their text rarely changes. */
-function labelLayout(ctx: CanvasRenderingContext2D, text: string): { lines: string[]; textWidth: number } {
-  let layout = labelLayouts.get(text)
+/** A label's lines (six at most) and the width of its widest, measured once per text and size: labels are drawn every frame, their text rarely changes. */
+function labelLayout(ctx: CanvasRenderingContext2D, text: string, size: TextSize | undefined): { lines: string[]; textWidth: number } {
+  const key = size && size !== 'normal' ? `${size}\u0000${text}` : text
+  let layout = labelLayouts.get(key)
   if (!layout) {
     const lines = text.split('\n').slice(0, 6)
     let textWidth = 0
     for (const line of lines) textWidth = Math.max(textWidth, ctx.measureText(line).width)
     layout = { lines, textWidth }
-    labelLayouts.set(text, layout)
+    labelLayouts.set(key, layout)
     trim(labelLayouts)
   }
   return layout

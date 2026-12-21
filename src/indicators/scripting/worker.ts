@@ -59,11 +59,25 @@ const OUTPUT_FIELDS = ['name', 'color', 'style', 'lineWidth', 'lineStyle', 'upCo
 const LEVEL_FIELDS = ['value', 'dash', 'name', 'color'] as const
 const FILL_FIELDS = ['from', 'to', 'color', 'opacity'] as const
 const SHAPE_FIELDS = {
-  markers: ['index', 'position', 'price', 'shape', 'color', 'text', 'textColor', 'tip', 'char'],
+  markers: ['index', 'position', 'price', 'shape', 'color', 'text', 'textColor', 'tip', 'char', 'textSize'],
   lines: ['i1', 'p1', 'i2', 'p2', 'color', 'width', 'dash', 'extend'],
-  labels: ['index', 'price', 'text', 'color', 'textColor', 'anchor'],
-  boxes: ['i1', 'p1', 'i2', 'p2', 'border', 'fill', 'fillOpacity', 'text', 'textColor'],
+  labels: ['index', 'price', 'text', 'color', 'textColor', 'anchor', 'textSize'],
+  boxes: ['i1', 'p1', 'i2', 'p2', 'border', 'fill', 'fillOpacity', 'text', 'textColor', 'textSize', 'textAlign', 'textValign'],
+  tables: ['position', 'bg', 'border', 'textColor', 'textSize'],
 } as const
+const TABLE_CELL_FIELDS = ['text', 'textColor', 'bg', 'span', 'align'] as const
+
+/** A table's fields and its rows of cells, each a plain value; rows past what the page keeps aren't sent. */
+function plainTable(entry: unknown): Record<string, unknown> {
+  const plain = pick(entry, SHAPE_FIELDS.tables)
+  const rows = entry && typeof entry === 'object' ? (entry as Record<string, unknown>).rows : undefined
+  if (Array.isArray(rows)) {
+    plain.rows = rows.slice(0, 61).map((row) => (Array.isArray(row)
+      ? row.slice(0, 11).map((cell) => (cell && typeof cell === 'object' ? pick(cell, TABLE_CELL_FIELDS) : plainValue(cell) ?? ''))
+      : row))
+  }
+  return plain
+}
 
 /** A number, a true/false or a text (cut to TEXT_MAX) as it is; anything else a script put there is left out. */
 function plainValue(value: unknown): number | boolean | string | undefined {
@@ -263,6 +277,7 @@ function handle(data: Record<string, unknown>): void {
         lines: raw.shapes.lines.map((shape) => pick(shape, SHAPE_FIELDS.lines)),
         labels: raw.shapes.labels.map((shape) => pick(shape, SHAPE_FIELDS.labels)),
         boxes: raw.shapes.boxes.map((shape) => pick(shape, SHAPE_FIELDS.boxes)),
+        tables: raw.shapes.tables.map(plainTable),
       }
       // The conditions: one byte a bar. The strategy's equity goes as a Float64Array like the plots do.
       const alerts = raw.alerts.map((alert) => {

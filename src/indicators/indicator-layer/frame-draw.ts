@@ -84,7 +84,7 @@ export function render(layer: IndicatorLayer, ctx: CanvasRenderingContext2D, fra
       const end = layer.drawEnd(indicator, to)
       for (const output of indicator.outputs) drawIndicatorOutput(ctx, output, from, end, frame, scale)
       for (const output of indicator.outputs) if (output.priceLine) drawPlotPriceLine(ctx, output, frame, scale, layer.candles.length - 1)
-      if (indicator.shapes) drawShapes(ctx, indicator.shapes, frame, scale, from, end, indicator.definition.placement === 'overlay' ? layer.candles : null, frame.plotWidth)
+      if (indicator.shapes) drawShapes(ctx, indicator.shapes, frame, scale, from, end, indicator.definition.placement === 'overlay' ? layer.candles : null, frame.plotWidth, { top: frame.plotTop, height: frame.plotHeight, main: true })
       layer.plotted.push({ indicator, top: frame.plotTop, bottom: frame.plotTop + frame.plotHeight, scale })
     }
     ctx.restore()

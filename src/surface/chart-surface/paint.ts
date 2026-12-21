@@ -178,5 +178,6 @@ export function makeFrame(
     colors,
     percentBaseline,
     priceMode: surface.priceMode,
+    coveredLeft: surface.coveredLeft,
   }
 }

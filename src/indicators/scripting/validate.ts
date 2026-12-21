@@ -60,6 +60,7 @@ function withShapes(script: IndicatorShapes | undefined, strategy: IndicatorShap
     lines: [...script.lines, ...strategy.lines],
     labels: script.labels,
     boxes: script.boxes,
+    ...(script.tables ? { tables: script.tables } : {}),
   }
 }
 
